@@ -1,0 +1,305 @@
+import React, { useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Switch,
+  StyleSheet,
+} from 'react-native';
+import { Alert } from '../components/AppAlert';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useAccountsStore } from '../store/useAccountsStore';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { useTransactionsStore } from '../store/useTransactionsStore';
+import { Account, AssetType, AccountType, RootStackParamList } from '../types';
+import { fontSize, spacing, radius, type as T } from '../theme';
+import { useColors, ColorPalette } from '../theme/ThemeContext';
+import { formatAmount } from '../utils/formatters';
+import { tr } from '../i18n';
+
+type EditRouteP = RouteProp<RootStackParamList, 'EditAccount'>;
+
+const ACCOUNT_ICONS = [
+  'account-balance-wallet', 'credit-card', 'savings', 'account-balance',
+  'payment', 'monetization-on', 'currency-exchange', 'store',
+];
+
+const ACCOUNT_TYPES: { key: AccountType; label: string }[] = [
+  { key: 'cash', label: 'Наличные' },
+  { key: 'card', label: 'Карта' },
+  { key: 'savings', label: 'Сбережения' },
+  { key: 'investment', label: 'Инвестиции' },
+  { key: 'loan', label: 'Кредит' },
+  { key: 'debt', label: 'Долг' },
+  { key: 'other', label: 'Другое' },
+];
+
+export function AddAccountScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const navigation = useNavigation();
+  const route = useRoute<EditRouteP>();
+  const params = (route.params ?? {}) as any;
+  const isEdit = 'accountId' in params;
+  const existing = isEdit ? useAccountsStore.getState().getById(params.accountId) : undefined;
+
+  const groups = useAccountsStore(s => s.groups);
+  const addAccount = useAccountsStore(s => s.add);
+  const updateAccount = useAccountsStore(s => s.update);
+  const settings = useSettingsStore(s => s.settings);
+
+  const [name, setName] = useState(existing?.name ?? '');
+  const [type, setType] = useState<AccountType>(existing?.type ?? 'cash');
+  const [groupId, setGroupId] = useState(existing?.groupId ?? groups[0]?.id ?? '');
+  const [assetType, setAssetType] = useState<AssetType>(existing?.assetType ?? 'asset');
+  const [balance, setBalance] = useState(existing?.balance.toString() ?? '0');
+  // The colour follows the account's side: assets are blue, liabilities red, in the preview,
+  // the name and the icon alike.
+  const color = assetType === 'liability' ? colors.liability : colors.asset;
+  const [icon, setIcon] = useState(existing?.icon ?? ACCOUNT_ICONS[0]);
+  const [includeInTotal, setIncludeInTotal] = useState(existing?.includeInTotal ?? true);
+  const [note, setNote] = useState(existing?.note ?? '');
+
+  const handleSave = () => {
+    if (!name.trim()) return;
+    const newBalance = parseFloat(balance) || 0;
+    const data = {
+      name: name.trim(), type, groupId, assetType,
+      balance: newBalance, currency: settings.currency,
+      color, icon, isDefault: false, includeInTotal, note, sortOrder: 0,
+    };
+    if (isEdit && existing) {
+      const diff = newBalance - existing.balance;
+      updateAccount(existing.id, data);
+      navigation.goBack();
+      if (Math.abs(diff) >= 0.01) {
+        Alert.alert(
+          tr('Корректировка'),
+          tr('Разница сохранена в данных актива. Хотите отразить разницу ({v0}{v1}) в качестве операции?', { v0: diff > 0 ? '+' : '', v1: diff.toFixed(2) }),
+          [
+            { text: tr('НЕТ'), style: 'cancel' },
+            {
+              text: tr('ДА'),
+              onPress: () => {
+                useTransactionsStore.getState().add({
+                  type: diff > 0 ? 'income' : 'expense',
+                  amount: Math.abs(diff),
+                  categoryId: diff > 0 ? 'balance_adj_income' : 'balance_adj_expense',
+                  accountId: existing.id,
+                  note: tr('Разница'),
+                  detail: tr('корректировка'),
+                  date: new Date().toISOString(),
+                  tags: [],
+                  createdAt: new Date().toISOString(),
+                  recurring: 'none',
+                });
+                // The correction transaction now carries the difference, so pin the balance
+                // back to what the user entered instead of shifting it twice.
+                useAccountsStore.getState().update(existing.id, { balance: newBalance });
+              },
+            },
+          ],
+        );
+      }
+    } else {
+      addAccount(data);
+      navigation.goBack();
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
+
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
+          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>{isEdit ? tr('Изменить счет') : tr('Новый счет')}</Text>
+        <TouchableOpacity onPress={handleSave} style={styles.headerBtn}>
+          <Text style={styles.saveText}>{tr('Сохранить')}</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Preview card */}
+      <View style={[styles.previewCard, { backgroundColor: `${color}22`, borderColor: color }]}>
+        <MaterialIcons name={icon as any} size={32} color={color} />
+        <View>
+          <Text style={[styles.previewName, { color }]}>{name || tr('Название счета')}</Text>
+          <Text style={styles.previewBalance}>{formatAmount(parseFloat(balance) || 0, settings)}</Text>
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+
+        {/* Name */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{tr('Название')}</Text>
+          <TextInput
+            style={styles.input}
+            value={name}
+            onChangeText={setName}
+            placeholder={tr('Введите название')}
+            placeholderTextColor={colors.textTertiary}
+            autoFocus={!isEdit}
+          />
+        </View>
+
+        {/* Group */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{tr('Группа')}</Text>
+          <View style={styles.pillRow}>
+            {groups.map(g => (
+              <TouchableOpacity
+                key={g.id}
+                style={[styles.pill, groupId === g.id && styles.pillActive]}
+                onPress={() => setGroupId(g.id)}
+              >
+                <Text style={[styles.pillText, groupId === g.id && styles.pillTextActive]}>{tr(g.name)}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Asset type */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{tr('Тип')}</Text>
+          <View style={styles.toggleRow}>
+            <TouchableOpacity
+              style={[styles.toggleBtn, assetType === 'asset' && { backgroundColor: colors.asset }]}
+              onPress={() => setAssetType('asset')}
+            >
+              <Text style={[styles.toggleText, assetType === 'asset' && { color: colors.white }]}>{tr('Актив')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.toggleBtn, assetType === 'liability' && { backgroundColor: colors.liability }]}
+              onPress={() => setAssetType('liability')}
+            >
+              <Text style={[styles.toggleText, assetType === 'liability' && { color: colors.white }]}>{tr('Пассив')}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Account type */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{tr('Категория счета')}</Text>
+          <View style={styles.pillRow}>
+            {ACCOUNT_TYPES.map(t => (
+              <TouchableOpacity
+                key={t.key}
+                style={[styles.pill, type === t.key && styles.pillActive]}
+                onPress={() => setType(t.key)}
+              >
+                <Text style={[styles.pillText, type === t.key && styles.pillTextActive]}>{tr(t.label)}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Balance */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{isEdit ? tr('Текущий баланс') : tr('Начальный баланс')}</Text>
+          <TextInput
+            style={styles.input}
+            value={balance}
+            onChangeText={setBalance}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            placeholderTextColor={colors.textTertiary}
+          />
+        </View>
+
+        {/* Icons */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{tr('Иконка')}</Text>
+          <View style={styles.iconRow}>
+            {ACCOUNT_ICONS.map(ic => (
+              <TouchableOpacity
+                key={ic}
+                style={[styles.iconOpt, ic === icon && { borderColor: color }]}
+                onPress={() => setIcon(ic)}
+              >
+                <MaterialIcons name={ic as any} size={22} color={ic === icon ? color : colors.textSecondary} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Include in total */}
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>{tr('Учитывать в общем балансе')}</Text>
+          <Switch
+            value={includeInTotal}
+            onValueChange={setIncludeInTotal}
+            trackColor={{ true: colors.primary, false: colors.border }}
+            thumbColor={colors.white}
+          />
+        </View>
+
+        {/* Note */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{tr('Заметка')}</Text>
+          <TextInput
+            style={styles.input}
+            value={note}
+            onChangeText={setNote}
+            placeholder={tr('Необязательно')}
+            placeholderTextColor={colors.textTertiary}
+          />
+        </View>
+
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function makeStyles(colors: ColorPalette) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  headerBtn: { padding: spacing.xs },
+  headerTitle: { flex: 1, ...T.headline, color: colors.text, textAlign: 'center' },
+  saveText: { ...T.headline, color: colors.primary },
+  previewCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+  },
+  previewName: { fontSize: fontSize.lg, fontWeight: '700' },
+  previewBalance: { fontSize: fontSize.sm, color: colors.textSecondary, marginTop: 2 },
+  section: { gap: spacing.sm },
+  sectionLabel: { fontSize: fontSize.sm, color: colors.textSecondary, fontWeight: '600' },
+  input: {
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    fontSize: fontSize.md,
+    color: colors.text,
+  },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  pill: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.round, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  pillText: { fontSize: fontSize.sm, color: colors.textSecondary },
+  pillTextActive: { color: colors.white, fontWeight: '600' },
+  toggleRow: { flexDirection: 'row', gap: spacing.sm },
+  toggleBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: 'center', backgroundColor: colors.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  toggleText: { fontSize: fontSize.md, color: colors.textSecondary, fontWeight: '600' },
+  iconRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  iconOpt: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.sm },
+  switchLabel: { fontSize: fontSize.md, color: colors.text, flex: 1 },
+});
+}
+
+

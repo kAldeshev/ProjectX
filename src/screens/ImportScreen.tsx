@@ -1,0 +1,306 @@
+﻿import React, { useMemo, useState } from 'react';
+import {
+  View, Text, TextInput, TouchableOpacity, ScrollView,
+  StyleSheet,
+} from 'react-native';
+import { Alert } from '../components/AppAlert';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { useTransactionsStore } from '../store/useTransactionsStore';
+import { useAccountsStore } from '../store/useAccountsStore';
+import { fontSize, spacing, radius, type as T } from '../theme';
+import { ActivityIndicator } from 'react-native';
+import { pickExcelFile } from '../utils/files';
+import { readSheet } from '../utils/xlsx/reader';
+import { parseBudgetRows } from '../utils/report/budgetTemplate';
+import { downloadBudgetTemplate, applyBudgetRows } from '../utils/report/appReport';
+import { useColors, ColorPalette } from '../theme/ThemeContext';
+import { Account } from '../types';
+import { pickTextFile } from '../utils/files';
+import { tr } from '../i18n';
+
+export function ImportScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const navigation = useNavigation();
+  const [text, setText] = useState('');
+  const [preview, setPreview] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [budgetBusy, setBudgetBusy] = useState<'template' | 'import' | null>(null);
+
+  const addTransaction = useTransactionsStore(s => s.add);
+  const transactions = useTransactionsStore(s => s.transactions);
+  const accounts = useAccountsStore(s => s.accounts);
+  const addImported = useAccountsStore(s => s.addImported);
+
+  const handleParse = (source = text) => {
+    setError('');
+    setPreview(null);
+    try {
+      const clean = source.replace(/^\uFEFF/, '').trim();
+      const start = clean.search(/[\[{]/);
+      let data = JSON.parse(start > 0 ? clean.slice(start) : clean);
+      // A full backup keeps everything under «data».
+      if (data && data.data && Array.isArray(data.data.transactions)) data = data.data;
+      // Accept: { transactions, accounts } or just array of transactions
+      if (Array.isArray(data)) {
+        setPreview({ transactions: data, accounts: [] });
+      } else if (data.transactions && Array.isArray(data.transactions)) {
+        setPreview(data);
+      } else {
+        setError(tr('Неверный формат. Ожидается массив транзакций или объект {transactions:[...]}'));
+      }
+    } catch (e) {
+      setError(tr('Ошибка парсинга JSON: ') + String(e));
+    }
+  };
+
+  /** Operations whose account is not in the app get it created: from the file's own list when it has one,
+   *  otherwise by the name in the operation (accountName / account), otherwise as «Импорт». */
+  const resolveAccounts = (txList: any[]) => {
+    const fileAccounts: any[] = Array.isArray(preview?.accounts) ? preview.accounts : [];
+    const byId = new Map<string, string>(accounts.map(a => [a.id, a.id]));
+    const byName = new Map<string, string>(accounts.map(a => [a.name.trim().toLowerCase(), a.id]));
+    const created: Account[] = [];
+    let n = 0;
+    const make = (id: string, src: any, name: string): string => {
+      const liability = src?.assetType === 'liability' || ['loan', 'debt'].includes(src?.type);
+      const acc: Account = {
+        id, name, type: src?.type ?? 'card', groupId: src?.groupId ?? (liability ? 'g_loan' : 'g_bank'),
+        assetType: liability ? 'liability' : 'asset', balance: 0, openingBalance: Number(src?.openingBalance ?? 0) || 0,
+        currency: src?.currency ?? accounts[0]?.currency ?? 'KZT', color: src?.color ?? (liability ? '#FF453A' : '#0A84FF'),
+        icon: src?.icon ?? 'account-balance', isDefault: false, includeInTotal: src?.includeInTotal ?? true,
+        note: src?.note ?? tr('Создан при импорте'), sortOrder: accounts.length + created.length,
+        createdAt: new Date().toISOString(),
+      };
+      created.push(acc);
+      byId.set(id, id);
+      byName.set(name.trim().toLowerCase(), id);
+      return id;
+    };
+    const idFor = (tx: any, field: 'accountId' | 'toAccountId'): string | undefined => {
+      const rawId = tx[field];
+      const rawName = field === 'accountId' ? (tx.accountName ?? tx.account) : (tx.toAccountName ?? tx.toAccount);
+      if (rawId && byId.has(rawId)) return rawId;
+      if (rawId) {
+        const src = fileAccounts.find(a => a.id === rawId);
+        const name = String(src?.name ?? rawName ?? '').trim();
+        if (name && byName.has(name.toLowerCase())) return byName.get(name.toLowerCase());
+        return make(rawId, src, name || tr('Импорт {v0}', { v0: ++n > 1 ? n : '' }).trim());
+      }
+      if (rawName) {
+        const name = String(rawName).trim();
+        return byName.get(name.toLowerCase()) ?? make(`acc_${Date.now()}_${created.length}`, null, name);
+      }
+      return undefined;
+    };
+    const ids = txList.map(tx => ({ accountId: idFor(tx, 'accountId'), toAccountId: tx.toAccountId || tx.toAccountName || tx.toAccount ? idFor(tx, 'toAccountId') : undefined }));
+    return { ids, created };
+  };
+
+  const handleImport = () => {
+    if (!preview) return;
+    const txList: any[] = preview.transactions ?? [];
+    const existing = new Set(transactions.map(t => t.id));
+    const { ids, created } = resolveAccounts(txList);
+    let fallback = accounts[0]?.id;
+    if (!fallback && txList.some((_, i) => !ids[i].accountId)) {
+      fallback = `acc_${Date.now()}_import`;
+      created.push({
+        id: fallback, name: tr('Импорт'), type: 'card', groupId: 'g_bank', assetType: 'asset', balance: 0, openingBalance: 0,
+        currency: 'KZT', color: '#0A84FF', icon: 'account-balance', isDefault: true, includeInTotal: true,
+        note: tr('Создан при импорте'), sortOrder: 0, createdAt: new Date().toISOString(),
+      });
+    }
+    // Accounts first, so the operations land on them and their balances count.
+    addImported(created);
+    let imported = 0;
+    let skipped = 0;
+
+    txList.forEach((tx, i) => {
+      if (existing.has(tx.id)) { skipped++; return; }
+      if (!tx.type || !tx.amount || !tx.date) { skipped++; return; }
+      addTransaction({
+        type: tx.type,
+        amount: Number(tx.amount),
+        categoryId: tx.categoryId ?? 'other',
+        accountId: ids[i].accountId ?? fallback ?? '',
+        ...(ids[i].toAccountId ? { toAccountId: ids[i].toAccountId } : {}),
+        ...(tx.person ? { person: tx.person } : {}),
+        note: tx.note ?? '',
+        detail: tx.detail ?? '',
+        date: tx.date,
+        tags: tx.tags ?? [],
+        recurring: tx.recurring ?? 'none',
+        photoUri: undefined,
+        createdAt: tx.createdAt ?? new Date().toISOString(),
+      });
+      imported++;
+    });
+    const made = created.length ? tr('\nСоздано счетов: {length} ({v0})', { length: created.length, v0: created.map(a => a.name).join(', ') }) : '';
+    Alert.alert(tr('Импорт завершён'), tr('Импортировано: {imported}\nПропущено (дубли/ошибки): {skipped}{made}', { imported, skipped, made }), [
+      { text: 'OK', onPress: () => navigation.goBack() },
+    ]);
+  };
+
+  /** Opens a .json or .txt file and checks it at once. */
+  const handleFile = async () => {
+    try {
+      const file = await pickTextFile();
+      if (!file) return;
+      setText(file.text);
+      handleParse(file.text);
+    } catch (e: any) {
+      setError(tr('Не удалось открыть файл: ') + (e?.message ?? String(e)));
+    }
+  };
+
+  const handleTemplate = async () => {
+    setBudgetBusy('template');
+    try { await downloadBudgetTemplate(); }
+    catch (e: any) { Alert.alert(tr('Не удалось создать шаблон'), e?.message ?? String(e)); }
+    finally { setBudgetBusy(null); }
+  };
+
+  const handleBudgetImport = async () => {
+    setBudgetBusy('import');
+    try {
+      const file = await pickExcelFile();
+      if (!file) return;
+      const rows = parseBudgetRows(readSheet(file.bytes, 'Бюджет'));
+      const r = applyBudgetRows(rows);
+      const lines = [
+        tr('Добавлено: {added}', { added: r.added }), tr('Обновлено: {updated}', { updated: r.updated }), tr('Удалено (лимит 0): {removed}', { removed: r.removed }),
+        tr('Без изменений или без лимита: {skipped}', { skipped: r.skipped }),
+      ];
+      if (r.problems.length) lines.push('', tr('Не загружено:'), ...r.problems.slice(0, 8), r.problems.length > 8 ? tr('…и ещё {v0}', { v0: r.problems.length - 8 }) : '');
+      Alert.alert(tr('Бюджет загружен'), lines.join(String.fromCharCode(10)));
+    } catch (e: any) {
+      Alert.alert(tr('Не удалось загрузить бюджет'), e?.message ?? String(e));
+    } finally {
+      setBudgetBusy(null);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.title}>{tr('Импорт данных')}</Text>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.card}>
+          <View style={styles.cardHead}>
+            <MaterialIcons name="table-chart" size={22} color={colors.success} />
+            <Text style={styles.cardTitle}>{tr('Бюджет из Excel')}</Text>
+          </View>
+          <Text style={styles.cardText}>
+            {tr('Скачайте шаблон — в нём уже есть ваши категории и текущие бюджеты. Впишите лимиты (месяц, неделя или год,')}
+            {tr('можно и для подкатегорий), сохраните файл и загрузите его сюда. Существующие бюджеты обновятся, лимит 0 удаляет бюджет.')}
+          </Text>
+          <View style={styles.btnRow}>
+            <TouchableOpacity style={[styles.btn, styles.btnOutline]} onPress={handleTemplate} disabled={!!budgetBusy}>
+              {budgetBusy === 'template' ? <ActivityIndicator color={colors.primary} /> : (
+                <Text style={styles.btnOutlineText} numberOfLines={1} adjustsFontSizeToFit>{tr('Скачать шаблон')}</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={handleBudgetImport} disabled={!!budgetBusy}>
+              {budgetBusy === 'import' ? <ActivityIndicator color={colors.white} /> : (
+                <Text style={[styles.btnPrimaryText, { textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit>{tr('Загрузить файл')}</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <Text style={styles.subTitle}>{tr('Операции из JSON')}</Text>
+        <TouchableOpacity style={[styles.btn, styles.btnOutline, { flex: 0 }]} onPress={handleFile}>
+          <MaterialIcons name="upload-file" size={18} color={colors.primary} />
+          <Text style={styles.btnOutlineText} numberOfLines={1}>{tr('Выбрать файл (.json или .txt)')}</Text>
+        </TouchableOpacity>
+        <Text style={styles.hint}>
+          {tr('Или вставьте JSON-данные ниже. Если счёта из файла нет в приложении, он будет создан. Поддерживаемые форматы:')}{'\n'}
+          {tr('• Массив транзакций:')} {`[{"type":"expense","amount":1000,...}]`}{'\n'}
+          {tr('• Резервная копия:')} {`{"transactions":[...],"accounts":[...]}`}
+        </Text>
+
+        <TextInput
+          style={styles.input}
+          value={text}
+          onChangeText={v => { setText(v); setPreview(null); setError(''); }}
+          placeholder={tr('Вставьте JSON сюда...')}
+          placeholderTextColor={colors.textTertiary}
+          multiline
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        {preview && (
+          <View style={styles.previewBox}>
+            <MaterialIcons name="check-circle" size={20} color={colors.success} />
+            <Text style={styles.previewText}>
+              {tr('Найдено:')} {preview.transactions?.length ?? 0} {tr('транзакций')}
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.btnRow}>
+          <TouchableOpacity
+            style={[styles.btn, styles.btnSecondary]}
+            onPress={() => handleParse()}
+            disabled={text.trim().length < 2}
+          >
+            <Text style={styles.btnSecondaryText}>{tr('Проверить')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.btn, styles.btnPrimary, !preview && styles.btnDisabled]}
+            onPress={handleImport}
+            disabled={!preview}
+          >
+            <Text style={styles.btnPrimaryText}>{tr('Импортировать')}</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function makeStyles(colors: ColorPalette) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
+  backBtn: { padding: spacing.xs },
+  title: { ...T.title2, color: colors.text },
+  scroll: { padding: spacing.lg, gap: spacing.md },
+  hint: { fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: 20, backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md },
+  input: {
+    backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md,
+    color: colors.text, fontSize: fontSize.sm, minHeight: 200,
+    textAlignVertical: 'top', fontFamily: 'monospace',
+  },
+  error: { color: colors.expense, fontSize: fontSize.sm },
+  previewBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: `${colors.success}18`, borderRadius: radius.md, padding: spacing.md },
+  previewText: { fontSize: fontSize.md, color: colors.success, fontWeight: '600' },
+  btnRow: { flexDirection: 'row', gap: spacing.md },
+  btn: { flex: 1, flexDirection: 'row', gap: spacing.xs, minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.round, alignItems: 'center', justifyContent: 'center' },
+  btnOutline: { borderWidth: 1.5, borderColor: colors.primary, backgroundColor: 'transparent' },
+  btnOutlineText: { color: colors.primary, fontWeight: '600', fontSize: fontSize.md, textAlign: 'center' },
+  btnSecondary: { backgroundColor: colors.card },
+  btnSecondaryText: { color: colors.text, fontWeight: '600', fontSize: fontSize.md },
+  btnPrimary: { backgroundColor: colors.primary },
+  btnPrimaryText: { color: colors.white, fontWeight: '700', fontSize: fontSize.md },
+  btnDisabled: { opacity: 0.4 },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  cardTitle: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
+  cardText: { fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: 20 },
+  subTitle: { ...T.sectionHeader, color: colors.textSecondary, marginTop: spacing.md },
+});
+}

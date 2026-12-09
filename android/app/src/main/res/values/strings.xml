@@ -1,0 +1,10 @@
+<resources>
+  <string name="app_name">MoneyControl</string>
+  <string name="widget_quickadd_description" translatable="false">Кнопки добавления операции</string>
+  <string name="widget_freemoney_description" translatable="false">Сколько можно тратить до зарплаты</string>
+  <string name="widget_addplus_description" translatable="false">Кнопка «+»</string>
+  <string name="widget_addvoice_description" translatable="false">Добавить операцию голосом</string>
+  <string name="widget_addline_description" translatable="false">Добавить операцию одной строкой</string>
+  <string name="widget_addreceipt_description" translatable="false">Добавить покупки по фото чека</string>
+  <string name="widget_addstep_description" translatable="false">Добавить операцию по шагам</string>
+</resources>

@@ -1,0 +1,495 @@
+﻿import { getExpenseCategories, getIncomeCategories, getCategoryById } from '../data/categories';
+import { useCategoryMemoryStore } from '../store/useCategoryMemoryStore';
+import { startOfDay, subDays, format, isValid } from 'date-fns';
+import { Platform } from 'react-native';
+
+export interface ParsedTransaction {
+  amount: number | null;
+  type: 'expense' | 'income';
+  categoryId: string | null;
+  accountHint: string | null;
+  date: string;
+  note: string;
+  confidence: number;
+}
+
+const NUM_WORDS: Record<string, number> = {
+  'ноль': 0, 'один': 1, 'одна': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4,
+  'пять': 5, 'шесть': 6, 'семь': 7, 'восемь': 8, 'девять': 9, 'десять': 10,
+  'одиннадцать': 11, 'двенадцать': 12, 'тринадцать': 13, 'четырнадцать': 14,
+  'пятнадцать': 15, 'шестнадцать': 16, 'семнадцать': 17, 'восемнадцать': 18,
+  'девятнадцать': 19, 'двадцать': 20, 'тридцать': 30, 'сорок': 40,
+  'пятьдесят': 50, 'шестьдесят': 60, 'семьдесят': 70, 'восемьдесят': 80,
+  'девяносто': 90, 'сто': 100, 'двести': 200, 'триста': 300, 'четыреста': 400,
+  'пятьсот': 500, 'шестьсот': 600, 'семьсот': 700, 'восемьсот': 800,
+  'девятьсот': 900, 'тысяча': 1000, 'тысячи': 1000, 'тысяч': 1000,
+  'миллион': 1000000, 'миллиона': 1000000, 'миллионов': 1000000,
+};
+
+function parseAmount(text: string): number | null {
+  // A suffix only counts when no letter follows it, so "500 кофе" is not 500 000.
+  const numMatch = text.match(/(\d[\d\s,.]*)(?:(млн|к|k|м)(?![а-яёa-z]))?/i);
+  if (numMatch) {
+    const numStr = numMatch[1].replace(/[\s,]/g, '').replace('.', '.');
+    const mult = numMatch[2]?.toLowerCase();
+    let val = parseFloat(numStr);
+    if (isNaN(val)) return null;
+    if (mult === 'к' || mult === 'k') val *= 1000;
+    if (mult === 'млн' || mult === 'м') val *= 1000000;
+    if (val > 0) return val;
+  }
+  const words = text.toLowerCase().split(/\s+/);
+  let total = 0;
+  let current = 0;
+  let found = false;
+  for (const word of words) {
+    const stripped = word.replace(/[^\wа-яёА-ЯЁ]/gi, '');
+    if (NUM_WORDS[stripped] !== undefined) {
+      const v = NUM_WORDS[stripped];
+      found = true;
+      if (v >= 1000) { if (current === 0) current = 1; total += current * v; current = 0; }
+      else current += v;
+    }
+  }
+  if (found) { total += current; return total > 0 ? total : null; }
+  return null;
+}
+
+function parseType(text: string): 'expense' | 'income' {
+  const lower = text.toLowerCase();
+  const incomeWords = ['получил', 'получила', 'заработал', 'заработала', 'доход', 'зарплата', 'зарплату',
+    'пришло', 'поступило', 'перевели', 'заплатили', 'дали', 'вернули',
+    'возврат', 'кэшбэк', 'cashback', 'приход', 'прибыль', 'премия'];
+  for (const w of incomeWords) {
+    if (lower.includes(w)) return 'income';
+  }
+  return 'expense';
+}
+
+const CATEGORY_KEYWORDS: Array<[string[], string]> = [
+  [['еда', 'ресторан', 'кафе', 'обед', 'ужин', 'завтрак', 'продукты', 'супермаркет',
+    'пиццу', 'пицца', 'суши', 'кофе', 'чай', 'ланч', 'перекус', 'фастфуд', 'доставка еды', 'wolt', 'glovo', 'yandex еда'], 'food'],
+  [['транспорт', 'бензин', 'автобус', 'метро', 'такси', 'uber', 'yandex', 'яндекс', 'автомобиль',
+    'машина', 'парковка', 'заправка', 'проезд', 'маршрутка', 'bolt', 'indriver', 'газ', 'каршарыс', 'авиа'], 'transport'],
+  [['покупки', 'одежда', 'обувь', 'шопинг', 'маркет', 'базар', 'рынок', 'wildberries', 'ozon', 'kaspiмаг', 'алматы'], 'shopping'],
+  [['развлечения', 'кино', 'кинотеатр', 'концерт', 'театр', 'игры', 'netflix', 'spotify',
+    'подписка', 'боулинг', 'steam', 'playstation', 'xbox'], 'entertainment'],
+  [['здоровье', 'аптека', 'врач', 'больница', 'поликлиника', 'лекарства', 'таблетки', 'анализы',
+    'стоматолог', 'зубной', 'медицина', 'фитнес', 'спортзал', 'клиника'], 'health'],
+  [['дом', 'аренда', 'квартира', 'комуналка', 'коммуналка', 'свет', 'интернет',
+    'телефон', 'ремонт', 'мебель', 'хозяйство', 'kvarplata'], 'home'],
+  [['коммунальные', 'комунальные', 'комуналка', 'kvp'], 'utilities'],
+  [['образование', 'учеба', 'курсы', 'университет', 'школа', 'книги', 'репетитор', 'обучение'], 'education'],
+  [['зарплата', 'оклад', 'salary', 'аванс', 'премия', 'бонус'], 'salary'],
+  [['путешествия', 'отпуск', 'отель', 'гостиница', 'авиа', 'билет', 'тур', 'туризм'], 'travel'],
+  [['личное', 'парикмахер', 'барбершоп', 'маникюр', 'косметика', 'красота', 'салон'], 'personal'],
+  [['подарки', 'подарок', 'сувенир'], 'gifts'],
+  [['спорт', 'тренажер', 'спортзал', 'зал', 'gym', 'фитнес клуб', 'плавание', 'теннис', 'футбол'], 'sports'],
+  [['страховка', 'страхование', 'полис'], 'insurance'],
+  [['животные', 'питомец', 'кошка', 'собака', 'ветеринар', 'корм'], 'pets'],
+];
+
+const ACCOUNT_KEYWORDS: Array<[string[], string]> = [
+  [['наличные', 'наличку', 'наличными', 'нал', 'кэш', 'cash', 'карман'], 'Наличные'],
+  [['карта', 'картой', 'карту', 'карточка', 'банк', 'kaspi', 'каспи', 'halyk', 'халык', 'jusan', 'жусан', 'forte', 'форте',
+    'безнал', 'перевод', 'alfa', 'альфа', 'bcc', 'цеснабанк'], 'Банк'],
+  [['депозит', 'вклад', 'сбережения', 'накопления'], 'Депозит'],
+  [['кредит', 'кредитная', 'долг', 'кредитка'], 'Кредит'],
+];
+
+/** Whether the spoken text names this category, allowing for Russian word endings ("фастфуде", "продуктов"). */
+function namesCategory(text: string, name: string): boolean {
+  const n = name.toLowerCase().trim();
+  if (!n) return false;
+  if (text.includes(n)) return true;
+  if (/\s/.test(n)) return false;
+  const stem = n.length > 4 ? n.slice(0, n.length - 2) : n;
+  return text.split(/[^а-яёa-z0-9]+/).some(w => w.startsWith(stem));
+}
+
+/**
+ * Finds the category the text names, or null when nothing in it points to one:
+ * the user is then asked which category to use rather than getting a guess.
+ */
+export function findCategoryInText(text: string, type: 'expense' | 'income'): string | null {
+  const lower = text.toLowerCase();
+  const cats = type === 'expense' ? getExpenseCategories() : getIncomeCategories();
+  // Longer names first, so "Фастфуд" wins over "Еда" and subcategories over their parent.
+  const byName = [...cats].sort((x, y) => y.name.length - x.name.length).find(c => namesCategory(lower, c.name));
+  if (byName) return byName.id;
+  // Then what the user picked before for these words, ahead of the built-in keyword list.
+  const learned = useCategoryMemoryStore.getState().suggest(text, type);
+  if (learned && cats.some(c => c.id === learned)) return learned;
+  for (const [keywords, id] of CATEGORY_KEYWORDS) {
+    const cat = cats.find(c => c.id === id);
+    if (cat && keywords.some(kw => lower.includes(kw))) return id;
+  }
+  return null;
+}
+
+const ACCOUNT_TYPE_BY_HINT: Record<string, string> = { 'Наличные': 'cash', 'Банк': 'card', 'Депозит': 'savings', 'Кредит': 'loan' };
+
+/**
+ * Finds the account the text names: by its name, or by a word like «наличными» / «картой» when
+ * exactly one account is of that kind. Null when it is unclear, so the user can be asked.
+ */
+export function findAccountInText(text: string, accounts: { id: string; name: string; type: string }[]): string | null {
+  const lower = text.toLowerCase();
+  const byName = [...accounts].sort((x, y) => y.name.length - x.name.length).find(a => namesCategory(lower, a.name));
+  if (byName) return byName.id;
+  for (const [keywords, hint] of ACCOUNT_KEYWORDS) {
+    if (!keywords.some(kw => lower.split(/[^а-яёa-z0-9]+/).includes(kw) || lower === hint.toLowerCase())) continue;
+    const ofKind = accounts.filter(a => a.type === ACCOUNT_TYPE_BY_HINT[hint]);
+    return ofKind.length === 1 ? ofKind[0].id : null;
+  }
+  return null;
+}
+
+function parseCategoryId(text: string, type: 'expense' | 'income', _customCategoryNames: string[] = []): string | null {
+  return findCategoryInText(text, type);
+}
+
+function parseAccountHint(text: string, accountNames: string[] = []): string | null {
+  const lower = text.toLowerCase();
+  // Check real account names first
+  for (const name of accountNames) {
+    if (lower.includes(name.toLowerCase())) return name;
+  }
+  for (const [keywords, hint] of ACCOUNT_KEYWORDS) {
+    for (const kw of keywords) {
+      if (lower.includes(kw)) return hint;
+    }
+  }
+  return null;
+}
+
+const MONTH_NAMES: Record<string, number> = {
+  'январ': 0, 'феврал': 1, 'март': 2, 'апрел': 3, 'май': 4, 'ма': 4,
+  'июн': 5, 'июл': 6, 'август': 7, 'сентябр': 8, 'октябр': 9, 'ноябр': 10, 'декабр': 11,
+};
+
+function parseDate(text: string): string {
+  const lower = text.toLowerCase();
+  const today = new Date();
+  if (lower.includes('сегодня') || lower.includes('сейчас')) return format(today, 'yyyy-MM-dd');
+  if (lower.includes('вчера')) return format(subDays(today, 1), 'yyyy-MM-dd');
+  if (lower.includes('позавчера')) return format(subDays(today, 2), 'yyyy-MM-dd');
+  const daysAgoMatch = lower.match(/(\d+)\s*дн[еяей]/);
+  if (daysAgoMatch) return format(subDays(today, parseInt(daysAgoMatch[1])), 'yyyy-MM-dd');
+  for (const [prefix, month] of Object.entries(MONTH_NAMES)) {
+    const re = new RegExp(`(\\d{1,2})\\s*${prefix}`);
+    const m = lower.match(re);
+    if (m) {
+      const day = parseInt(m[1]);
+      const d = new Date(today.getFullYear(), month, day);
+      if (isValid(d) && d <= today) return format(d, 'yyyy-MM-dd');
+    }
+  }
+  return format(today, 'yyyy-MM-dd');
+}
+
+// The note is only what the user dictates after an explicit command:
+// "добавь в заметку …", "добавь в заметки …", "запиши в заметку …", "в заметку …", "заметка: …".
+// Speech recognizers vary the wording and punctuation ("Добавь в заметку:", "в заметке", "взаметку", "заметка —"),
+// so any form of «заметка» / «примечание» / «комментарий» counts, with or without a verb in front.
+const NOTE_COMMAND = /(?:^|[\s.,!?;:])(?:(?:добав\S*|запиш\S*|внес\S*|сделай|пометь)\s+)?(?:во?\s*)?(?:заметк|примечани|комментари)[а-яё]*[\s:,.!?\-—]*/i;
+
+export function splitNote(text: string): { main: string; note: string } {
+  const m = NOTE_COMMAND.exec(text);
+  if (!m) return { main: text, note: '' };
+  const note = text.slice(m.index + m[0].length).trim().replace(/\s+/g, ' ');
+  return { main: text.slice(0, m.index).trim(), note: note.charAt(0).toUpperCase() + note.slice(1) };
+}
+
+export function parseVoiceInput(
+  text: string,
+  options: { accountNames?: string[]; customCategoryNames?: string[] } = {}
+): ParsedTransaction {
+  if (!text.trim()) {
+    return { amount: null, type: 'expense', categoryId: null, accountHint: null,
+      date: format(new Date(), 'yyyy-MM-dd'), note: '', confidence: 0 };
+  }
+  const { main, note } = splitNote(text);
+  const amount = parseAmount(main);
+  const type = parseType(main);
+  const categoryId = parseCategoryId(main, type, options.customCategoryNames ?? []);
+  const accountHint = parseAccountHint(main, options.accountNames ?? []);
+  const date = parseDate(main);
+
+  let confidence = 0;
+  if (amount !== null && amount > 0) confidence += 0.5;
+  if (categoryId) confidence += 0.3;
+  if (accountHint) confidence += 0.1;
+  if (date !== format(new Date(), 'yyyy-MM-dd')) confidence += 0.1;
+
+  return { amount, type, categoryId, accountHint, date, note, confidence };
+}
+
+export interface AIOptions {
+  apiKey: string;
+  provider: string;
+  model: string;
+  baseUrl: string;
+}
+
+const NOTE_RULES = `Исправь ошибки распознавания речи (слова, похожие по звучанию, слитные и разорванные слова), расставь знаки препинания и заглавные буквы.
+Не добавляй ничего от себя, не сокращай, не пересказывай и не меняй смысл. Числа пиши цифрами.`;
+
+/** One turn of a conversation with the model; a user turn may carry a picture (base64). */
+export interface AIMessage {
+  role: 'user' | 'assistant';
+  text: string;
+  image?: { base64: string; mime: string };
+}
+
+export interface AskOptions {
+  maxTokens?: number;
+  /** How hard a Claude model thinks before answering. */
+  effort?: 'low' | 'medium' | 'high';
+}
+
+/** The AI settings from the app settings, or null when the user has not set them up. */
+export function aiOptionsFrom(s: { aiApiKey?: string; aiProvider?: string; aiModel?: string; aiBaseUrl?: string }): AIOptions | null {
+  if (!(s.aiApiKey && s.aiProvider && s.aiModel)) return null;
+  return { apiKey: s.aiApiKey, provider: s.aiProvider, model: s.aiModel, baseUrl: s.aiBaseUrl || '' };
+}
+
+/** Sends a conversation to the configured AI provider and returns the text of its reply. */
+export async function askAIChat(options: AIOptions, system: string, messages: AIMessage[], opts: AskOptions = {}): Promise<string> {
+  const isAnthropic = options.provider === 'anthropic';
+  const url = isAnthropic ? `${options.baseUrl}/messages` : `${options.baseUrl}/chat/completions`;
+
+  let body: string;
+  let headers: Record<string, string>;
+
+  if (isAnthropic) {
+    headers = {
+      'Content-Type': 'application/json',
+      'x-api-key': options.apiKey,
+      'anthropic-version': '2023-06-01',
+    };
+    // Browser and desktop builds call the API straight from the page.
+    if (Platform.OS === 'web') headers['anthropic-dangerous-direct-browser-access'] = 'true';
+    body = JSON.stringify({
+      model: options.model,
+      // Room for the model's thinking before the answer; low effort keeps it quick.
+      max_tokens: opts.maxTokens ?? 2000,
+      output_config: { effort: opts.effort ?? 'low' },
+      system,
+      messages: messages.map(m => ({
+        role: m.role,
+        content: m.image
+          ? [
+              { type: 'image', source: { type: 'base64', media_type: m.image.mime, data: m.image.base64 } },
+              { type: 'text', text: m.text },
+            ]
+          : m.text,
+      })),
+    });
+  } else {
+    headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${options.apiKey}`,
+    };
+    if (options.provider === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://moneymanager.app';
+    }
+    body = JSON.stringify({
+      model: options.model,
+      max_tokens: Math.min(opts.maxTokens ?? 800, 4000),
+      messages: [
+        { role: 'system', content: system },
+        ...messages.map(m => ({
+          role: m.role,
+          content: m.image
+            ? [
+                { type: 'text', text: m.text },
+                { type: 'image_url', image_url: { url: `data:${m.image.mime};base64,${m.image.base64}` } },
+              ]
+            : m.text,
+        })),
+      ],
+    });
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, { method: 'POST', headers, body });
+  } catch {
+    throw new Error('нет связи с сервисом ИИ');
+  }
+  if (!response.ok) {
+    const reason = response.status === 401 ? 'неверный API-ключ'
+      : response.status === 404 ? 'неверный адрес или модель'
+      : response.status === 413 ? 'слишком большой запрос (фото)'
+      : response.status === 429 ? 'превышен лимит запросов, попробуйте позже'
+      : response.status === 400 && messages.some(m => m.image) ? 'модель не принимает фото или фото не подошло: выберите модель с поддержкой изображений'
+      : `сервис ответил ошибкой ${response.status}`;
+    throw new Error(reason);
+  }
+  const data = await response.json();
+
+  // Claude's reply can start with a thinking block: take the text blocks, not the first one.
+  const content: string | undefined = isAnthropic
+    ? data.content?.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
+    : data.choices?.[0]?.message?.content;
+  if (!content) throw new Error('сервис ИИ вернул пустой ответ');
+  return content;
+}
+
+/** One question, one answer. */
+function askAI(options: AIOptions, system: string, user: string): Promise<string> {
+  return askAIChat(options, system, [{ role: 'user', text: user }]);
+}
+
+/** The first JSON object or array in a model's reply (it may wrap it in ``` or prose). */
+export function extractJson(reply: string): any {
+  const start = reply.search(/[[{]/);
+  if (start < 0) throw new Error('сервис ИИ ответил не по формату');
+  const open = reply[start], close = open === '{' ? '}' : ']';
+  const end = reply.lastIndexOf(close);
+  try {
+    return JSON.parse(reply.slice(start, end + 1));
+  } catch {
+    throw new Error('сервис ИИ ответил не по формату');
+  }
+}
+
+export async function parseVoiceInputWithAI(
+  text: string,
+  options: AIOptions & {
+    accountNames?: string[];
+    categories?: { id: string; name: string }[];
+  }
+): Promise<ParsedTransaction> {
+  const today = format(new Date(), 'yyyy-MM-dd');
+  // The note is only what followed "добавь в заметку"; the model just tidies it up.
+  const { main, note } = splitNote(text);
+  const categories = options.categories ?? [];
+  const systemPrompt = `Ты разбираешь расшифровку голосовой команды для приложения учёта финансов.
+Текст на русском языке, получен распознаванием речи и может содержать ошибки распознавания: учитывай похожие по звучанию слова.
+Счета пользователя: ${(options.accountNames ?? []).join(', ') || 'нет'}.
+Категории пользователя: ${categories.map(c => c.name).join(', ') || 'нет'}.
+Сегодня: ${today}. «Вчера», «позавчера», «3 дня назад», «5 декабря» считай от этой даты.
+
+Сообщение пользователя состоит из команды и, возможно, заметки.
+Из команды извлеки операцию. Заметку не разбирай как операцию, а только приведи в порядок:
+${NOTE_RULES}
+
+Ответь только JSON-объектом без пояснений, в таком виде:
+{"amount": число или null, "type": "expense" или "income", "category": название категории или null, "account": название счёта или null, "date": "YYYY-MM-DD", "note": исправленная заметка или ""}
+Названия категории и счёта пиши точно так, как они даны в списках выше. Если подходящих нет, ставь null.
+Категорию указывай, только если она названа или однозначно следует из сказанного (например, «бензин» — транспорт, «аптека» — здоровье).
+Если категория не названа и по смыслу неясна, обязательно ставь null: пользователя спросят отдельно. Не угадывай.`;
+
+  const user = note ? `Команда: ${main}\nЗаметка: ${note}` : `Команда: ${main}\nЗаметка: нет`;
+  const content = await askAI(options, systemPrompt, user);
+
+  const jsonMatch = content.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error('сервис ИИ ответил не в том формате');
+  const parsed = JSON.parse(jsonMatch[0]);
+
+  const byName = (name: unknown) => {
+    if (typeof name !== 'string') return null;
+    const lower = name.trim().toLowerCase();
+    return categories.find(c => c.name.toLowerCase() === lower)?.id ?? null;
+  };
+  const date = typeof parsed.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : today;
+  // Keep the user's own words if the model dropped the note or returned one when none was dictated.
+  const cleanNote = note && typeof parsed.note === 'string' && parsed.note.trim() ? parsed.note.trim() : note;
+
+  return {
+    amount: typeof parsed.amount === 'number' && parsed.amount > 0 ? parsed.amount : null,
+    type: parsed.type === 'income' ? 'income' : 'expense',
+    categoryId: byName(parsed.category),
+    accountHint: typeof parsed.account === 'string' ? parsed.account : null,
+    date,
+    note: cleanNote,
+    confidence: 0.9,
+  };
+}
+
+/** Tidies up a dictated note: fixes recognition errors and punctuation without changing the meaning. */
+export async function cleanNoteWithAI(text: string, options: AIOptions): Promise<string> {
+  const system = `Тебе дают заметку к финансовой операции, надиктованную голосом на русском языке и распознанную автоматически.
+${NOTE_RULES}
+Ответь только исправленным текстом заметки, без кавычек и пояснений.`;
+  const reply = (await askAI(options, system, text)).trim().replace(/^["«]|["»]$/g, '').trim();
+  // A reply wildly longer than the input means the model went off script; keep the original then.
+  return reply && reply.length <= text.length * 2 + 20 ? reply : text;
+}
+
+/**
+ * Picks an item (a category or an account) from the user's spoken answer to "which one?".
+ * Returns its id, or null if the answer matches none of them.
+ */
+export async function pickFromListWithAI(
+  answer: string,
+  operation: string,
+  what: 'категорию' | 'счёт',
+  items: { id: string; name: string }[],
+  options: AIOptions,
+): Promise<string | null> {
+  const system = `Пользователь записывает финансовую операцию. Его спросили, на какой ${what} её записать, и он ответил голосом.
+Ответ распознан автоматически и может содержать ошибки распознавания: учитывай похожие по звучанию слова.
+Варианты: ${items.map(c => c.name).join(', ')}.
+Выбери вариант, который назвал или имел в виду пользователь. Ответь только его названием точно как в списке, без пояснений.
+Если ни один не подходит, ответь словом «нет».`;
+  const reply = (await askAI(options, system, `Операция: ${operation}\nОтвет пользователя: ${answer}`))
+    .trim().replace(/^["«]|["».]$/g, '').trim().toLowerCase();
+  return items.find(c => c.name.toLowerCase() === reply)?.id ?? null;
+}
+
+// ---------- receipts ----------
+
+export interface ReceiptItem {
+  name: string;
+  amount: number;
+  categoryId: string | null;
+}
+
+export interface ParsedReceipt {
+  store: string;
+  date: string | null;   // YYYY-MM-DD
+  total: number | null;
+  items: ReceiptItem[];
+}
+
+/**
+ * Reads a photo of a receipt: the store, the date, each purchase with its price, and the
+ * category every purchase belongs to (from the user's own expense categories).
+ */
+export async function parseReceiptWithAI(
+  image: { base64: string; mime: string },
+  options: AIOptions,
+  categories: { id: string; name: string }[],
+): Promise<ParsedReceipt> {
+  const system = `Ты читаешь фото кассового чека для приложения учёта расходов.
+Категории расходов пользователя: ${categories.map(c => c.name).join(', ')}.
+Извлеки магазин, дату, итоговую сумму и каждую позицию с её итоговой ценой (с учётом количества и скидки на позицию).
+Каждой позиции назначь самую подходящую категорию из списка, точно как она написана. Если ни одна не подходит, ставь null.
+Скидки на весь чек распредели по позициям пропорционально, чтобы сумма позиций совпала с итогом.
+Ответь только JSON без пояснений:
+{"store": "название или пусто", "date": "YYYY-MM-DD" или null, "total": число или null, "items": [{"name": "краткое понятное название", "amount": число, "category": "категория" или null}]}
+Если на фото не чек или он нечитаем, верни {"store": "", "date": null, "total": null, "items": []}.`;
+  const reply = await askAIChat(options, system, [{ role: 'user', text: 'Разбери этот чек.', image }], { maxTokens: 6000, effort: 'low' });
+  const data = extractJson(reply);
+  const byName = new Map(categories.map(c => [c.name.toLowerCase(), c.id]));
+  const num = (v: any) => {
+    const x = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
+    return Number.isFinite(x) ? x : null;
+  };
+  const items: ReceiptItem[] = (Array.isArray(data.items) ? data.items : [])
+    .map((i: any) => ({
+      name: String(i.name ?? '').trim() || 'Покупка',
+      amount: num(i.amount) ?? 0,
+      categoryId: i.category ? byName.get(String(i.category).toLowerCase()) ?? null : null,
+    }))
+    .filter((i: ReceiptItem) => i.amount > 0);
+  return {
+    store: String(data.store ?? '').trim(),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(String(data.date ?? '')) ? data.date : null,
+    total: num(data.total),
+    items,
+  };
+}

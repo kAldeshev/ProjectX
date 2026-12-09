@@ -1,0 +1,320 @@
+import React, { useMemo, useState } from 'react';
+import {
+  View, Text, ScrollView, TouchableOpacity, TextInput,
+  StyleSheet, Modal,
+} from 'react-native';
+import { Alert } from '../components/AppAlert';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { useCategoriesStore } from '../store/useCategoriesStore';
+import {
+  DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryById,
+  isBuiltinCategory, getBuiltinCategory, getBuiltinCategories, getUserCategories,
+} from '../data/categories';
+import { fontSize, spacing, radius, type as T } from '../theme';
+import { sheetWidth } from '../theme/layout';
+import { ParentCategoryList } from '../components/ParentCategoryList';
+import { useColors, ColorPalette } from '../theme/ThemeContext';
+import { tr } from '../i18n';
+import { Category } from '../types';
+
+const PRESET_COLORS = [
+  '#DA7E7E', '#D69573', '#CBB24D', '#8BB859', '#65B872',
+  '#39B5C5', '#5C98C8', '#8980D3', '#C15B7E', '#9F53AC',
+  '#D0785C', '#8A7168', '#95959F', '#64B7B0', '#D3667C',
+];
+
+const PRESET_ICONS = [
+  'star', 'favorite', 'local-cafe', 'sports-esports', 'music-note',
+  'directions-bike', 'flight', 'hotel', 'local-taxi', 'build',
+  'work', 'beach-access', 'child-care', 'eco', 'emoji-events',
+];
+
+const ALL_DEFAULT = [...DEFAULT_EXPENSE_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES];
+
+export function CategoriesScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const navigation = useNavigation();
+  const { customCategories, add, remove, update } = useCategoriesStore();
+  const [modalVisible, setModalVisible] = useState(false);
+  const [editCat, setEditCat] = useState<Category | null>(null);
+  const [name, setName] = useState('');
+  const [type, setType] = useState<'expense' | 'income'>('expense');
+  const [color, setColor] = useState(PRESET_COLORS[0]);
+  const [icon, setIcon] = useState(PRESET_ICONS[0]);
+  const [parentId, setParentId] = useState<string | undefined>(undefined);
+
+  const openAdd = () => {
+    setEditCat(null);
+    setName('');
+    setType('expense');
+    setColor(PRESET_COLORS[0]);
+    setIcon(PRESET_ICONS[0]);
+    setParentId(undefined);
+    setModalVisible(true);
+  };
+
+  const openEdit = (cat: Category) => {
+    setEditCat(cat);
+    setName(cat.name);
+    setType(cat.type as any);
+    setColor(cat.color);
+    setIcon(cat.icon);
+    setParentId(cat.parentId);
+    setModalVisible(true);
+  };
+
+  const editingBuiltin = !!editCat && isBuiltinCategory(editCat.id);
+
+  const handleSave = () => {
+    if (!name.trim()) return Alert.alert('', tr('Введите название'));
+    if (editCat && editingBuiltin) {
+      // Built-in categories stay top-level and keep their type.
+      update(editCat.id, { name: name.trim(), color, icon });
+      setModalVisible(false);
+      return;
+    }
+    const effectiveType = parentId ? (getCategoryById(parentId)?.type ?? type) as 'expense' | 'income' : type;
+    if (editCat) {
+      update(editCat.id, { name: name.trim(), color, icon, type: effectiveType, parentId });
+    } else {
+      add({ name: name.trim(), type: effectiveType, icon, color, parentId });
+    }
+    setModalVisible(false);
+  };
+
+  const handleDelete = (cat: Category) => {
+    // Also remove subcategories of this category
+    const subs = customCategories.filter(c => c.parentId === cat.id && !isBuiltinCategory(c.id));
+    const builtin = isBuiltinCategory(cat.id);
+    const what = subs.length > 0 ? tr('{name} (и {length} подкатегории)', { name: cat.name, length: subs.length }) : cat.name;
+    Alert.alert(tr('Удалить категорию?'), tr('{what}\n\nУже внесённые операции останутся с этой категорией.', { what }), [
+      { text: tr('Отмена'), style: 'cancel' },
+      {
+        text: tr('Удалить'), style: 'destructive', onPress: () => {
+          // A built-in category is only hidden, so it can be restored and old operations keep its name.
+          if (builtin) update(cat.id, { hidden: true }); else remove(cat.id);
+          subs.forEach(s => remove(s.id));
+        },
+      },
+    ]);
+  };
+
+  const userCategories = getUserCategories(customCategories);
+  const builtinExpense = getBuiltinCategories('expense', customCategories);
+  const builtinIncome = getBuiltinCategories('income', customCategories);
+  const hiddenBuiltin = [...DEFAULT_EXPENSE_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES]
+    .map(c => getBuiltinCategory(c.id, customCategories)!)
+    .filter(c => c.hidden);
+
+  // Build grouped structure for custom categories
+  const customParents = userCategories.filter(c => !c.parentId);
+  const customSubMap = new Map<string, Category[]>();
+  for (const c of userCategories) {
+    if (c.parentId) {
+      const existing = customSubMap.get(c.parentId) ?? [];
+      customSubMap.set(c.parentId, [...existing, c]);
+    }
+  }
+
+  // Also find custom subcategories of default categories
+  const defaultSubMap = new Map<string, Category[]>();
+  for (const c of userCategories) {
+    if (c.parentId && ALL_DEFAULT.find(d => d.id === c.parentId)) {
+      const existing = defaultSubMap.get(c.parentId) ?? [];
+      defaultSubMap.set(c.parentId, [...existing, c]);
+    }
+  }
+
+  const renderCat = (cat: Category, indent = false) => (
+    <TouchableOpacity
+      key={cat.id}
+      style={[styles.catRow, indent && styles.catRowIndent]}
+      onPress={() => openEdit(cat)}
+      activeOpacity={0.7}
+    >
+      {indent && <View style={styles.indentLine} />}
+      <View style={[styles.catIcon, { backgroundColor: `${cat.color}22` }, indent && styles.catIconSmall]}>
+        <MaterialIcons name={cat.icon as any} size={indent ? 18 : 22} color={cat.color} />
+      </View>
+      <Text style={[styles.catName, indent && styles.catNameSub]}>{cat.name}</Text>
+      <MaterialIcons name="edit" size={18} color={colors.textTertiary} />
+      <TouchableOpacity onPress={() => handleDelete(cat)} style={styles.deleteBtn}>
+        <MaterialIcons name="delete-outline" size={20} color={colors.textTertiary} />
+      </TouchableOpacity>
+    </TouchableOpacity>
+  );
+
+  // Available parent categories for the picker (all non-subcategory cats of the same type)
+  const availableParents = [
+    ...getBuiltinCategories(type, customCategories),
+    ...customParents.filter(c => c.type === type),
+  ];
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.title}>{tr('Категории')}</Text>
+        <TouchableOpacity onPress={openAdd} style={styles.addBtn}>
+          <MaterialIcons name="add" size={22} color={colors.primary} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
+        {customParents.length > 0 && (
+          <>
+            <Text style={styles.sectionTitle}>{tr('Мои категории')}</Text>
+            {customParents.map(c => (
+              <React.Fragment key={c.id}>
+                {renderCat(c)}
+                {(customSubMap.get(c.id) ?? []).map(sub => renderCat(sub, true))}
+              </React.Fragment>
+            ))}
+          </>
+        )}
+        <Text style={styles.sectionTitle}>{tr('Расходы')}</Text>
+        {builtinExpense.map(c => (
+          <React.Fragment key={c.id}>
+            {renderCat(c)}
+            {(defaultSubMap.get(c.id) ?? []).map(sub => renderCat(sub, true))}
+          </React.Fragment>
+        ))}
+        <Text style={styles.sectionTitle}>{tr('Доходы')}</Text>
+        {builtinIncome.map(c => (
+          <React.Fragment key={c.id}>
+            {renderCat(c)}
+            {(defaultSubMap.get(c.id) ?? []).map(sub => renderCat(sub, true))}
+          </React.Fragment>
+        ))}
+        {hiddenBuiltin.length > 0 && (
+          <>
+            <Text style={styles.sectionTitle}>{tr('Удалённые стандартные')}</Text>
+            {hiddenBuiltin.map(c => (
+              <View key={c.id} style={styles.catRow}>
+                <View style={[styles.catIcon, { backgroundColor: `${c.color}22`, opacity: 0.5 }]}>
+                  <MaterialIcons name={c.icon as any} size={22} color={c.color} />
+                </View>
+                <Text style={[styles.catName, { color: colors.textTertiary }]}>{c.name}</Text>
+                <TouchableOpacity onPress={() => update(c.id, { hidden: false })} style={styles.restoreBtn}>
+                  <MaterialIcons name="restore" size={18} color={colors.primary} />
+                  <Text style={styles.restoreText}>{tr('Вернуть')}</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </>
+        )}
+      </ScrollView>
+
+      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
+        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setModalVisible(false)} />
+        <ScrollView style={styles.sheet} keyboardShouldPersistTaps="handled">
+          <Text style={styles.sheetTitle}>{editCat ? tr('Редактировать') : tr('Новая категория')}</Text>
+
+          <TextInput
+            style={styles.nameInput}
+            value={name}
+            onChangeText={setName}
+            placeholder={tr('Название')}
+            placeholderTextColor={colors.textTertiary}
+            autoFocus
+          />
+
+          {!parentId && !editingBuiltin && (
+            <View style={styles.typeRow}>
+              {(['expense', 'income'] as const).map(t => (
+                <TouchableOpacity
+                  key={t}
+                  style={[styles.typeBtn, type === t && styles.typeBtnActive]}
+                  onPress={() => setType(t)}
+                >
+                  <Text style={[styles.typeBtnText, type === t && styles.typeBtnTextActive]}>
+                    {t === 'expense' ? tr('Расход') : tr('Доход')}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {!editingBuiltin && <Text style={styles.sheetLabel}>{tr('Родительская категория (если подкатегория)')}</Text>}
+          {!editingBuiltin && (
+            <View style={styles.parentScroll}>
+              <ParentCategoryList parents={availableParents.filter(p => p.id !== editCat?.id)} value={parentId} onChange={setParentId} />
+            </View>
+          )}
+
+          <Text style={styles.sheetLabel}>{tr('Цвет')}</Text>
+          <View style={styles.colorGrid}>
+            {PRESET_COLORS.map(c => (
+              <TouchableOpacity key={c} style={[styles.colorDot, { backgroundColor: c }, color === c && styles.colorDotActive]} onPress={() => setColor(c)} />
+            ))}
+          </View>
+
+          <Text style={styles.sheetLabel}>{tr('Иконка')}</Text>
+          <View style={styles.iconGrid}>
+            {(PRESET_ICONS.includes(icon) ? PRESET_ICONS : [icon, ...PRESET_ICONS]).map(ic => (
+              <TouchableOpacity key={ic} style={[styles.iconBtn, icon === ic && styles.iconBtnActive]} onPress={() => setIcon(ic)}>
+                <MaterialIcons name={ic as any} size={22} color={icon === ic ? colors.white : colors.textSecondary} />
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
+            <Text style={styles.saveBtnText}>{tr('Сохранить')}</Text>
+          </TouchableOpacity>
+          <View style={{ height: 40 }} />
+        </ScrollView>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+function makeStyles(colors: ColorPalette) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  backBtn: { padding: spacing.xs, marginRight: spacing.sm },
+  title: { flex: 1, ...T.title2, color: colors.text },
+  addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primaryBg, alignItems: 'center', justifyContent: 'center' },
+  sectionTitle: { ...T.sectionHeader, color: colors.textSecondary, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,  },
+  catRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: spacing.md },
+  catRowIndent: { paddingLeft: spacing.lg + 32 },
+  catIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  catIconSmall: { width: 32, height: 32, borderRadius: 16 },
+  catName: { flex: 1, fontSize: fontSize.md, color: colors.text },
+  catNameSub: { fontSize: fontSize.sm, color: colors.textSecondary },
+  indentLine: { position: 'absolute', left: spacing.lg + 19, top: 0, bottom: 0, width: 1, backgroundColor: colors.border },
+  deleteBtn: { padding: spacing.xs },
+  restoreBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: spacing.xs },
+  restoreText: { fontSize: fontSize.sm, color: colors.primary, fontWeight: '600' },
+  overlay: { flex: 1, backgroundColor: colors.scrim },
+  sheet: { ...sheetWidth, backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, maxHeight: '85%' },
+  sheetTitle: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
+  nameInput: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md, color: colors.text, fontSize: fontSize.md, marginBottom: spacing.md },
+  typeRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.md },
+  typeBtn: { flex: 1, padding: spacing.sm, borderRadius: radius.round, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, alignItems: 'center' },
+  typeBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  typeBtnText: { fontSize: fontSize.sm, color: colors.textSecondary, fontWeight: '600' },
+  typeBtnTextActive: { color: colors.white },
+  sheetLabel: { fontSize: fontSize.xs, color: colors.textSecondary, marginBottom: spacing.sm, textTransform: 'uppercase' },
+  parentScroll: { marginBottom: spacing.md },
+  parentChip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.round, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginRight: spacing.sm },
+  parentChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  parentChipText: { fontSize: fontSize.sm, color: colors.textSecondary },
+  parentChipTextActive: { color: colors.white, fontWeight: '600' },
+  colorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
+  colorDot: { width: 32, height: 32, borderRadius: 16 },
+  colorDotActive: { borderWidth: 3, borderColor: colors.text },
+  iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
+  iconBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  iconBtnActive: { backgroundColor: colors.primary },
+  saveBtn: { backgroundColor: colors.primary, padding: spacing.md, borderRadius: radius.round, alignItems: 'center' },
+  saveBtnText: { color: colors.white, fontWeight: '700', fontSize: fontSize.md },
+});
+}

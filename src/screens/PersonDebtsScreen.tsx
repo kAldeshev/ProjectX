@@ -1,0 +1,78 @@
+import React, { useMemo } from 'react';
+import { View, Text, FlatList, StyleSheet } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types';
+import { useTransactionsStore } from '../store/useTransactionsStore';
+import { useAccountsStore } from '../store/useAccountsStore';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { SettingsHeader } from '../components/SettingsList';
+import { TransactionItem } from '../components/TransactionItem';
+import { debtsByPerson, personKey, personOperations } from '../utils/debts';
+import { formatAmount } from '../utils/formatters';
+import { useColors, ColorPalette } from '../theme/ThemeContext';
+import { spacing, radius, type as T } from '../theme';
+import { tr } from '../i18n';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+/** One person's debt: who owes whom and every operation behind it. */
+export function PersonDebtsScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const navigation = useNavigation<Nav>();
+  const { person } = useRoute<RouteProp<RootStackParamList, 'PersonDebts'>>().params;
+  const transactions = useTransactionsStore(s => s.transactions);
+  const accounts = useAccountsStore(s => s.accounts);
+  const settings = useSettingsStore(s => s.settings);
+
+  const ops = useMemo(() => personOperations(transactions, accounts, person), [transactions, accounts, person]);
+  const balance = useMemo(
+    () => debtsByPerson(transactions, accounts).find(d => personKey(d.person) === personKey(person))?.balance ?? 0,
+    [transactions, accounts, person],
+  );
+  const settled = Math.abs(balance) < 0.5;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
+      <SettingsHeader title={person} colors={colors} />
+      <View style={styles.summary}>
+        <Text style={styles.summaryLabel}>{settled ? tr('Долг закрыт') : balance > 0 ? tr('{person} должен вам', { person }) : tr('Вы должны: {person}', { person })}</Text>
+        {!settled && (
+          <Text style={[styles.summaryValue, { color: balance > 0 ? colors.asset : colors.liability }]}>
+            {formatAmount(Math.abs(balance), settings)}
+          </Text>
+        )}
+      </View>
+      <FlatList
+        data={ops}
+        keyExtractor={t => t.id}
+        contentContainerStyle={{ paddingHorizontal: spacing.md, paddingBottom: spacing.xxl }}
+        renderItem={({ item, index }) => (
+          <View style={[styles.row, index === 0 && styles.first, index === ops.length - 1 && styles.last]}>
+            <TransactionItem transaction={item} onPress={() => navigation.navigate('EditTransaction', { transactionId: item.id })} />
+          </View>
+        )}
+        ItemSeparatorComponent={() => <View style={styles.sep} />}
+        ListEmptyComponent={<Text style={styles.empty}>{tr('Операций нет')}</Text>}
+      />
+    </SafeAreaView>
+  );
+}
+
+function makeStyles(colors: ColorPalette) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.bg },
+    summary: { alignItems: 'center', paddingVertical: spacing.lg },
+    summaryLabel: { ...T.subhead, color: colors.textSecondary },
+    summaryValue: { ...T.title2, marginTop: 4, fontVariant: ['tabular-nums'] },
+    row: { backgroundColor: colors.card },
+    first: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
+    last: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
+    sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: spacing.md },
+    empty: { ...T.subhead, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.xl },
+  });
+}

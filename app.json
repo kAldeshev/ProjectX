@@ -1,0 +1,161 @@
+{
+  "expo": {
+    "name": "MoneyControl",
+    "slug": "moneycontrol",
+    "version": "1.2.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1C1C1E"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.moneymanager.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#E8534A"
+      },
+      "package": "com.moneymanager.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "updateUrl": "https://api.github.com/repos/kAldeshev/ProjectX/releases/latest"
+    },
+    "plugins": [
+      [
+        "@react-native-community/datetimepicker",
+        {}
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Камера нужна, чтобы сканировать QR-код для синхронизации с компьютером и фотографировать чеки."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Микрофон нужен, чтобы надиктовывать операции голосом.",
+          "speechRecognitionPermission": "Распознавание речи нужно, чтобы надиктовывать операции голосом.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as",
+            "com.google.android.tts"
+          ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Face ID нужен, чтобы входить в MoneyControl без PIN-кода."
+        }
+      ],
+      "expo-notifications",
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./assets/fonts/MaterialIcons.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "QuickAdd",
+              "label": "Быстрый ввод",
+              "description": "Кнопки добавления операции",
+              "minWidth": "250dp",
+              "minHeight": "50dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png"
+            },
+            {
+              "name": "FreeMoney",
+              "label": "Свободно до дохода",
+              "description": "Сколько можно тратить до зарплаты",
+              "minWidth": "110dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png",
+              "updatePeriodMillis": 3600000
+            },
+            {
+              "name": "AddPlus",
+              "label": "Добавить операцию",
+              "description": "Кнопка «+»",
+              "minWidth": "40dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png"
+            },
+            {
+              "name": "AddVoice",
+              "label": "Голосовой ввод",
+              "description": "Добавить операцию голосом",
+              "minWidth": "40dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png"
+            },
+            {
+              "name": "AddLine",
+              "label": "Ввод строкой",
+              "description": "Добавить операцию одной строкой",
+              "minWidth": "40dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png"
+            },
+            {
+              "name": "AddReceipt",
+              "label": "Чек по фото",
+              "description": "Добавить покупки по фото чека",
+              "minWidth": "40dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png"
+            },
+            {
+              "name": "AddStep",
+              "label": "Пошаговый ввод",
+              "description": "Добавить операцию по шагам",
+              "minWidth": "40dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 1,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png"
+            }
+          ]
+        }
+      ]
+    ],
+    "scheme": "moneycontrol"
+  }
+}

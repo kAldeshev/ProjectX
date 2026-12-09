@@ -1,0 +1,253 @@
+import { create } from 'zustand';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Account, AccountGroup, Transaction } from '../types';
+import { useTransactionsStore } from './useTransactionsStore';
+import { stamp, stampMissing, addTombstones } from './syncMeta';
+import { signedAmount } from '../utils/amounts';
+
+const ACCOUNTS_KEY = '@accounts_v2';
+const GROUPS_KEY = '@account_groups';
+
+const DEFAULT_GROUPS: AccountGroup[] = [
+  { id: 'g_wallet', name: 'Кошелек', type: 'wallet', sortOrder: 0 },
+  { id: 'g_bank', name: 'Банк', type: 'bank', sortOrder: 1 },
+  { id: 'g_deposit', name: 'Депозит', type: 'deposit', sortOrder: 2 },
+  { id: 'g_loan', name: 'Кредиты', type: 'loan', sortOrder: 3 },
+];
+
+const DEFAULT_ACCOUNTS: Account[] = [
+  {
+    id: 'acc_1',
+    name: 'Наличные',
+    type: 'cash',
+    groupId: 'g_wallet',
+    assetType: 'asset',
+    balance: 0,
+    openingBalance: 0,
+    currency: 'KZT',
+    color: '#4A9CF5',
+    icon: 'account-balance-wallet',
+    isDefault: true,
+    includeInTotal: true,
+    note: '',
+    sortOrder: 0,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 'acc_2',
+    name: 'Карта',
+    type: 'card',
+    groupId: 'g_bank',
+    assetType: 'asset',
+    balance: 0,
+    openingBalance: 0,
+    currency: 'KZT',
+    color: '#32D74B',
+    icon: 'credit-card',
+    isDefault: false,
+    includeInTotal: true,
+    note: '',
+    sortOrder: 0,
+    createdAt: new Date().toISOString(),
+  },
+];
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+function balanceEffects(transactions: Transaction[]) {
+  const effects = new Map<string, number>();
+  const bump = (id: string, delta: number) => effects.set(id, (effects.get(id) ?? 0) + delta);
+  for (const t of transactions) {
+    if (t.type === 'income') bump(t.accountId, t.amount);
+    else if (t.type === 'expense') bump(t.accountId, -signedAmount(t));
+    else {
+      bump(t.accountId, -t.amount);
+      if (t.toAccountId) bump(t.toAccountId, t.amount);
+    }
+  }
+  return effects;
+}
+
+function withBalances(accounts: Account[]): Account[] {
+  const effects = balanceEffects(useTransactionsStore.getState().transactions);
+  return accounts.map(a =>
+    // Accounts saved before migration keep their stored balance until finishLoad converts them.
+    typeof a.openingBalance === 'number'
+      ? { ...a, balance: round2(a.openingBalance + (effects.get(a.id) ?? 0)) }
+      : a,
+  );
+}
+
+const persistAccounts = (accounts: Account[]) =>
+  AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+const persistGroups = (groups: AccountGroup[]) =>
+  AsyncStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
+
+interface AccountsState {
+  accounts: Account[];
+  groups: AccountGroup[];
+  load: () => Promise<void>;
+  finishLoad: () => void;
+  add: (account: Omit<Account, 'id' | 'createdAt' | 'openingBalance' | 'updatedAt'>) => void;
+  update: (id: string, data: Partial<Account>) => void;
+  /** Import: adds accounts that keep the ids operations already refer to. */
+  addImported: (accounts: Account[]) => void;
+  remove: (id: string) => void;
+  getTotalBalance: () => number;
+  getAssetTotal: () => number;
+  getLiabilityTotal: () => number;
+  getById: (id: string) => Account | undefined;
+  addGroup: (group: Omit<AccountGroup, 'id'>) => void;
+  removeGroup: (id: string) => void;
+  getAccountsByGroup: (groupId: string) => Account[];
+  replaceFromSync: (data: { accounts?: Account[]; groups?: AccountGroup[] }) => void;
+}
+
+export const useAccountsStore = create<AccountsState>((set, get) => ({
+  accounts: DEFAULT_ACCOUNTS,
+  groups: DEFAULT_GROUPS,
+
+  load: async () => {
+    try {
+      const [rawAccounts, rawGroups] = await Promise.all([
+        AsyncStorage.getItem(ACCOUNTS_KEY),
+        AsyncStorage.getItem(GROUPS_KEY),
+      ]);
+      if (rawAccounts) {
+        const { items, changed } = stampMissing<Account>(JSON.parse(rawAccounts));
+        if (changed) persistAccounts(items);
+        set({ accounts: items });
+      }
+      if (rawGroups) {
+        const { items, changed } = stampMissing<AccountGroup>(JSON.parse(rawGroups));
+        if (changed) persistGroups(items);
+        set({ groups: items });
+      }
+    } catch {}
+  },
+
+  // Runs once both accounts and transactions are loaded. Converts the old stored running balance
+  // into an opening balance so the displayed balance stays exactly the same.
+  finishLoad: () => {
+    const effects = balanceEffects(useTransactionsStore.getState().transactions);
+    let migrated = false;
+    const accounts = get().accounts.map(a => {
+      if (typeof a.openingBalance === 'number') return a;
+      migrated = true;
+      return { ...a, openingBalance: round2((a.balance ?? 0) - (effects.get(a.id) ?? 0)) };
+    });
+    if (migrated) persistAccounts(accounts);
+    set({ accounts: withBalances(accounts) });
+  },
+
+  add: (data) => {
+    const account: Account = {
+      ...data,
+      id: `acc_${Date.now()}`,
+      openingBalance: data.balance,
+      createdAt: new Date().toISOString(),
+      updatedAt: stamp(),
+    };
+    set(s => {
+      const accounts = withBalances([...s.accounts, account]);
+      persistAccounts(accounts);
+      return { accounts };
+    });
+  },
+
+  addImported: (list) => {
+    if (!list.length) return;
+    set(s => {
+      const known = new Set(s.accounts.map(a => a.id));
+      const fresh = list.filter(a => !known.has(a.id)).map(a => ({ ...a, updatedAt: stamp() }));
+      const accounts = withBalances([...s.accounts, ...fresh]);
+      persistAccounts(accounts);
+      return { accounts };
+    });
+  },
+
+  // Passing `balance` sets the account's current balance; the opening balance is adjusted to match.
+  update: (id, data) => set(s => {
+    const { balance, ...rest } = data;
+    const effects = typeof balance === 'number'
+      ? balanceEffects(useTransactionsStore.getState().transactions)
+      : null;
+    const accounts = withBalances(s.accounts.map(a => {
+      if (a.id !== id) return a;
+      const next = { ...a, ...rest, updatedAt: stamp() };
+      if (effects && typeof balance === 'number') {
+        next.openingBalance = round2(balance - (effects.get(id) ?? 0));
+      }
+      return next;
+    }));
+    persistAccounts(accounts);
+    return { accounts };
+  }),
+
+  remove: (id) => set(s => {
+    const accounts = s.accounts.filter(a => a.id !== id);
+    addTombstones('accounts', [id]);
+    persistAccounts(accounts);
+    return { accounts };
+  }),
+
+  getTotalBalance: () => {
+    const { accounts } = get();
+    return accounts
+      .filter(a => a.includeInTotal)
+      // Balance = assets − liabilities; a liability counts by the size of the debt, whatever its sign.
+      .reduce((sum, a) => sum + (a.assetType === 'asset' ? a.balance : -Math.abs(a.balance)), 0);
+  },
+
+  getAssetTotal: () => {
+    const { accounts } = get();
+    return accounts
+      .filter(a => a.assetType === 'asset' && a.includeInTotal)
+      .reduce((sum, a) => sum + a.balance, 0);
+  },
+
+  getLiabilityTotal: () => {
+    const { accounts } = get();
+    return accounts
+      .filter(a => a.assetType === 'liability' && a.includeInTotal)
+      .reduce((sum, a) => sum + Math.abs(a.balance), 0);
+  },
+
+  getById: (id) => get().accounts.find(a => a.id === id),
+
+  addGroup: (data) => {
+    const group: AccountGroup = { ...data, id: `g_${Date.now()}`, updatedAt: stamp() };
+    set(s => {
+      const groups = [...s.groups, group];
+      persistGroups(groups);
+      return { groups };
+    });
+  },
+
+  removeGroup: (id) => set(s => {
+    const groups = s.groups.filter(g => g.id !== id);
+    addTombstones('accountGroups', [id]);
+    persistGroups(groups);
+    return { groups };
+  }),
+
+  getAccountsByGroup: (groupId) => get().accounts.filter(a => a.groupId === groupId),
+
+  replaceFromSync: ({ accounts, groups }) => {
+    if (accounts) {
+      const next = withBalances(accounts);
+      persistAccounts(next);
+      set({ accounts: next });
+    }
+    if (groups) {
+      persistGroups(groups);
+      set({ groups });
+    }
+  },
+}));
+
+useTransactionsStore.subscribe((state, prev) => {
+  if (state.transactions !== prev.transactions) {
+    useAccountsStore.setState(s => ({ accounts: withBalances(s.accounts) }));
+  }
+});

@@ -1,0 +1,79 @@
+import React, { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppNavigator } from './src/navigation/AppNavigator';
+import { useAccountsStore } from './src/store/useAccountsStore';
+import { useTransactionsStore } from './src/store/useTransactionsStore';
+import { useBudgetsStore } from './src/store/useBudgetsStore';
+import { useSettingsStore } from './src/store/useSettingsStore';
+import { useCategoriesStore } from './src/store/useCategoriesStore';
+import { useNotesStore } from './src/store/useNotesStore';
+import { useCategoryMemoryStore } from './src/store/useCategoryMemoryStore';
+import { loadTombstones } from './src/store/syncMeta';
+import { ThemeProvider } from './src/theme/ThemeContext';
+import { AlertHost } from './src/components/AppAlert';
+import { startSync } from './src/sync/syncClient';
+import { LockScreen, lockOnStart } from './src/components/LockScreen';
+import { UndoBar } from './src/components/UndoBar';
+import { applyReminders } from './src/utils/reminders';
+import { runAutoOperations } from './src/utils/autoOps';
+import { runAutoBackup } from './src/utils/backup';
+import { checkForUpdate } from './src/utils/updates';
+import { startQuickActions } from './src/utils/quickActions';
+import { markLoaded, refreshWidgets } from './src/widgets/widgetTaskHandler';
+import { AppState } from 'react-native';
+import { UpdateBanner } from './src/components/UpdateBanner';
+
+export default function App() {
+  const loadAccounts = useAccountsStore(s => s.load);
+  const loadTransactions = useTransactionsStore(s => s.load);
+  const loadBudgets = useBudgetsStore(s => s.load);
+  const loadSettings = useSettingsStore(s => s.load);
+  const loadCategories = useCategoriesStore(s => s.load);
+  const loadNotes = useNotesStore(s => s.load);
+  const language = useSettingsStore(s => s.settings.language);
+
+  useEffect(() => {
+    Promise.all([
+      loadTombstones(), loadAccounts(), loadTransactions(), loadBudgets(),
+      loadSettings(), loadCategories(), loadNotes(), useCategoryMemoryStore.getState().load(),
+    ]).then(() => {
+      useAccountsStore.getState().finishLoad();
+      lockOnStart();
+      runAutoOperations();
+      runAutoBackup();
+      // Every launch looks for a new version at once; returns to the app are throttled.
+      checkForUpdate(true);
+      // Widgets show the data: redraw them when it changes, and once now.
+      markLoaded();
+      refreshWidgets();
+      useTransactionsStore.subscribe(refreshWidgets);
+      useAccountsStore.subscribe(refreshWidgets);
+      useBudgetsStore.subscribe(refreshWidgets);
+      useSettingsStore.subscribe(refreshWidgets);
+      // Scheduled reminders survive restarts, but are set again in case the system dropped them.
+      const reminder = useSettingsStore.getState().settings.reminder;
+      if (reminder?.enabled) applyReminders(reminder).catch(() => {});
+      startSync();
+    });
+    // Auto-operations due while the app sat in the background are recorded when it comes back.
+    const stopQuick = startQuickActions();
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') { runAutoOperations(); runAutoBackup(); checkForUpdate(); } });
+    return () => { sub.remove(); stopQuick(); };
+  }, []);
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          {/* Changing the language redraws every screen with the new texts. */}
+          <AppNavigator key={language} />
+          <UpdateBanner />
+          <UndoBar />
+          <LockScreen />
+          <AlertHost />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

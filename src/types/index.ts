@@ -1,0 +1,200 @@
+export type TransactionType = 'income' | 'expense' | 'transfer';
+export type AccountType = 'cash' | 'card' | 'savings' | 'investment' | 'loan' | 'debt' | 'other';
+export type AccountGroupType = 'wallet' | 'bank' | 'deposit' | 'investment' | 'loan' | 'other';
+export type CategoryType = 'income' | 'expense';
+export type BudgetPeriod = 'weekly' | 'monthly' | 'yearly';
+export type AssetType = 'asset' | 'liability';
+
+export interface AccountGroup {
+  id: string;
+  name: string;
+  type: AccountGroupType;
+  sortOrder: number;
+  updatedAt?: number;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  type: AccountType;
+  groupId: string;
+  assetType: AssetType;
+  // Derived: openingBalance + effect of all transactions. Never synced.
+  balance: number;
+  openingBalance: number;
+  currency: string;
+  color: string;
+  icon: string;
+  isDefault: boolean;
+  includeInTotal: boolean;
+  note: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt?: number;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  type: CategoryType;
+  parentId?: string;
+  icon: string;
+  color: string;
+  isCustom?: boolean;
+  sortOrder?: number;
+  /** A deleted built-in category: hidden from lists, still shown on old operations. */
+  hidden?: boolean;
+  updatedAt?: number;
+}
+
+export interface Transaction {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  categoryId: string;
+  accountId: string;
+  toAccountId?: string;
+  note: string;
+  detail: string;
+  date: string;
+  photoUri?: string;
+  tags: string[];
+  createdAt: string;
+  recurring?: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+  isFavorite?: boolean;
+  /**
+   * A refund: an expense in the purchase's category that gives money back, so it lowers
+   * that category's spending (see signedAmount) and raises the account balance.
+   */
+  isRefund?: boolean;
+  /** For a refund: the expense it gives money back for. */
+  refundOf?: string;
+  /**
+   * For an auto-operation (recurring ≠ 'none'): the date of the next copy to create.
+   * Copies already created stay as they are when the schedule changes.
+   */
+  recurringNext?: string;
+  /** For a copy created by an auto-operation: that operation's id. */
+  autoFrom?: string;
+  /** For an operation on a debt account: who owes or is owed. */
+  person?: string;
+  updatedAt?: number;
+}
+
+export interface Budget {
+  id: string;
+  categoryId: string;
+  limit: number;
+  period: BudgetPeriod;
+  rollover: boolean;
+  /** A payment that has to be made every period (rent, loan, internet): the limit is its amount. */
+  mandatory?: boolean;
+  /** For a mandatory payment: the day of the month it is due (1–31). */
+  dueDay?: number;
+  createdAt: string;
+  updatedAt?: number;
+}
+
+export interface AppSettings {
+  currency: string;
+  currencySymbol: string;
+  currencyPosition: 'before' | 'after';
+  language: string;
+  /** Speech recognition: Russian, English, or both at once (switching mid-sentence). */
+  voiceLanguage?: 'ru' | 'en' | 'auto';
+  theme: 'dark' | 'light' | 'system';
+  startOfWeek: 0 | 1;
+  defaultAccountId?: string;
+  showCents: boolean;
+  startDayOfMonth: number;
+  transactionStartScreen: 'day' | 'calendar';
+  aiProvider?: 'openai' | 'anthropic' | 'openrouter' | 'custom';
+  aiApiKey?: string;
+  aiModel?: string;
+  aiBaseUrl?: string;
+  uiScale?: number;
+  exchangeRates?: Record<string, number>;
+  /** The step-by-step add button on the Операции tab (on unless turned off). */
+  stepInputEnabled?: boolean;
+  /** The voice input button on the Операции tab (on unless turned off). */
+  voiceInputEnabled?: boolean;
+  /** The favourites star (ready-made operations) on the Операции tab (on unless turned off). */
+  favoritesEnabled?: boolean;
+  /** After an operation is added, changed or deleted, offer to undo it for a few seconds. */
+  undoEnabled?: boolean;
+  /** Ask for the PIN when the app opens (the PIN itself is kept apart, on this device only). */
+  lockEnabled?: boolean;
+  /** Let the fingerprint or face unlock the app instead of the PIN. */
+  biometricEnabled?: boolean;
+  /** When to remind the user to record the day's spending. */
+  reminder?: ReminderSettings;
+  /** Days of the month the income (salary) arrives, e.g. [10, 25]. */
+  incomeDays?: number[];
+  /** The usual amount of one income payment, for the end-of-month forecast (optional). */
+  incomeAmount?: number;
+  /** A total spending limit for the month; when unset the category limits are added up. */
+  monthlyLimit?: number;
+  /** The «enter in one line» button on the Операции tab (on unless turned off). */
+  lineInputEnabled?: boolean;
+  /** The «receipt photo» button on the Операции tab (on unless turned off). */
+  receiptInputEnabled?: boolean;
+  /** Automatic backups on this device. */
+  backup?: BackupSettings;
+}
+
+export interface BackupSettings {
+  enabled: boolean;
+  frequency: 'daily' | 'weekly' | 'monthly';
+  /** How many automatic copies to keep; older ones are deleted. */
+  keep: number;
+  /** Android: a folder the user picked (e.g. in Google Drive) where each copy is also saved. */
+  folderUri?: string;
+  folderName?: string;
+  /** Android: copies also go to the user's Google Drive (a folder the app creates there). */
+  drive?: { email: string; folderId?: string };
+}
+
+export interface ReminderSettings {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+  /** Days of the week to remind on: 1 = Monday … 7 = Sunday. */
+  days: number[];
+}
+
+// Navigation types
+export type RootStackParamList = {
+  Main: undefined;
+  AddTransaction: {
+    type?: TransactionType; accountId?: string;
+    prefill?: { type?: TransactionType; amount?: number; categoryId?: string; accountId?: string; date?: string; note?: string; isCopy?: boolean; isRefund?: boolean; refundOf?: string };
+  } | undefined;
+  EditTransaction: { transactionId: string };
+  AddAccount: undefined;
+  EditAccount: { accountId: string };
+  AccountTransactions: { accountId: string };
+  Export: { from?: string; to?: string; accountId?: string } | undefined;
+  StepAdd: { accountId?: string } | undefined;
+  AddBudget: undefined;
+  EditBudget: { budgetId: string };
+  Budgets: undefined;
+  Statistics: undefined;
+  Categories: undefined;
+  Import: undefined;
+  AiSettings: undefined;
+  Sync: undefined;
+  InputMethods: undefined;
+  Reminders: undefined;
+  Security: undefined;
+  Backup: undefined;
+  AskAI: undefined;
+  Receipt: { accountId?: string } | undefined;
+  PersonDebts: { person: string };
+};
+
+export type TabParamList = {
+  Transactions: undefined;
+  Reports: undefined;
+  Assets: undefined;
+  More: undefined;
+};

@@ -1,0 +1,113 @@
+# Builds the Android APK, signs it with the release key and publishes it as a GitHub release
+# of this repository, where the app looks for updates. Runs when a tag v<version> is pushed
+# (see scripts/release.js), or by hand from the Actions tab for an existing tag.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   PROJECTX_KEYSTORE_BASE64  the release keystore (.jks), base64
+#   PROJECTX_STORE_PASSWORD   its password
+#   PROJECTX_KEY_ALIAS        the key alias
+#   PROJECTX_KEY_PASSWORD     the key password
+name: Release APK
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build, e.g. v1.2.0'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Check the version
+        run: |
+          VERSION="${TAG#v}"
+          APP=$(node -p "require('./app.json').expo.version")
+          GRADLE=$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
+          echo "tag $VERSION, app.json $APP, build.gradle $GRADLE"
+          if [ "$VERSION" != "$APP" ] || [ "$VERSION" != "$GRADLE" ]; then
+            echo "::error::The tag does not match the version in app.json / build.gradle (run scripts/release.js first)"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Release key
+        env:
+          KEYSTORE: ${{ secrets.PROJECTX_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.PROJECTX_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PROJECTX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PROJECTX_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Release key secrets are missing; refusing to publish a debug-signed APK"
+            exit 1
+          fi
+          mkdir -p "$HOME/.android-keys" "$HOME/.gradle"
+          echo "$KEYSTORE" | base64 -d > "$HOME/.android-keys/release.jks"
+          {
+            echo "PROJECTX_STORE_FILE=$HOME/.android-keys/release.jks"
+            echo "PROJECTX_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "PROJECTX_KEY_ALIAS=$KEY_ALIAS"
+            echo "PROJECTX_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$HOME/.gradle/gradle.properties"
+
+      - name: Build
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Check the signature
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" verify --print-certs "$APK" | tee signers.txt
+          # Must be the permanent release key, never the debug one.
+          grep -qi "3b3bf2a5788a8c5c65dbf27c956d407db34a3079" signers.txt
+          cp "$APK" "ProjectX-$VERSION.apk"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="release-notes/$VERSION.md"
+          [ -f "$NOTES" ] || echo "Исправления и улучшения." > "$NOTES"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "ProjectX-$VERSION.apk" --clobber
+          else
+            gh release create "$TAG" "ProjectX-$VERSION.apk" --title "ProjectX $VERSION" --notes-file "$NOTES"
+          fi
+
+      - name: Clean up the key
+        if: always()
+        run: rm -f "$HOME/.android-keys/release.jks" "$HOME/.gradle/gradle.properties"
