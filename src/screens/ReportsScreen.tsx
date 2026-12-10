@@ -78,6 +78,8 @@ export function ReportsScreen() {
   const [period, setPeriod] = useState<Period>('monthly');
   const [periodModalVisible, setPeriodModalVisible] = useState(false);
   const [monthPicker, setMonthPicker] = useState(false);
+  const [drillMonthPicker, setDrillMonthPicker] = useState(false);
+  const [barCount, setBarCount] = useState(6);
   // «Период»: any range of days, picked in a calendar.
   const [range, setRange] = useState(() => {
     const now = new Date();
@@ -88,7 +90,9 @@ export function ReportsScreen() {
   const [picking, setPicking] = useState<'start' | 'end' | null>(null);
   const [layer, setLayer] = useState<'all' | 'mandatory' | 'variable'>('all');
   const [trendMonths, setTrendMonths] = useState(6);
-  const [selectedCat, setSelectedCat] = useState<{ id: string; name: string; color: string; txs: Transaction[] } | null>(null);
+  // The operations behind a tapped chart part. «month» fixes them to one month (bars by month);
+  // otherwise they follow the period chosen at the top, which can be changed with the sheet open.
+  const [drill, setDrill] = useState<{ name: string; color: string; filter: (t: Transaction) => boolean; month?: Date } | null>(null);
 
   const transactions = useTransactionsStore(s => s.transactions);
   const budgets = useBudgetsStore(s => s.budgets);
@@ -165,6 +169,9 @@ export function ReportsScreen() {
   }, [bounds]);
 
   const mandatoryIds = useMemo(() => mandatoryCategoryIds(budgets), [budgets]);
+  const drillTxs = useMemo(() => !drill ? [] : (drill.month
+    ? transactions.filter(t => isSameMonth(parseISO(t.date), drill.month!))
+    : periodTransactions).filter(drill.filter).sort((a, b) => b.date.localeCompare(a.date)), [drill, transactions, periodTransactions]);
   const hasMandatory = mandatoryIds.size > 0;
   // The «layer»: all spending, only mandatory payments, or only everyday spending.
   const relevantTx = periodTransactions.filter(t => t.type === mode && (
@@ -186,7 +193,7 @@ export function ReportsScreen() {
 
   const barMonths = useMemo(() => {
     const result = [];
-    for (let i = 5; i >= 0; i--) {
+    for (let i = barCount - 1; i >= 0; i--) {
       const d = subMonths(currentDate, i);
       const mt = transactions.filter(t => isSameMonth(parseISO(t.date), d));
       result.push({
@@ -196,7 +203,7 @@ export function ReportsScreen() {
       });
     }
     return result;
-  }, [transactions, currentDate]);
+  }, [transactions, currentDate, barCount]);
 
   const barMax = Math.max(...barMonths.flatMap(m => [m.income, m.expense]), 1);
 
@@ -230,13 +237,14 @@ export function ReportsScreen() {
   const labelSlices = slices.filter(s => s.pct > 0.07);
 
   // Every chart opens the operations behind the part that was tapped.
-  const openList = (name: string, color: string, txs: Transaction[]) =>
-    setSelectedCat({ id: name, name, color, txs: [...txs].sort((a, b) => b.date.localeCompare(a.date)) });
+  const layerOk = (t: Transaction, l = layer) => l === 'all' || (l === 'mandatory' ? isMandatoryTx(t, mandatoryIds) : !isMandatoryTx(t, mandatoryIds));
   const openCategory = (id: string) => {
     const cat = getCategoryById(id);
-    openList(cat?.name ?? '—', cat?.color ?? colors.textTertiary, relevantTx.filter(t => t.categoryId === id));
+    const m = mode, l = layer;
+    setDrill({ name: cat?.name ?? '—', color: cat?.color ?? colors.textTertiary, filter: t => t.type === m && t.categoryId === id && (m !== 'expense' || layerOk(t, l)) });
   };
-  const monthTx = (d: Date, type: TransactionType) => transactions.filter(t => t.type === type && isSameMonth(parseISO(t.date), d));
+  const openMonth = (name: string, color: string, month: Date, type: TransactionType, extra: (t: Transaction) => boolean = () => true) =>
+    setDrill({ name, color, month, filter: t => t.type === type && extra(t) });
   const monthName = (d: Date) => d.toLocaleString(localeTag(), { month: 'long', year: 'numeric' });
   const periodRef = useTourTarget('rep-period');
   const modeRef = useTourTarget('rep-mode');
@@ -346,8 +354,8 @@ export function ReportsScreen() {
 
         {mode === 'expense' && period === 'monthly' && (
           <MonthAnalyticsCard month={currentDate} transactions={transactions} budgets={budgets} settings={settings}
-            onOpen={m => openList(m ? tr('Обязательные') : tr('Повседневные'), m ? colors.warning : colors.primary,
-              monthTx(currentDate, 'expense').filter(t => isMandatoryTx(t, mandatoryIds) === m))} />
+            onOpen={m => setDrill({ name: m ? tr('Обязательные') : tr('Повседневные'), color: m ? colors.warning : colors.primary,
+              filter: t => t.type === 'expense' && isMandatoryTx(t, mandatoryIds) === m })} />
         )}
 
         {mode === 'expense' && (
@@ -371,8 +379,7 @@ export function ReportsScreen() {
                 const h = (m.value / dailyMax) * maxH;
                 const d = subMonths(new Date(), dailyTrend.length - 1 - i);
                 return (
-                  <G key={i} onPress={() => openList(monthName(d), colors.expense, monthTx(d, 'expense').filter(t =>
-                    layer === 'all' || (layer === 'mandatory' ? isMandatoryTx(t, mandatoryIds) : !isMandatoryTx(t, mandatoryIds))))}>
+                  <G key={i} onPress={() => { const l = layer; openMonth(tr('Расход'), colors.expense, d, 'expense', t => layerOk(t, l)); }}>
                     <Rect x={i * colW} y={0} width={colW} height={140} fill="transparent" />
                     <Rect x={x - barW / 2} y={115 - h} width={barW} height={Math.max(h, 2)} rx={3} fill={colors.expense} opacity={i === dailyTrend.length - 1 ? 1 : 0.6} />
                     {dailyTrend.length <= 6 && <SvgText x={x} y={110 - h} fontSize={8} fill={colors.textSecondary} textAnchor="middle">{Math.round(m.value).toLocaleString(localeTag())}</SvgText>}
@@ -389,9 +396,9 @@ export function ReportsScreen() {
             <Text style={styles.barTitle}>{tr('Доля дохода')}</Text>
             <View style={styles.shareBar}>
               <TouchableOpacity style={{ flex: Math.min(expenseTotal, incomeTotal), backgroundColor: colors.expense }}
-                onPress={() => openList(tr('Расход'), colors.expense, periodTransactions.filter(t => t.type === 'expense'))} />
+                onPress={() => setDrill({ name: tr('Расход'), color: colors.expense, filter: t => t.type === 'expense' })} />
               <TouchableOpacity style={{ flex: Math.max(0, incomeTotal - expenseTotal), backgroundColor: colors.income }}
-                onPress={() => openList(tr('Доход'), colors.income, periodTransactions.filter(t => t.type === 'income'))} />
+                onPress={() => setDrill({ name: tr('Доход'), color: colors.income, filter: t => t.type === 'income' })} />
             </View>
             <View style={styles.shareRow}>
               <Text style={styles.cardHint}>{tr('Потрачено')}: <Text style={{ color: colors.expense, fontWeight: '700' }}>{Math.round((expenseTotal / incomeTotal) * 100)}%</Text></Text>
@@ -405,23 +412,30 @@ export function ReportsScreen() {
         )}
 
         <View style={styles.barSection}>
-          <Text style={styles.barTitle}>{tr('Динамика за 6 месяцев')}</Text>
+          <Text style={styles.barTitle}>{tr('Динамика')}</Text>
+          <View style={styles.chipsRow}>
+            {[3, 6, 12].map(n => (
+              <TouchableOpacity key={n} style={[styles.layerChip, barCount === n && styles.layerChipActive]} onPress={() => setBarCount(n)}>
+                <Text style={[styles.layerText, barCount === n && styles.layerTextActive]}>{tr('{n} мес.', { n })}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
           <Svg width={320} height={160} style={{ alignSelf: 'center' }}>
             {barMonths.map((m, i) => {
-              const colW = 320 / 6, barW = 10, maxH = 110, x = i * colW + colW / 2;
+              const colW = 320 / barMonths.length, barW = Math.min(10, colW * 0.36), maxH = 110, x = i * colW + colW / 2;
               const incH = barMax > 0 ? (m.income / barMax) * maxH : 0;
               const expH = barMax > 0 ? (m.expense / barMax) * maxH : 0;
-              const d = subMonths(currentDate, 5 - i);
+              const d = subMonths(currentDate, barMonths.length - 1 - i);
               return (
                 <G key={i}>
                   <Rect x={x - colW / 2} y={0} width={colW / 2} height={150} fill="transparent"
-                    onPress={() => openList(`${tr('Доход')} · ${monthName(d)}`, colors.income, monthTx(d, 'income'))} />
+                    onPress={() => openMonth(tr('Доход'), colors.income, d, 'income')} />
                   <Rect x={x} y={0} width={colW / 2} height={150} fill="transparent"
-                    onPress={() => openList(`${tr('Расход')} · ${monthName(d)}`, colors.expense, monthTx(d, 'expense'))} />
+                    onPress={() => openMonth(tr('Расход'), colors.expense, d, 'expense')} />
                   <Rect x={x - barW - 2} y={130 - incH} width={barW} height={Math.max(incH, 2)} rx={3} fill={colors.income} opacity={0.85}
-                    onPress={() => openList(`${tr('Доход')} · ${monthName(d)}`, colors.income, monthTx(d, 'income'))} />
+                    onPress={() => openMonth(tr('Доход'), colors.income, d, 'income')} />
                   <Rect x={x + 2} y={130 - expH} width={barW} height={Math.max(expH, 2)} rx={3} fill={colors.expense} opacity={0.85}
-                    onPress={() => openList(`${tr('Расход')} · ${monthName(d)}`, colors.expense, monthTx(d, 'expense'))} />
+                    onPress={() => openMonth(tr('Расход'), colors.expense, d, 'expense')} />
                   <SvgText x={x} y={148} fontSize={9} fill={colors.textSecondary} textAnchor="middle">{m.label}</SvgText>
                 </G>
               );
@@ -440,26 +454,46 @@ export function ReportsScreen() {
         </View>
       </ScrollView>
 
-      <Modal visible={selectedCat !== null} transparent animationType="slide" onRequestClose={() => setSelectedCat(null)}>
-        <TouchableOpacity style={styles.catModalOverlay} onPress={() => setSelectedCat(null)} activeOpacity={1}>
+      <Modal visible={drill !== null} transparent animationType="slide" onRequestClose={() => setDrill(null)}>
+        <TouchableOpacity style={styles.catModalOverlay} onPress={() => setDrill(null)} activeOpacity={1}>
           <View style={styles.catModal} onStartShouldSetResponder={() => true}>
             <View style={styles.catModalHeader}>
-              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: selectedCat?.color }} />
-              <Text style={styles.catModalTitle}>{selectedCat?.name}</Text>
-              <Text style={[styles.catModalAmt, { color: selectedCat?.color }]}>
-                {formatAmount(selectedCat?.txs.reduce((s, t) => s + signedAmount(t), 0) ?? 0, settings)}
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: drill?.color }} />
+              <Text style={styles.catModalTitle}>{drill?.name}</Text>
+              <Text style={[styles.catModalAmt, { color: drill?.color }]}>
+                {formatAmount(drillTxs.reduce((s, t) => s + signedAmount(t), 0), settings)}
               </Text>
-              <TouchableOpacity onPress={() => setSelectedCat(null)}>
+              <TouchableOpacity onPress={() => setDrill(null)}>
                 <MaterialIcons name="close" size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
+            {/* The period can be changed here without closing the list. */}
+            <View style={styles.drillPeriod}>
+              <TouchableOpacity hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: subMonths(drill.month, 1) }) : navigate(-1)}>
+                <MaterialIcons name="chevron-left" size={26} color={colors.text} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.titleBtn} onPress={() => drill?.month ? setDrillMonthPicker(true) : openTitle()}>
+                <Text style={styles.drillTitle}>{drill?.month ? formatMonthYearShort(drill.month) : periodTitle}</Text>
+                <MaterialIcons name="arrow-drop-down" size={18} color={colors.textSecondary} />
+              </TouchableOpacity>
+              <TouchableOpacity hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: addMonths(drill.month, 1) }) : navigate(1)}>
+                <MaterialIcons name="chevron-right" size={26} color={colors.text} />
+              </TouchableOpacity>
+              {!drill?.month && (
+                <TouchableOpacity style={styles.periodSelector} onPress={() => setPeriodModalVisible(true)}>
+                  <Text style={styles.periodText}>{tr(PERIOD_LABELS[period])}</Text>
+                  <MaterialIcons name="arrow-drop-down" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+              )}
+            </View>
             <FlatList
-              data={selectedCat?.txs ?? []}
+              data={drillTxs}
+              ListEmptyComponent={<Text style={[styles.catTxDate, { textAlign: 'center', padding: spacing.lg }]}>{tr('Нет операций')}</Text>}
               keyExtractor={item => item.id}
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.catTxRow}
-                  onPress={() => { setSelectedCat(null); navigation.navigate('EditTransaction', { transactionId: item.id }); }}
+                  onPress={() => { setDrill(null); navigation.navigate('EditTransaction', { transactionId: item.id }); }}
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={styles.catTxNote} numberOfLines={1}>{item.note || getCategoryById(item.categoryId)?.name || '—'}</Text>
@@ -477,6 +511,8 @@ export function ReportsScreen() {
         </TouchableOpacity>
       </Modal>
 
+      <MonthYearPicker visible={drillMonthPicker} value={drill?.month ?? currentDate} onClose={() => setDrillMonthPicker(false)}
+        onSelect={d => drill && setDrill({ ...drill, month: d })} />
       <MonthYearPicker visible={monthPicker} value={currentDate} yearOnly={period === 'yearly'} onClose={() => setMonthPicker(false)} onSelect={setCurrentDate} />
 
       <Modal visible={rangeModal} transparent animationType="fade" onRequestClose={() => setRangeModal(false)}>
@@ -585,6 +621,8 @@ function makeStyles(colors: ColorPalette) {
   catAmount: { ...T.subhead, fontWeight: '600', fontVariant: ['tabular-nums'] },
   catModalOverlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
   catModal: { ...sheetWidth, backgroundColor: colors.surface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, maxHeight: '65%' },
+  drillPeriod: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingBottom: spacing.sm },
+  drillTitle: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
   catModalHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   catModalTitle: { flex: 1, ...T.headline, color: colors.text },
   catModalAmt: { fontSize: fontSize.md, fontWeight: '700' },

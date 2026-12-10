@@ -125,6 +125,9 @@ function MainTabs() {
   );
 }
 
+// The app is redrawn when the language changes (App.tsx keys it by language); the open screens are kept.
+let savedNavState: any;
+
 export function AppNavigator() {
   const colors = useColors();
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
@@ -155,7 +158,7 @@ export function AppNavigator() {
 
   return (
     <View style={{ flex: 1 }}>
-    <NavigationContainer ref={navigationRef} theme={navTheme}>
+    <NavigationContainer ref={navigationRef} theme={navTheme} initialState={savedNavState} onStateChange={s => { savedNavState = s; }}>
       <Stack.Navigator
         screenOptions={{ headerShown: false }}
         screenLayout={({ route, children }) => (

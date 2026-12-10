@@ -210,16 +210,11 @@ export function StatisticsScreen() {
             <Text style={[styles.hint, styles.col]}>{tr('Пассив')}</Text>
           </View>
           {byCurrency.map(c => (
-            <TouchableOpacity key={c.currency} style={styles.accountRow}
-              onPress={() => {
-                const ids = new Set(accounts.filter(a => (a.currency || settings.currency) === c.currency).map(a => a.id));
-                setDrill({ title: `${c.currency} · ${tr('операции')}`, color: colors.asset,
-                  txs: transactions.filter(t => ids.has(t.accountId) || (!!t.toAccountId && ids.has(t.toAccountId))) });
-              }}>
+            <View key={c.currency} style={styles.accountRow}>
               <Text style={[styles.accountName, { flex: 1 }]}>{c.currency}</Text>
               <Text style={[styles.accountBalance, styles.col, { color: colors.asset }]}>{money(c.assets, c.currency)}</Text>
               <Text style={[styles.accountBalance, styles.col, { color: colors.liability }]}>{money(c.liabilities, c.currency)}</Text>
-            </TouchableOpacity>
+            </View>
           ))}
         </View>
 
@@ -261,10 +256,10 @@ export function StatisticsScreen() {
                 </View>
               )}
               {returns.people.slice(0, 8).map(p => (
-                <TouchableOpacity key={p.person + p.lent} style={styles.accountRow} onPress={() => nav.navigate('PersonDebts', { person: p.person })}>
+                <View key={p.person + p.lent} style={styles.accountRow}>
                   <Text style={[styles.hint, { flex: 1 }]}>{p.person} · {p.lent ? tr('брал у вас') : tr('давал вам')}</Text>
                   <Text style={styles.hint}>{tr('{days} дн.', { days: Math.round(p.days) })}</Text>
-                </TouchableOpacity>
+                </View>
               ))}
               <Text style={[styles.hint, { marginTop: spacing.xs }]}>{tr('Люди, с которыми были долги за последний год.')}</Text>
             </>

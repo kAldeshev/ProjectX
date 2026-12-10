@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform } from 'react-native';
+import { View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, Share, Linking } from 'react-native';
 import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +12,9 @@ import { useSyncStore, syncNow, pairWith, unpair, parsePairCode, isDesktopApp } 
 import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { tr } from '../i18n';
+
+/** Where the Windows program is downloaded from. */
+const DESKTOP_URL = 'https://github.com/kAldeshev/ProjectX/releases/tag/desktop';
 
 function formatWhen(ts: number | null, now: number) {
   if (!ts) return tr('ещё не было');
@@ -146,6 +149,16 @@ export function SyncScreen() {
             </View>
             {canScan ? (
               <>
+                <View style={styles.card}>
+                  <Text style={styles.introText}>{tr('Ещё нет программы на компьютере? Откройте эту ссылку на компьютере и скачайте установщик для Windows:')}</Text>
+                  <TouchableOpacity onPress={() => Linking.openURL(DESKTOP_URL)}>
+                    <Text style={[styles.introText, { color: colors.primary, marginTop: spacing.xs }]} selectable>{DESKTOP_URL}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.primaryBtn, { marginTop: spacing.md }]} onPress={() => Share.share({ message: DESKTOP_URL }).catch(() => {})}>
+                    <MaterialIcons name="share" size={20} color="#fff" />
+                    <Text style={styles.primaryBtnText}>{tr('Отправить ссылку на компьютер')}</Text>
+                  </TouchableOpacity>
+                </View>
                 <View style={styles.card}>
                   <Step n={1} text={tr('Откройте MoneyControl на компьютере')} styles={styles} />
                   <Step n={2} text={tr('В меню выберите «Файл → Подключить телефон…»')} styles={styles} />

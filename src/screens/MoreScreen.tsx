@@ -19,7 +19,7 @@ import { RootStackParamList } from '../types';
 import { APP_VERSION, checkForUpdate, installUpdate, updatesConfigured, useUpdateStore } from '../utils/updates';
 import { tr, LANGUAGES, localeTag } from '../i18n';
 import { CurrencyPicker } from '../components/CurrencyPicker';
-import { userCurrencies, currencySymbol, hasRate, refreshRates, rateToMain, setRateToMain } from '../utils/currency';
+import { userCurrencies, currencySymbol, refreshRates, rateToMain, setRateToMain, setMainCurrency } from '../utils/currency';
 import { SCALE_STEPS, stepIndex } from '../theme/textScale';
 
 const UI_SCALES = [
@@ -100,10 +100,6 @@ export function MoreScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         <Text style={styles.largeTitle}>{tr('Настройки')}</Text>
 
-        <Group colors={colors}>
-          <Row tourId="more-sync" icon="sync" tint="#0A84FF" label={tr('Связь с ПК')} onPress={() => handleItemPress('sync')} colors={colors} last />
-        </Group>
-
         <Group title={tr('Учёт')} colors={colors}>
           <Row tourId="more-budgets" icon="account-balance" tint="#30D158" label={tr('Бюджеты')} onPress={() => handleItemPress('budgets')} colors={colors} />
           <Row tourId="more-categories" icon="category" tint="#FF9F0A" label={tr('Категории')} onPress={() => handleItemPress('categories')} colors={colors} />
@@ -149,7 +145,8 @@ export function MoreScreen() {
             onPress={() => navigation.navigate('Backup')} colors={colors} />
           <Row tourId="more-data" icon="import-export" tint="#0A84FF" label={tr('Экспорт и импорт')} onPress={() => handleItemPress('data')} colors={colors} />
           <Row icon="auto-awesome" tint="#BF5AF2" label={tr('Спросить ИИ о финансах')} onPress={() => navigation.navigate('AskAI')} colors={colors} />
-          <Row tourId="more-ai" icon="psychology" tint="#64D2FF" label={tr('ИИ / API')} onPress={() => handleItemPress('ai')} colors={colors} last />
+          <Row tourId="more-ai" icon="psychology" tint="#64D2FF" label={tr('ИИ / API')} onPress={() => handleItemPress('ai')} colors={colors} />
+          <Row tourId="more-sync" icon="sync" tint="#0A84FF" label={tr('Связь с ПК')} onPress={() => handleItemPress('sync')} colors={colors} last />
         </Group>
 
         <Group colors={colors}>
@@ -245,15 +242,7 @@ export function MoreScreen() {
 
       <CurrencyPicker visible={currencyModalVisible} title={tr('Основная валюта')} selected={settings.currency}
         onClose={() => setCurrencyModalVisible(false)}
-        onPick={code => {
-          // Accounts kept in the old main currency (their operations carry no currency mark) move with it.
-          const old = settings.currency;
-          if (old === code) return;
-          const accStore = useAccountsStore.getState();
-          accStore.accounts.filter(a => !a.currency || a.currency === old).forEach(a => accStore.update(a.id, { currency: code }));
-          updateSettings({ currency: code, currencySymbol: currencySymbol(code), currencies: (settings.currencies ?? []).filter(c => c !== code) });
-          if (!hasRate(code)) refreshRates().catch(() => {});
-        }} />
+        onPick={setMainCurrency} />
 
       <Modal visible={styleModalVisible} transparent animationType="fade" onRequestClose={() => setStyleModalVisible(false)}>
         <TouchableOpacity style={styles.overlay} onPress={() => setStyleModalVisible(false)} activeOpacity={1}>

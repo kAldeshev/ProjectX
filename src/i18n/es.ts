@@ -1,5 +1,14 @@
 // Spanish interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ES: Record<string, string> = {
+  'В ней считаются общий баланс и аналитика. Другие валюты можно добавить позже кнопкой «+».': 'En ella se calculan el saldo total y el análisis. Otras monedas se pueden añadir después con el botón «+».',
+  'Другая валюта…': 'Otra moneda…',
+  'Google аккаунт': 'Cuenta de Google',
+  'Необязательно. Подключите аккаунт Google, и резервные копии будут сами сохраняться на ваш Google Диск — данные не потеряются вместе с телефоном. Это можно сделать и позже в «Настройки → Резервные копии».': 'Opcional. Conecta una cuenta de Google y las copias de seguridad se guardarán solas en tu Google Drive: los datos no se perderán con el teléfono. También puedes hacerlo después en «Ajustes → Copias de seguridad».',
+  'Подключено: {email}': 'Conectado: {email}',
+  'Выбрать аккаунт Google': 'Elegir cuenta de Google',
+  'Динамика': 'Tendencia',
+  'Ещё нет программы на компьютере? Откройте эту ссылку на компьютере и скачайте установщик для Windows:': '¿Aún no tienes el programa en el ordenador? Abre este enlace en el ordenador y descarga el instalador para Windows:',
+  'Отправить ссылку на компьютер': 'Enviar el enlace al ordenador',
   'Поиск: код, страна, название': 'Buscar: código, país, nombre',
   'Добавить валюту': 'Añadir moneda',
   'Основная валюта': 'Moneda principal',

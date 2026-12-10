@@ -34,6 +34,18 @@ export function userCurrencies(s = useSettingsStore.getState().settings): string
   return [...new Set([s.currency, ...(s.currencies ?? []), ...accs])];
 }
 
+/** Makes `code` the main currency. Accounts kept in the old main one (their operations carry
+ *  no currency mark) move with it. */
+export function setMainCurrency(code: string) {
+  const st = useSettingsStore.getState();
+  const old = st.settings.currency;
+  if (old === code) return;
+  const accStore = useAccountsStore.getState();
+  accStore.accounts.filter(a => !a.currency || a.currency === old).forEach(a => accStore.update(a.id, { currency: code }));
+  st.update({ currency: code, currencySymbol: currencySymbol(code), currencies: (st.settings.currencies ?? []).filter(c => c !== code) });
+  if (!hasRate(code)) refreshRates().catch(() => {});
+}
+
 /** Adds a currency to the user's list and fetches its rate in the background. */
 export function addCurrency(code: string) {
   const st = useSettingsStore.getState();
