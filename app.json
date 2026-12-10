@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoneyControl",
     "slug": "moneycontrol",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -28,9 +28,9 @@
     "extra": {
       "updateUrl": "https://api.github.com/repos/kAldeshev/ProjectX/releases/latest",
       "firebase": {
-        "apiKey": "",
-        "projectId": "",
-        "webClientId": ""
+        "apiKey": "AIzaSyBfyRGDTggxM9ThRqAjdS61KitLH5MyQPU",
+        "projectId": "moneycontrol-570ae",
+        "webClientId": "275192775305-4lqjkrfu6vvdg2icl12e9cfdfnodc0h1.apps.googleusercontent.com"
       }
     },
     "plugins": [
