@@ -26,6 +26,8 @@ export function googleErrorText(e: any): string {
 export async function googleSignIn(): Promise<{ idToken: string | null; email: string; name: string | null } | null> {
   const { GoogleSignin, isSuccessResponse } = googleLib();
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  // Forget the last account, so Google shows the account chooser instead of picking it silently.
+  try { await GoogleSignin.signOut(); } catch {}
   const res = await GoogleSignin.signIn();
   if (!isSuccessResponse(res)) return null;
   return { idToken: res.data.idToken ?? null, email: res.data.user.email, name: res.data.user.name ?? null };

@@ -1,5 +1,6 @@
 // English texts by their Russian originals (see ./index.ts).
 export const EN: Record<string, string> = {
+  'Google Диск подключён к {email}, а сейчас выбран другой аккаунт. Подключите Google Диск заново.': 'Google Drive is connected to {email}, but another account is selected now. Connect Google Drive again.',
   'Совместный счёт: войдите через Google в «Совместных счетах»': 'Shared account: sign in with Google in «Shared accounts»',
   'Нет связи — изменения отправятся, когда появится интернет': 'Offline — changes will be sent when the internet is back',
   'Синхронизировано в {time}': 'Synced at {time}',

@@ -36,6 +36,8 @@ export function driveErrorText(e: any): string {
 export async function connectDrive(): Promise<string | null> {
   const { GoogleSignin, isSuccessResponse } = lib();
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  // Forget the last account, so Google shows the account chooser instead of picking it silently.
+  try { await GoogleSignin.signOut(); } catch {}
   const res = await GoogleSignin.signIn();
   if (!isSuccessResponse(res)) return null;
   // Older accounts may have signed in without the Drive permission: ask for it explicitly.
@@ -54,6 +56,12 @@ async function accessToken(): Promise<string> {
   const { GoogleSignin } = lib();
   const silent = await GoogleSignin.signInSilently();
   if (silent.type !== 'success') throw new Error(tr('401: нужно войти в Google заново'));
+  // Shared accounts may have signed in with another Google account since: Drive must use its own.
+  const expected = require('../store/useSettingsStore').useSettingsStore.getState().settings.backup?.drive?.email;
+  const current = silent.data?.user?.email;
+  if (expected && current && expected.toLowerCase() !== current.toLowerCase()) {
+    throw new Error(tr('Google Диск подключён к {email}, а сейчас выбран другой аккаунт. Подключите Google Диск заново.', { email: expected }));
+  }
   return (await GoogleSignin.getTokens()).accessToken;
 }
 
