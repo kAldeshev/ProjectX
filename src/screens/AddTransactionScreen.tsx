@@ -649,16 +649,17 @@ export function AddTransactionScreen() {
         <DatePicker mode="time" value={date} onClose={d => { setShowTimePicker(false); if (d) setDate(d); }} />
       )}
 
-      <BottomSheet visible={activeSheet === 'account' || activeSheet === 'toAccount'} onClose={closeSheet} title={tr('Счёт')}>
+      <BottomSheet visible={activeSheet === 'account' || activeSheet === 'toAccount'} onClose={closeSheet} title={tr('Счёт')}
+        action={
+          <TouchableOpacity onPress={createAccount} hitSlop={10} accessibilityLabel={tr('Новый счёт')}>
+            <MaterialIcons name="edit" size={21} color={colors.textSecondary} />
+          </TouchableOpacity>
+        }>
         <AccountGrid
           accounts={accounts}
           selectedId={activeSheet === 'toAccount' ? toAccountId : accountId}
           onSelect={(id) => { pickAccount(id, activeSheet === 'toAccount' ? 'toAccount' : 'account'); closeSheet(); }}
         />
-        <TouchableOpacity style={styles.newAccountBtn} onPress={createAccount}>
-          <MaterialIcons name="add-circle-outline" size={20} color={colors.primary} />
-          <Text style={styles.newAccountText}>{tr('Новый счёт')}</Text>
-        </TouchableOpacity>
       </BottomSheet>
 
       <BottomSheet visible={activeSheet === 'recurring'} onClose={closeSheet} title={tr('Автоповтор')}>
@@ -772,7 +773,7 @@ function FieldRow({ label, onPress, children }: { label: string; onPress: () => 
   );
 }
 
-function BottomSheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+function BottomSheet({ visible, onClose, title, children, action }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode; action?: React.ReactNode }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
@@ -783,7 +784,10 @@ function BottomSheet({ visible, onClose, title, children }: { visible: boolean; 
           {title ? (
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>{title}</Text>
-              <TouchableOpacity onPress={onClose}><MaterialIcons name="close" size={22} color={colors.textSecondary} /></TouchableOpacity>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
+                {action}
+                <TouchableOpacity onPress={onClose}><MaterialIcons name="close" size={22} color={colors.textSecondary} /></TouchableOpacity>
+              </View>
             </View>
           ) : null}
           {children}
@@ -1021,8 +1025,6 @@ function makeStyles(colors: ColorPalette) {
   catDot: { width: 12, height: 12, borderRadius: 6, marginRight: spacing.md },
   catName: { flex: 1, ...T.body, color: colors.text },
   catSubName: { fontSize: fontSize.sm, color: colors.textSecondary },
-  newAccountBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingVertical: spacing.md, marginTop: spacing.xs },
-  newAccountText: { fontSize: fontSize.md, color: colors.primary, fontWeight: '600' },
   currencyScroll: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   currencyTab: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   currencyTabText: { fontSize: fontSize.md, color: colors.textSecondary },
