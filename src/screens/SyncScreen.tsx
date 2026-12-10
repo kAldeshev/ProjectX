@@ -14,7 +14,7 @@ import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { tr } from '../i18n';
 
 /** Where the Windows program is downloaded from. */
-const DESKTOP_URL = 'https://github.com/kAldeshev/ProjectX/releases/tag/desktop';
+const DESKTOP_URL = 'https://github.com/kAldeshev/ProjectX/releases/download/desktop/ProjectX-Desktop-Setup.exe';
 
 function formatWhen(ts: number | null, now: number) {
   if (!ts) return tr('ещё не было');
