@@ -13,6 +13,7 @@ import { fontSize, spacing, radius, shadow, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { tr } from '../i18n';
 import { formatAmount } from '../utils/formatters';
+import { withSymbol } from '../utils/currency';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -54,7 +55,7 @@ export function AccountsScreen() {
         </View>
         <View style={styles.accountRight}>
           <Text style={[styles.accountBalance, { color: account.assetType === 'liability' || account.balance < 0 ? colors.expense : colors.text }]}>
-            {formatAmount(account.assetType === 'liability' ? Math.abs(account.balance) : account.balance, settings)}
+            {formatAmount(account.assetType === 'liability' ? Math.abs(account.balance) : account.balance, withSymbol(settings, account.currency))}
           </Text>
           <MaterialIcons name="chevron-right" size={20} color={colors.textTertiary} />
         </View>

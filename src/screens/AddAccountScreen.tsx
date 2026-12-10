@@ -14,6 +14,7 @@ import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { formatAmount } from '../utils/formatters';
 import { tr } from '../i18n';
+import { CURRENCIES, withSymbol } from '../utils/currency';
 
 type EditRouteP = RouteProp<RootStackParamList, 'EditAccount'>;
 
@@ -57,13 +58,14 @@ export function AddAccountScreen() {
   const [icon, setIcon] = useState(existing?.icon ?? ACCOUNT_ICONS[0]);
   const [includeInTotal, setIncludeInTotal] = useState(existing?.includeInTotal ?? true);
   const [note, setNote] = useState(existing?.note ?? '');
+  const [currency, setCurrency] = useState(existing?.currency || settings.currency);
 
   const handleSave = () => {
     if (!name.trim()) return;
     const newBalance = parseFloat(balance) || 0;
     const data = {
       name: name.trim(), type, groupId, assetType,
-      balance: newBalance, currency: settings.currency,
+      balance: newBalance, currency,
       color, icon, isDefault: false, includeInTotal, note, sortOrder: 0,
     };
     if (isEdit && existing) {
@@ -124,7 +126,7 @@ export function AddAccountScreen() {
         <MaterialIcons name={icon as any} size={32} color={color} />
         <View>
           <Text style={[styles.previewName, { color }]}>{name || tr('Название счета')}</Text>
-          <Text style={styles.previewBalance}>{formatAmount(parseFloat(balance) || 0, settings)}</Text>
+          <Text style={styles.previewBalance}>{formatAmount(parseFloat(balance) || 0, withSymbol(settings, currency))}</Text>
         </View>
       </View>
 
@@ -205,6 +207,26 @@ export function AddAccountScreen() {
             placeholder="0"
             placeholderTextColor={colors.textTertiary}
           />
+        </View>
+
+        {/* Currency */}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>{tr('Валюта счёта')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+            {CURRENCIES.map(c => {
+              const active = c.code === currency;
+              return (
+                <TouchableOpacity key={c.code} onPress={() => setCurrency(c.code)}
+                  style={{ paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: 20, borderWidth: 1,
+                    borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary : 'transparent' }}>
+                  <Text style={{ fontSize: fontSize.sm, color: active ? colors.white : colors.text, fontWeight: active ? '700' : '400' }}>{c.symbol} {c.code}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          {currency !== settings.currency && (
+            <Text style={{ fontSize: 12, color: colors.textTertiary }}>{tr('Баланс счёта ведётся в этой валюте, а в общих итогах пересчитывается в основную по курсам из настроек.')}</Text>
+          )}
         </View>
 
         {/* Icons */}

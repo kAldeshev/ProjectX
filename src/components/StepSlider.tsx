@@ -13,10 +13,13 @@ export function StepSlider({ steps, value, onChange, labels }: {
   const box = useRef({ x: 0, w: 1 });
   const last = useRef(value);
   last.current = value;
+  // The gesture handler is made once; it must call the latest onChange, not the one of the first render.
+  const change = useRef(onChange);
+  change.current = onChange;
   const pick = (pageX: number) => {
     const t = Math.min(1, Math.max(0, (pageX - box.current.x) / box.current.w));
     const i = Math.round(t * (steps - 1));
-    if (i !== last.current) { last.current = i; onChange(i); }
+    if (i !== last.current) { last.current = i; change.current(i); }
   };
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,

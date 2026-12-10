@@ -23,7 +23,13 @@ export function TextScaleScreen() {
   const labels = SCALE_STEPS.map(s => tr(s.label));
 
   const setGlobal = (i: number) => update({ uiScale: SCALE_STEPS[i].value });
-  const setSection = (key: string, i: number) => update({ uiScaleSections: { ...sections, [key]: SCALE_STEPS[i].value } });
+  // Read the sections from the store at the moment of the change, so the other sliders keep their sizes.
+  const setSection = (key: string, i: number) => {
+    const cur = useSettingsStore.getState().settings;
+    const fallback = cur.uiScale ?? 1;
+    const base = Object.fromEntries(SCALE_SECTIONS.map(s => [s.key, cur.uiScaleSections?.[s.key as keyof typeof sections] ?? fallback]));
+    update({ uiScaleSections: { ...base, [key]: SCALE_STEPS[i].value } });
+  };
   const togglePer = (on: boolean) => update({
     uiScaleSections: on ? Object.fromEntries(SCALE_SECTIONS.map(s => [s.key, SCALE_STEPS[globalIdx].value])) : {},
   });

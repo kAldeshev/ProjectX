@@ -3,7 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Account, AccountGroup, Transaction } from '../types';
 import { useTransactionsStore } from './useTransactionsStore';
 import { stamp, stampMissing, addTombstones } from './syncMeta';
-import { signedAmount } from '../utils/amounts';
+import { rawSignedAmount } from '../utils/amounts';
+import { toMain } from '../utils/currency';
 
 const ACCOUNTS_KEY = '@accounts_v2';
 const GROUPS_KEY = '@account_groups';
@@ -59,10 +60,10 @@ function balanceEffects(transactions: Transaction[]) {
   const bump = (id: string, delta: number) => effects.set(id, (effects.get(id) ?? 0) + delta);
   for (const t of transactions) {
     if (t.type === 'income') bump(t.accountId, t.amount);
-    else if (t.type === 'expense') bump(t.accountId, -signedAmount(t));
+    else if (t.type === 'expense') bump(t.accountId, -rawSignedAmount(t));
     else {
       bump(t.accountId, -t.amount);
-      if (t.toAccountId) bump(t.toAccountId, t.amount);
+      if (t.toAccountId) bump(t.toAccountId, t.toAmount ?? t.amount);
     }
   }
   return effects;
@@ -196,21 +197,21 @@ export const useAccountsStore = create<AccountsState>((set, get) => ({
     return accounts
       .filter(a => a.includeInTotal)
       // Balance = assets − liabilities; a liability counts by the size of the debt, whatever its sign.
-      .reduce((sum, a) => sum + (a.assetType === 'asset' ? a.balance : -Math.abs(a.balance)), 0);
+      .reduce((sum, a) => sum + toMain(a.assetType === 'asset' ? a.balance : -Math.abs(a.balance), a.currency), 0);
   },
 
   getAssetTotal: () => {
     const { accounts } = get();
     return accounts
       .filter(a => a.assetType === 'asset' && a.includeInTotal)
-      .reduce((sum, a) => sum + a.balance, 0);
+      .reduce((sum, a) => sum + toMain(a.balance, a.currency), 0);
   },
 
   getLiabilityTotal: () => {
     const { accounts } = get();
     return accounts
       .filter(a => a.assetType === 'liability' && a.includeInTotal)
-      .reduce((sum, a) => sum + Math.abs(a.balance), 0);
+      .reduce((sum, a) => sum + toMain(Math.abs(a.balance), a.currency), 0);
   },
 
   getById: (id) => get().accounts.find(a => a.id === id),

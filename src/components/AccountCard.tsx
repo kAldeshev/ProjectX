@@ -5,6 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Account } from '../types';
 import { colors, fontSize, spacing, radius, shadow } from '../theme';
 import { formatAmount } from '../utils/formatters';
+import { withSymbol } from '../utils/currency';
 import { useSettingsStore } from '../store/useSettingsStore';
 
 interface Props {
@@ -31,7 +32,7 @@ export function AccountCard({ account, onPress, selected }: Props) {
       </View>
       <Text style={styles.name} numberOfLines={1}>{account.name}</Text>
       <Text style={[styles.balance, { color: account.balance < 0 ? colors.expense : colors.text }]}>
-        {formatAmount(account.balance, settings)}
+        {formatAmount(account.balance, withSymbol(settings, account.currency))}
       </Text>
     </TouchableOpacity>
   );

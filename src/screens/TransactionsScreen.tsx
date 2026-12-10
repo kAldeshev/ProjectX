@@ -22,6 +22,7 @@ import { PressableScale } from '../components/ui/PressableScale';
 import { haptic } from '../utils/haptics';
 import { sheetWidth } from '../theme/layout';
 import { formatAmount } from '../utils/formatters';
+import { withSymbol } from '../utils/currency';
 import { VoiceInputModal } from '../components/VoiceInputModal';
 import { MonthYearPicker } from '../components/MonthYearPicker';
 import { MonthPlanBar } from '../components/MonthPlanBar';
@@ -223,7 +224,7 @@ export function TransactionsScreen() {
             <Text style={styles.accountBarName} numberOfLines={1}>{account?.name ?? tr('Счёт удалён')}</Text>
             {account && (
               <Text style={[styles.accountBarBalance, { color: account.balance < 0 || account.assetType === 'liability' ? colors.liability : colors.asset }]}>
-                {formatAmount(account.assetType === 'liability' ? Math.abs(account.balance) : account.balance, settings)}
+                {formatAmount(account.assetType === 'liability' ? Math.abs(account.balance) : account.balance, withSymbol(settings, account.currency))}
               </Text>
             )}
           </View>
@@ -526,7 +527,7 @@ export function TransactionsScreen() {
                         ) : null}
                       </View>
                       <Text style={[styles.favItemAmt, { color: tx.type === 'income' ? colors.income : colors.expense }]}>
-                        {tx.type === 'income' ? '+' : '-'}{formatAmount(tx.amount, settings)}
+                        {tx.type === 'income' ? '+' : '-'}{formatAmount(tx.amount, withSymbol(settings, tx.currency))}
                       </Text>
                     </TouchableOpacity>
                   );

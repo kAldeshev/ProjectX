@@ -80,6 +80,13 @@ export interface Transaction {
   autoFrom?: string;
   /** For an operation on a debt account: who owes or is owed. */
   person?: string;
+  /** The account's currency when it differs from the main one (amount is in it). */
+  currency?: string;
+  /** A transfer between accounts in different currencies: what arrives, in the receiving account's currency. */
+  toAmount?: number;
+  /** The amount as typed, when it was in another currency and converted to the account's one. */
+  origAmount?: number;
+  origCurrency?: string;
   updatedAt?: number;
 }
 

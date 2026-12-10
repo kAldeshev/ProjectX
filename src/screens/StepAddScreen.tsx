@@ -17,6 +17,7 @@ import { Category, TransactionType } from '../types';
 import { DatePicker } from '../components/DatePicker';
 import { NumpadPanel, numpadNext, safeEvalExpr } from './AddTransactionScreen';
 import { formatAmount } from '../utils/formatters';
+import { withSymbol } from '../utils/currency';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { fontSize, spacing, radius } from '../theme';
 import { tr, dateLocale } from '../i18n';
@@ -394,7 +395,7 @@ export function StepAddScreen() {
                 <Bubble
                   key={a.id}
                   label={a.name}
-                  sub={formatAmount(a.balance, settings)}
+                  sub={formatAmount(a.balance, withSymbol(settings, a.currency))}
                   icon={a.type === 'cash' ? 'payments' : a.type === 'card' ? 'credit-card' : a.type === 'savings' ? 'savings' : a.type === 'loan' ? 'request-quote' : 'account-balance-wallet'}
                   color={a.color || colors.primary}
                   size={sizeByRank(rank, list.length)}

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { Platform, View, TouchableOpacity, TextInput, Modal, ScrollView, FlatList, Image, StyleSheet, Vibration, ActivityIndicator } from 'react-native';
+import { Platform, Keyboard, View, TouchableOpacity, TextInput, Modal, ScrollView, FlatList, Image, StyleSheet, Vibration, ActivityIndicator } from 'react-native';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
@@ -42,13 +42,14 @@ import { ru } from 'date-fns/locale';
 type RouteP = RouteProp<RootStackParamList, 'AddTransaction'>;
 type EditRouteP = RouteProp<RootStackParamList, 'EditTransaction'>;
 
-const CURRENCIES = [
-  { code: 'KZT', symbol: '₸' },
-  { code: 'USD', symbol: 'US$' },
-  { code: 'EUR', symbol: '€' },
-  { code: 'RUB', symbol: 'руб' },
-  { code: 'GEL', symbol: '₾' },
-];
+import { CURRENCIES, convert, currencySymbol } from '../utils/currency';
+
+/** Closes the on-screen keyboard and takes the focus off the field it was typing into, so it
+ *  does not come back when a sheet (the calculator) closes. */
+function dropKeyboard() {
+  (TextInput as any).State?.currentlyFocusedInput?.()?.blur?.();
+  Keyboard.dismiss();
+}
 
 const RECURRING_LABEL: Record<NonNullable<Transaction['recurring']>, string> = {
   none: 'Нет', daily: 'Каждый день', weekly: 'Каждую неделю', monthly: 'Каждый месяц', yearly: 'Каждый год',
@@ -154,9 +155,7 @@ export function AddTransactionScreen() {
   const [recurring, setRecurring] = useState<Transaction['recurring']>(existingTx?.recurring ?? 'none');
   const [person, setPerson] = useState(existingTx?.person ?? '');
   const isAutoCopy = !!existingTx?.autoFrom;
-  const [currency, setCurrency] = useState(existingTx?.accountId
-    ? (accounts.find(a => a.id === existingTx.accountId)?.currency ?? 'KZT')
-    : (settings.currency ?? 'KZT'));
+  const [currency, setCurrency] = useState(accounts.find(a => a.id === accountId)?.currency || settings.currency || 'KZT');
 
   const [activeSheet, setActiveSheet] = useState<SheetType>(null);
   const [numpadValue, setNumpadValue] = useState(existingTx ? existingTx.amount.toString() : (prefill?.amount ? prefill.amount.toString() : ''));
@@ -191,8 +190,33 @@ export function AddTransactionScreen() {
 
   const typeColor = isRefund || type === 'income' ? colors.income : type === 'expense' ? colors.expense : colors.transfer;
 
-  const openSheet = (sheet: SheetType) => { setActiveSheet(sheet); };
-  const closeSheet = () => setActiveSheet(null);
+  const openSheet = (sheet: SheetType) => { dropKeyboard(); setActiveSheet(sheet); };
+  const closeSheet = () => {
+    setActiveSheet(null);
+    // Android gives the focus back to the last field when a sheet closes; keep the keyboard closed.
+    setTimeout(dropKeyboard, 60);
+    setTimeout(dropKeyboard, 350);
+  };
+
+  // The amount is typed in the account's currency unless another one is picked in the calculator.
+  const accountCurrency = (id?: string) => accounts.find(a => a.id === id)?.currency || settings.currency;
+  const pickAccount = (id: string, slot: 'account' | 'toAccount') => {
+    if (slot === 'toAccount') setToAccountId(id);
+    else { setAccountId(id); setCurrency(accountCurrency(id)); }
+  };
+  // «Новый счёт» from the account sheet: the account created there is picked on return.
+  const newAccountFor = useRef<null | { slot: 'account' | 'toAccount'; known: Set<string> }>(null);
+  useEffect(() => {
+    const pending = newAccountFor.current;
+    if (!pending) return;
+    const created = accounts.find(a => !pending.known.has(a.id));
+    if (created) { newAccountFor.current = null; pickAccount(created.id, pending.slot); }
+  }, [accounts]);
+  const createAccount = () => {
+    newAccountFor.current = { slot: activeSheet === 'toAccount' ? 'toAccount' : 'account', known: new Set(accounts.map(a => a.id)) };
+    setActiveSheet(null);
+    navigation.navigate('AddAccount' as any);
+  };
 
   const handlePickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -257,11 +281,22 @@ export function AddTransactionScreen() {
 
   const handleSave = () => {
     const rawValue = numpadValue || amount || '0';
-    const amtNum = parseFloat(safeEvalExpr(rawValue)) || 0;
-    if (amtNum <= 0) {
+    const typed = parseFloat(safeEvalExpr(rawValue)) || 0;
+    if (typed <= 0) {
       openSheet('numpad');
       return;
     }
+    // Amounts are kept in the account's currency: one typed in another currency is converted
+    // by the rates in Settings, and the typed amount is kept alongside.
+    const accCur = accountCurrency(accountId);
+    const amtNum = currency && currency !== accCur ? convert(typed, currency, accCur) : typed;
+    const toCur = type === 'transfer' && toAccountId ? accountCurrency(toAccountId) : accCur;
+    const money = {
+      currency: accCur !== settings.currency ? accCur : undefined,
+      origAmount: currency && currency !== accCur ? typed : undefined,
+      origCurrency: currency && currency !== accCur ? currency : undefined,
+      toAmount: toCur !== accCur ? convert(amtNum, accCur, toCur) : undefined,
+    };
 
     // An operation with a repeat period is an auto-operation: copies of it are recorded on
     // the coming dates. A new or changed schedule starts from the first date after today,
@@ -280,13 +315,13 @@ export function AddTransactionScreen() {
 
     if (isEdit && existingTx) {
       updateTransaction(existingTx.id, {
-        type, amount: amtNum, categoryId, accountId, toAccountId: toAccountId || undefined,
+        type, amount: amtNum, categoryId, accountId, toAccountId: toAccountId || undefined, ...money,
         note, detail, date: date.toISOString(), tags, recurring, photoUri, person: personField,
         ...(isAutoCopy ? {} : schedule),
       });
     } else {
       addTransaction({
-        type, amount: amtNum, categoryId, accountId, toAccountId: toAccountId || undefined,
+        type, amount: amtNum, categoryId, accountId, toAccountId: toAccountId || undefined, ...money,
         note, detail, date: date.toISOString(), tags, recurring, photoUri, createdAt: new Date().toISOString(),
         person: personField,
         ...(isRefund ? { isRefund: true, refundOf: prefill?.refundOf } : {}),
@@ -367,6 +402,7 @@ export function AddTransactionScreen() {
   const displayAmount = numpadValue || amount || '0';
 
   const openNumpad = () => {
+    dropKeyboard();
     if (isCopy && !copyAmountTouched) {
       setNumpadValue('');
       setCopyAmountTouched(true);
@@ -491,7 +527,7 @@ export function AddTransactionScreen() {
 
         <FieldRow label={tr('Сумма')} onPress={openNumpad}>
           <Text style={[styles.fieldValue, displayAmount !== '0' ? { color: typeColor, fontWeight: '700' } : {}]}>
-            {displayAmount !== '0' ? `${displayAmount} ${settings.currencySymbol}` : ''}
+            {displayAmount !== '0' ? `${displayAmount} ${currencySymbol(currency)}` : ''}
           </Text>
         </FieldRow>
 
@@ -617,8 +653,12 @@ export function AddTransactionScreen() {
         <AccountGrid
           accounts={accounts}
           selectedId={activeSheet === 'toAccount' ? toAccountId : accountId}
-          onSelect={(id) => { if (activeSheet === 'toAccount') setToAccountId(id); else setAccountId(id); closeSheet(); }}
+          onSelect={(id) => { pickAccount(id, activeSheet === 'toAccount' ? 'toAccount' : 'account'); closeSheet(); }}
         />
+        <TouchableOpacity style={styles.newAccountBtn} onPress={createAccount}>
+          <MaterialIcons name="add-circle-outline" size={20} color={colors.primary} />
+          <Text style={styles.newAccountText}>{tr('Новый счёт')}</Text>
+        </TouchableOpacity>
       </BottomSheet>
 
       <BottomSheet visible={activeSheet === 'recurring'} onClose={closeSheet} title={tr('Автоповтор')}>
@@ -883,7 +923,7 @@ export function NumpadPanel({ value, onKey, currency, onCurrencyChange, typeColo
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyScroll}>
         {CURRENCIES.map(c => (
           <TouchableOpacity key={c.code} style={[styles.currencyTab, c.code === currency && { borderBottomColor: typeColor, borderBottomWidth: 2 }]} onPress={() => onCurrencyChange(c.code)}>
-            <Text style={[styles.currencyTabText, c.code === currency && { color: typeColor, fontWeight: '700' }]}>{tr(c.symbol)}</Text>
+            <Text style={[styles.currencyTabText, c.code === currency && { color: typeColor, fontWeight: '700' }]}>{c.symbol} {c.code}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -981,6 +1021,8 @@ function makeStyles(colors: ColorPalette) {
   catDot: { width: 12, height: 12, borderRadius: 6, marginRight: spacing.md },
   catName: { flex: 1, ...T.body, color: colors.text },
   catSubName: { fontSize: fontSize.sm, color: colors.textSecondary },
+  newAccountBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingVertical: spacing.md, marginTop: spacing.xs },
+  newAccountText: { fontSize: fontSize.md, color: colors.primary, fontWeight: '600' },
   currencyScroll: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   currencyTab: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   currencyTabText: { fontSize: fontSize.md, color: colors.textSecondary },

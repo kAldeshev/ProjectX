@@ -12,6 +12,7 @@ import { useAccountsStore } from '../store/useAccountsStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { Account, RootStackParamList } from '../types';
 import { formatAmount } from '../utils/formatters';
+import { withSymbol } from '../utils/currency';
 import { fontSize, spacing, radius, type as T, shadow } from '../theme';
 import { haptic } from '../utils/haptics';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
@@ -151,7 +152,7 @@ export function AssetsScreen() {
                 { color: item.assetType === 'liability' || item.balance < 0 ? colors.liability : colors.asset },
               ]}>
                 {/* A liability shows the size of the debt, without a minus: it is already under «Пассив». */}
-                {formatAmount(item.assetType === 'liability' ? Math.abs(item.balance) : item.balance, settings)}
+                {formatAmount(item.assetType === 'liability' ? Math.abs(item.balance) : item.balance, withSymbol(settings, item.currency))}
               </Text>
               <MaterialIcons name="chevron-right" size={22} color={colors.textTertiary} />
             </TouchableOpacity>

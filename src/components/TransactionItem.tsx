@@ -10,6 +10,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { fontSize, spacing, type } from '../theme';
 import { formatAmount } from '../utils/formatters';
+import { withSymbol } from '../utils/currency';
 import { tr } from '../i18n';
 
 interface Props {
@@ -77,7 +78,7 @@ export function TransactionItem({ transaction, onPress }: Props) {
 
       <View style={styles.right}>
         <Text style={[styles.amount, { color: amtColor }]}>
-          {prefix}{formatAmount(transaction.amount, settings)}
+          {prefix}{formatAmount(transaction.amount, withSymbol(settings, transaction.currency))}
         </Text>
         {transaction.photoUri ? (
           <MaterialIcons name="photo-camera" size={12} color={colors.textTertiary} />

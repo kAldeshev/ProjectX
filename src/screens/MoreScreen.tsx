@@ -250,7 +250,15 @@ export function MoreScreen() {
               const isActive = settings.currency === c.code;
               return (
                 <TouchableOpacity key={c.code} style={[styles.themeOption, isActive && styles.themeOptionActive]}
-                  onPress={() => { updateSettings({ currency: c.code, currencySymbol: c.symbol }); setCurrencyModalVisible(false); }}>
+                  onPress={() => {
+                    // Accounts kept in the old main currency (their operations carry no currency mark) move with it.
+                    const old = settings.currency;
+                    if (old !== c.code) {
+                      const accStore = useAccountsStore.getState();
+                      accStore.accounts.filter(a => !a.currency || a.currency === old).forEach(a => accStore.update(a.id, { currency: c.code }));
+                    }
+                    updateSettings({ currency: c.code, currencySymbol: c.symbol }); setCurrencyModalVisible(false);
+                  }}>
                   <Text style={[styles.themeLabel, isActive && styles.themeLabelActive]}>{c.symbol} {tr(c.label)}</Text>
                   {isActive && <MaterialIcons name="check" size={18} color={colors.primary} />}
                 </TouchableOpacity>

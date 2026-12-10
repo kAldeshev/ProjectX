@@ -1,3 +1,4 @@
+import { toMain } from './currency';
 import { Account, AppSettings, Budget, Transaction } from '../types';
 import { getCategoryById, isIncomeCategory } from '../data/categories';
 import { tr } from '../i18n';
@@ -57,7 +58,7 @@ export function categorySpent(transactions: Transaction[], categoryId: string, s
 export function liquidBalance(accounts: Account[]): number {
   return accounts
     .filter(a => a.assetType === 'asset' && a.includeInTotal && (a.type === 'cash' || a.type === 'card' || a.type === 'other'))
-    .reduce((s, a) => s + a.balance, 0);
+    .reduce((s, a) => s + toMain(a.balance, a.currency), 0);
 }
 
 export interface UpcomingPayment {

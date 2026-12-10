@@ -1,5 +1,7 @@
 // English texts by their Russian originals (see ./index.ts).
 export const EN: Record<string, string> = {
+  'Валюта счёта': 'Account currency',
+  'Баланс счёта ведётся в этой валюте, а в общих итогах пересчитывается в основную по курсам из настроек.': 'The account balance is kept in this currency; totals convert it to the main currency by the rates in settings.',
   'Остаток на счетах считать до:': 'Count the balance forecast up to:',
   'конца месяца': 'the month\'s end',
   'дохода после конца месяца': 'the first income after the month\'s end',

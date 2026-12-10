@@ -1,5 +1,5 @@
 import { Account, Transaction } from '../types';
-import { signedAmount } from './amounts';
+import { rawSignedAmount } from './amounts';
 
 /**
  * Debts between the user and other people, kept on «Долг» accounts. Each operation on such
@@ -19,11 +19,11 @@ export function isDebtAccount(a?: Account | null): boolean {
 function effectOn(t: Transaction, accountId: string): number {
   if (t.type === 'transfer') {
     if (t.accountId === accountId) return -t.amount;
-    if (t.toAccountId === accountId) return t.amount;
+    if (t.toAccountId === accountId) return t.toAmount ?? t.amount;
     return 0;
   }
   if (t.accountId !== accountId) return 0;
-  return t.type === 'income' ? t.amount : -signedAmount(t);
+  return t.type === 'income' ? t.amount : -rawSignedAmount(t);
 }
 
 export interface PersonDebt {

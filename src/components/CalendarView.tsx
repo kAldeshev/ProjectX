@@ -37,7 +37,7 @@ export function CalendarView({ currentMonth, transactions, selectedDay, onSelect
     for (const t of transactions) {
       const key = localDayKey(t.date);
       const existing = map.get(key) ?? { income: 0, expense: 0 };
-      if (t.type === 'income') existing.income += t.amount;
+      if (t.type === 'income') existing.income += signedAmount(t);
       else if (t.type === 'expense') existing.expense += signedAmount(t);
       map.set(key, existing);
     }

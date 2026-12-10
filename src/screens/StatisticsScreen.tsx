@@ -12,6 +12,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { formatAmount } from '../utils/formatters';
+import { withSymbol } from '../utils/currency';
 import { getLast6Months, formatMonthShort, parseISO, isSameMonth } from '../utils/dateUtils';
 import { tr, localeTag } from '../i18n';
 import { useBudgetsStore } from '../store/useBudgetsStore';
@@ -88,19 +89,24 @@ export function StatisticsScreen() {
   const money = (v: number, currency: string) =>
     `${Math.round(v).toLocaleString(localeTag())} ${CURRENCY_SYMBOL[currency] ?? currency}`;
 
-  // Accounts with no operations for 60 days or more.
+  // Accounts not used for 60 days or more, counted from today: the last operation up to today
+  // (planned future ones do not count). An account without operations counts from the day it was made.
   const sleeping = useMemo(() => {
-    const last = new Map<string, string>();
+    const now = Date.now();
+    const last = new Map<string, number>();
     for (const t of transactions) {
-      for (const id of [t.accountId, t.toAccountId]) if (id && (last.get(id) ?? '') < t.date) last.set(id, t.date);
+      const at = Date.parse(t.date);
+      if (!(at <= now)) continue;
+      for (const id of [t.accountId, t.toAccountId]) if (id && (last.get(id) ?? 0) < at) last.set(id, at);
     }
     return accounts
       .map(account => {
-        const d = last.get(account.id);
-        const days = d ? Math.floor((Date.now() - Date.parse(d)) / 86400000) : null;
-        return { account, days };
+        const used = last.get(account.id);
+        const since = used ?? (account.createdAt ? Date.parse(account.createdAt) : NaN);
+        const days = Number.isFinite(since) ? Math.floor((now - since) / 86400000) : null;
+        return { account, days, never: used === undefined };
       })
-      .filter(x => x.days === null ? Math.abs(x.account.balance) > 0 : x.days >= 60)
+      .filter(x => x.days === null || x.days >= 60)
       .sort((x, y) => (y.days ?? 99999) - (x.days ?? 99999));
   }, [accounts, transactions]);
 
@@ -212,10 +218,10 @@ export function StatisticsScreen() {
             <View key={s.account.id} style={styles.accountRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.accountName}>{s.account.name}</Text>
-                <Text style={styles.hint}>{s.days === null ? tr('операций не было') : tr('{days} дн. без операций', { days: s.days })}</Text>
+                <Text style={styles.hint}>{s.never ? tr('операций не было') : tr('{days} дн. без операций', { days: s.days })}</Text>
               </View>
               <Text style={[styles.accountBalance, { color: s.account.assetType === 'asset' ? colors.asset : colors.liability }]}>
-                {formatAmount(s.account.assetType === 'liability' ? Math.abs(s.account.balance) : s.account.balance, settings)}
+                {formatAmount(s.account.assetType === 'liability' ? Math.abs(s.account.balance) : s.account.balance, withSymbol(settings, s.account.currency))}
               </Text>
             </View>
           ))}
