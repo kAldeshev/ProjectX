@@ -14,7 +14,8 @@ import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { formatAmount } from '../utils/formatters';
 import { tr } from '../i18n';
-import { CURRENCIES, withSymbol } from '../utils/currency';
+import { userCurrencies, addCurrency, currencySymbol, withSymbol } from '../utils/currency';
+import { CurrencyPicker } from '../components/CurrencyPicker';
 
 type EditRouteP = RouteProp<RootStackParamList, 'EditAccount'>;
 
@@ -59,6 +60,8 @@ export function AddAccountScreen() {
   const [includeInTotal, setIncludeInTotal] = useState(existing?.includeInTotal ?? true);
   const [note, setNote] = useState(existing?.note ?? '');
   const [currency, setCurrency] = useState(existing?.currency || settings.currency);
+  const [pickCurrency, setPickCurrency] = useState(false);
+  const currencyList = [...new Set([...userCurrencies(settings), currency])];
 
   const handleSave = () => {
     if (!name.trim()) return;
@@ -213,7 +216,7 @@ export function AddAccountScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>{tr('Валюта счёта')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-            {CURRENCIES.map(c => {
+            {currencyList.map(code => ({ code, symbol: currencySymbol(code) })).map(c => {
               const active = c.code === currency;
               return (
                 <TouchableOpacity key={c.code} onPress={() => setCurrency(c.code)}
@@ -223,7 +226,13 @@ export function AddAccountScreen() {
                 </TouchableOpacity>
               );
             })}
+            <TouchableOpacity onPress={() => setPickCurrency(true)} accessibilityLabel={tr('Добавить валюту')}
+              style={{ paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' }}>
+              <MaterialIcons name="add" size={18} color={colors.primary} />
+            </TouchableOpacity>
           </View>
+          <CurrencyPicker visible={pickCurrency} title={tr('Добавить валюту')} selected={currency}
+            onPick={code => { addCurrency(code); setCurrency(code); }} onClose={() => setPickCurrency(false)} />
           {currency !== settings.currency && (
             <Text style={{ fontSize: 12, color: colors.textTertiary }}>{tr('Баланс счёта ведётся в этой валюте, а в общих итогах пересчитывается в основную по курсам из настроек.')}</Text>
           )}

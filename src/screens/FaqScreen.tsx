@@ -14,7 +14,8 @@ import { getLang, tr } from '../i18n';
 export function FaqScreen() {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const li = getLang() === 'en' ? 1 : 0;
+  // Russian, otherwise English (the Q&A is written in these two).
+  const li = getLang() === 'ru' ? 0 : 1;
   const [open, setOpen] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 

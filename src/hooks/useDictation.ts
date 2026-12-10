@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
-import { tr } from '../i18n';
+import { tr, isLang, speechTag } from '../i18n';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 
@@ -113,8 +113,8 @@ export function useDictation({ onPartial, onFinal, onError }: Options) {
       // Speech language: the user's choice, by default the interface language. «auto» lets the
       // recogniser switch between Russian and English within one phrase (Android 14+, Google).
       const s = useSettingsStore.getState().settings;
-      const voice = s.voiceLanguage ?? (s.language === 'en' ? 'en' : 'ru');
-      const lang = voice === 'en' ? 'en-US' : 'ru-RU';
+      const voice = s.voiceLanguage ?? (isLang(s.language) ? s.language : 'ru');
+      const lang = voice === 'auto' ? 'ru-RU' : speechTag(voice);
       ExpoSpeechRecognitionModule.start({
         lang,
         interimResults: true,

@@ -17,7 +17,9 @@ import { fontSize, spacing, radius, type as T, shadow } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { RootStackParamList } from '../types';
 import { APP_VERSION, checkForUpdate, installUpdate, updatesConfigured, useUpdateStore } from '../utils/updates';
-import { tr, LANGUAGES } from '../i18n';
+import { tr, LANGUAGES, localeTag } from '../i18n';
+import { CurrencyPicker } from '../components/CurrencyPicker';
+import { userCurrencies, currencySymbol, hasRate, refreshRates, rateToMain, setRateToMain } from '../utils/currency';
 import { SCALE_STEPS, stepIndex } from '../theme/textScale';
 
 const UI_SCALES = [
@@ -26,18 +28,14 @@ const UI_SCALES = [
   { value: 1.1, label: 'Крупный' },
   { value: 1.3, label: 'Очень крупный' },
 ];
-const VOICE_LANG_LABEL = { ru: 'Русский', en: 'Английский', auto: 'Автоматически (рус + англ)' } as const;
+const VOICE_LANG_LABEL = { ru: 'Русский', en: 'Английский', kk: 'Казахский', zh: 'Китайский', es: 'Испанский', auto: 'Автоматически (рус + англ)' } as const;
+type VoiceLang = keyof typeof VOICE_LANG_LABEL;
+/** Speech language by default: the interface language. */
+const defaultVoice = (lang: string): VoiceLang => (lang in VOICE_LANG_LABEL ? lang as VoiceLang : 'ru');
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type ThemeMode = 'dark' | 'light' | 'system';
 
-const CURRENCIES = [
-  { code: 'KZT', symbol: '₸', label: 'Казахстанский тенге' },
-  { code: 'USD', symbol: '$', label: 'Доллар США' },
-  { code: 'EUR', symbol: '€', label: 'Евро' },
-  { code: 'RUB', symbol: '₽', label: 'Российский рубль' },
-  { code: 'GBP', symbol: '£', label: 'Фунт стерлингов' },
-];
 
 export function MoreScreen() {
   const navigation = useNavigation<Nav>();
@@ -55,6 +53,11 @@ export function MoreScreen() {
   const [dataModalVisible, setDataModalVisible] = useState(false);
   const settingsRef = useTourTarget('more-settings');
   const [ratesInput, setRatesInput] = useState<Record<string, string>>({});
+  const [ratesBusy, setRatesBusy] = useState(false);
+  const ratesForInput = () => Object.fromEntries(
+    userCurrencies().filter(c => c !== useSettingsStore.getState().settings.currency)
+      .map(c => { const r = rateToMain(c); return [c, r ? String(Math.round(r * 10000) / 10000) : '']; }),
+  );
 
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
@@ -103,34 +106,32 @@ export function MoreScreen() {
 
         <Group title={tr('Учёт')} colors={colors}>
           <Row tourId="more-budgets" icon="account-balance" tint="#30D158" label={tr('Бюджеты')} onPress={() => handleItemPress('budgets')} colors={colors} />
-          <Row tourId="more-categories" icon="category" tint="#FF9F0A" label={tr('Категории')} onPress={() => handleItemPress('categories')} colors={colors} last={isWeb} />
-          {!isWeb && <Row icon="group" tint="#0A84FF" label={tr('Совместные счета')} onPress={() => navigation.navigate('SharedAccounts')} colors={colors} last />}
+          <Row tourId="more-categories" icon="category" tint="#FF9F0A" label={tr('Категории')} onPress={() => handleItemPress('categories')} colors={colors} />
+          {!isWeb && <Row icon="group" tint="#0A84FF" label={tr('Совместные счета')} onPress={() => navigation.navigate('SharedAccounts')} colors={colors} />}
+          <Row icon="payments" tint="#34C759" label={tr('Валюта')} value={`${settings.currency} (${settings.currencySymbol})`} onPress={() => setCurrencyModalVisible(true)} colors={colors} />
+          <Row
+            icon="currency-exchange" tint="#5AC8FA" label={tr('Курс валют')}
+            onPress={() => { setRatesInput(ratesForInput()); setRatesModalVisible(true); }}
+            colors={colors}
+          />
+          <Row icon="toll" tint="#AC8E68" label={tr('Показывать копейки')} toggle={settings.showCents} onToggle={v => updateSettings({ showCents: v })} colors={colors} last />
         </Group>
 
         <View ref={settingsRef} collapsable={false}>
           <Group title={tr('Параметры')} colors={colors}>
-            <Row icon="language" tint="#0A84FF" label={tr('Язык')} value={settings.language === 'en' ? 'English' : 'Русский'} onPress={() => setLangPick('ui')} colors={colors} />
-            {!isWeb && <Row icon="record-voice-over" tint="#FF9F0A" label={tr('Язык голосового ввода')} value={tr(VOICE_LANG_LABEL[settings.voiceLanguage ?? (settings.language === 'en' ? 'en' : 'ru')])} onPress={() => setLangPick('voice')} colors={colors} />}
-            <Row icon="payments" tint="#34C759" label={tr('Валюта')} value={`${settings.currency} (${settings.currencySymbol})`} onPress={() => setCurrencyModalVisible(true)} colors={colors} />
-            <Row
-              icon="currency-exchange" tint="#5AC8FA" label={tr('Курс валют')}
-              onPress={() => {
-                const cur = settings.exchangeRates ?? { USD: 465, EUR: 510, RUB: 5.1, GEL: 170 };
-                setRatesInput(Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, String(v)])));
-                setRatesModalVisible(true);
-              }}
-              colors={colors}
-            />
+            <Row icon="language" tint="#0A84FF" label={tr('Язык')} value={LANGUAGES.find(l => l.value === settings.language)?.label ?? 'Русский'} onPress={() => setLangPick('ui')} colors={colors} />
+            {!isWeb && <Row icon="record-voice-over" tint="#FF9F0A" label={tr('Язык голосового ввода')} value={tr(VOICE_LANG_LABEL[(settings.voiceLanguage ?? defaultVoice(settings.language)) as VoiceLang] ?? 'Русский')} onPress={() => setLangPick('voice')} colors={colors} />}
+            <Row icon="edit-note" tint="#5E5CE6" label={tr('Способы заполнения операций')} onPress={() => navigation.navigate('InputMethods')} colors={colors} />
             <Row icon="event" tint="#FF453A" label={tr('Начало недели')} value={settings.startOfWeek === 1 ? tr('Понедельник') : tr('Воскресенье')} onPress={() => updateSettings({ startOfWeek: settings.startOfWeek === 1 ? 0 : 1 })} colors={colors} />
-            <Row icon="toll" tint="#AC8E68" label={tr('Показывать копейки')} toggle={settings.showCents} onToggle={v => updateSettings({ showCents: v })} colors={colors} />
             <Row icon="undo" tint="#FF9F0A" label={tr('Отмена изменения и удаления')} toggle={!!settings.undoEnabled} onToggle={v => updateSettings({ undoEnabled: v })} colors={colors} last />
           </Group>
 
-          <Group colors={colors}>
-            <Row icon="edit-note" tint="#5E5CE6" label={tr('Способы заполнения операций')} onPress={() => navigation.navigate('InputMethods')} colors={colors} last={isWeb} />
-            {!isWeb && <Row icon="notifications" tint="#FF453A" label={tr('Напоминания')} value={reminderLabel} onPress={() => navigation.navigate('Reminders')} colors={colors} />}
-            {!isWeb && <Row icon="lock" tint="#30D158" label={tr('Защита')} value={settings.lockEnabled ? tr('PIN-код') : tr('Выкл.')} onPress={() => navigation.navigate('Security')} colors={colors} last />}
-          </Group>
+          {!isWeb && (
+            <Group colors={colors}>
+              <Row icon="notifications" tint="#FF453A" label={tr('Напоминания')} value={reminderLabel} onPress={() => navigation.navigate('Reminders')} colors={colors} />
+              <Row icon="lock" tint="#30D158" label={tr('Защита')} value={settings.lockEnabled ? tr('PIN-код') : tr('Выкл.')} onPress={() => navigation.navigate('Security')} colors={colors} last />
+            </Group>
+          )}
 
           <Group title={tr('Оформление')} colors={colors}>
             <Row tourId="more-style" icon="palette" tint="#BF5AF2" label={tr('Тема')} value={themeLabel} onPress={() => setStyleModalVisible(true)} colors={colors} />
@@ -211,19 +212,19 @@ export function MoreScreen() {
           <View style={styles.modalBox}>
             <Text style={styles.modalTitle}>{langPick === 'voice' ? tr('Язык голосового ввода') : langPick === 'scale' ? tr('Масштаб текста') : tr('Язык')}</Text>
             {(langPick === 'voice'
-              ? (['ru', 'en', 'auto'] as const).map(v => ({ value: v as string, label: tr(VOICE_LANG_LABEL[v]) }))
+              ? (['ru', 'en', 'kk', 'zh', 'es', 'auto'] as const).map(v => ({ value: v as string, label: tr(VOICE_LANG_LABEL[v]) }))
               : langPick === 'scale'
                 ? UI_SCALES.map(s => ({ value: String(s.value), label: tr(s.label) }))
                 : LANGUAGES
             ).map(o => {
-              const cur = langPick === 'voice' ? (settings.voiceLanguage ?? (settings.language === 'en' ? 'en' : 'ru'))
+              const cur = langPick === 'voice' ? (settings.voiceLanguage ?? defaultVoice(settings.language))
                 : langPick === 'scale' ? String(settings.uiScale ?? 1)
-                : (settings.language === 'en' ? 'en' : 'ru');
+                : settings.language;
               const isActive = cur === o.value;
               return (
                 <TouchableOpacity key={o.value} style={[styles.themeOption, isActive && styles.themeOptionActive]}
                   onPress={() => {
-                    if (langPick === 'voice') updateSettings({ voiceLanguage: o.value as 'ru' | 'en' | 'auto' });
+                    if (langPick === 'voice') updateSettings({ voiceLanguage: o.value as VoiceLang });
                     else if (langPick === 'scale') updateSettings({ uiScale: Number(o.value) });
                     else updateSettings({ language: o.value as any });
                     setLangPick(null);
@@ -242,31 +243,17 @@ export function MoreScreen() {
         </TouchableOpacity>
       </Modal>
 
-      <Modal visible={currencyModalVisible} transparent animationType="fade" onRequestClose={() => setCurrencyModalVisible(false)}>
-        <TouchableOpacity style={styles.overlay} onPress={() => setCurrencyModalVisible(false)} activeOpacity={1}>
-          <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>{tr('Валюта')}</Text>
-            {CURRENCIES.map(c => {
-              const isActive = settings.currency === c.code;
-              return (
-                <TouchableOpacity key={c.code} style={[styles.themeOption, isActive && styles.themeOptionActive]}
-                  onPress={() => {
-                    // Accounts kept in the old main currency (their operations carry no currency mark) move with it.
-                    const old = settings.currency;
-                    if (old !== c.code) {
-                      const accStore = useAccountsStore.getState();
-                      accStore.accounts.filter(a => !a.currency || a.currency === old).forEach(a => accStore.update(a.id, { currency: c.code }));
-                    }
-                    updateSettings({ currency: c.code, currencySymbol: c.symbol }); setCurrencyModalVisible(false);
-                  }}>
-                  <Text style={[styles.themeLabel, isActive && styles.themeLabelActive]}>{c.symbol} {tr(c.label)}</Text>
-                  {isActive && <MaterialIcons name="check" size={18} color={colors.primary} />}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      <CurrencyPicker visible={currencyModalVisible} title={tr('Основная валюта')} selected={settings.currency}
+        onClose={() => setCurrencyModalVisible(false)}
+        onPick={code => {
+          // Accounts kept in the old main currency (their operations carry no currency mark) move with it.
+          const old = settings.currency;
+          if (old === code) return;
+          const accStore = useAccountsStore.getState();
+          accStore.accounts.filter(a => !a.currency || a.currency === old).forEach(a => accStore.update(a.id, { currency: code }));
+          updateSettings({ currency: code, currencySymbol: currencySymbol(code), currencies: (settings.currencies ?? []).filter(c => c !== code) });
+          if (!hasRate(code)) refreshRates().catch(() => {});
+        }} />
 
       <Modal visible={styleModalVisible} transparent animationType="fade" onRequestClose={() => setStyleModalVisible(false)}>
         <TouchableOpacity style={styles.overlay} onPress={() => setStyleModalVisible(false)} activeOpacity={1}>
@@ -293,34 +280,55 @@ export function MoreScreen() {
 
       <Modal visible={ratesModalVisible} transparent animationType="fade" onRequestClose={() => setRatesModalVisible(false)}>
         <TouchableOpacity style={styles.overlay} onPress={() => setRatesModalVisible(false)} activeOpacity={1}>
-          <View style={styles.modalBox} onStartShouldSetResponder={() => true}>
-            <Text style={styles.modalTitle}>{tr('Курс валют (к тенге, ₸)')}</Text>
-            {[
-              { code: 'USD', label: '1 USD = ? ₸' },
-              { code: 'EUR', label: '1 EUR = ? ₸' },
-              { code: 'RUB', label: '1 RUB = ? ₸' },
-              { code: 'GEL', label: '1 GEL = ? ₸' },
-            ].map(({ code, label }) => (
-              <View key={code} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm, gap: spacing.sm }}>
-                <Text style={{ flex: 1, fontSize: fontSize.md, color: colors.text }}>{label}</Text>
-                <TextInput
-                  style={{ width: 90, backgroundColor: colors.cardAlt, color: colors.text, fontSize: fontSize.md, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 6, textAlign: 'right', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}
-                  keyboardType="decimal-pad"
-                  value={ratesInput[code] ?? ''}
-                  onChangeText={v => setRatesInput(prev => ({ ...prev, [code]: v }))}
-                  placeholderTextColor={colors.textTertiary}
-                />
-              </View>
-            ))}
+          <View style={[styles.modalBox, { width: 340, maxWidth: '92%' }]} onStartShouldSetResponder={() => true}>
+            <Text style={styles.modalTitle}>{tr('Курс валют')}</Text>
+            <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: spacing.sm, textAlign: 'center' }}>
+              {tr('Сколько {main} стоит одна единица валюты', { main: `${settings.currency} (${settings.currencySymbol})` })}
+            </Text>
+            <ScrollView style={{ maxHeight: 340 }} keyboardShouldPersistTaps="handled">
+              {userCurrencies(settings).filter(c => c !== settings.currency).map(code => (
+                <View key={code} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm, gap: spacing.sm }}>
+                  <Text style={{ flex: 1, fontSize: fontSize.md, color: colors.text }}>1 {code} ({currencySymbol(code)}) =</Text>
+                  <TextInput
+                    style={{ width: 100, backgroundColor: colors.cardAlt, color: colors.text, fontSize: fontSize.md, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 6, textAlign: 'right', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}
+                    keyboardType="decimal-pad"
+                    value={ratesInput[code] ?? ''}
+                    placeholder="?"
+                    onChangeText={v => setRatesInput(prev => ({ ...prev, [code]: v }))}
+                    placeholderTextColor={colors.textTertiary}
+                  />
+                </View>
+              ))}
+              {userCurrencies(settings).length < 2 && (
+                <Text style={{ fontSize: fontSize.sm, color: colors.textSecondary, textAlign: 'center', marginVertical: spacing.sm }}>
+                  {tr('Других валют пока нет. Добавьте валюту кнопкой «+» при создании счёта или в калькуляторе операции.')}
+                </Text>
+              )}
+            </ScrollView>
+            <TouchableOpacity style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: spacing.sm }}
+              onPress={() => {
+                setRatesBusy(true);
+                refreshRates()
+                  .then(() => setRatesInput(ratesForInput()))
+                  .catch(() => Alert.alert(tr('Не удалось обновить курсы'), tr('Проверьте интернет и попробуйте ещё раз, или введите курс вручную.')))
+                  .finally(() => setRatesBusy(false));
+              }}>
+              <MaterialIcons name="refresh" size={18} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontWeight: '600' }}>{ratesBusy ? tr('Обновление…') : tr('Обновить курсы из интернета')}</Text>
+            </TouchableOpacity>
+            {!!settings.ratesUpdatedAt && (
+              <Text style={{ fontSize: 11, color: colors.textTertiary, textAlign: 'center' }}>
+                {tr('Обновлено: {date}', { date: new Date(settings.ratesUpdatedAt).toLocaleString(localeTag(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })}
+              </Text>
+            )}
             <TouchableOpacity
               style={{ marginTop: spacing.sm, backgroundColor: colors.primary, borderRadius: radius.round, paddingVertical: spacing.sm, alignItems: 'center' }}
               onPress={() => {
-                const parsed: Record<string, number> = {};
                 for (const [k, v] of Object.entries(ratesInput)) {
                   const n = parseFloat(v.replace(',', '.'));
-                  if (!isNaN(n) && n > 0) parsed[k] = n;
+                  const cur = rateToMain(k);
+                  if (!isNaN(n) && n > 0 && (cur === null || Math.abs(cur - n) > 1e-6)) setRateToMain(k, n);
                 }
-                updateSettings({ exchangeRates: { ...(settings.exchangeRates ?? {}), ...parsed } });
                 setRatesModalVisible(false);
               }}
             >

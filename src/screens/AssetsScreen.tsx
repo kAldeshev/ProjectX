@@ -143,7 +143,7 @@ export function AssetsScreen() {
                 <SharedBadge account={item} />
                 {!!item.note?.trim() && (
                   <TouchableOpacity hitSlop={10} onPress={() => Alert.alert(item.name, item.note)} accessibilityLabel={tr('Краткая информация')}>
-                    <MaterialIcons name="info-outline" size={17} color={colors.primary} />
+                    <MaterialIcons name="info-outline" size={17} color={colors.textTertiary} />
                   </TouchableOpacity>
                 )}
               </View>

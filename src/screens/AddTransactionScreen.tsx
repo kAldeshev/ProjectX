@@ -42,7 +42,8 @@ import { ru } from 'date-fns/locale';
 type RouteP = RouteProp<RootStackParamList, 'AddTransaction'>;
 type EditRouteP = RouteProp<RootStackParamList, 'EditTransaction'>;
 
-import { CURRENCIES, convert, currencySymbol } from '../utils/currency';
+import { userCurrencies, addCurrency, convert, currencySymbol } from '../utils/currency';
+import { CurrencyPicker } from '../components/CurrencyPicker';
 
 /** Closes the on-screen keyboard and takes the focus off the field it was typing into, so it
  *  does not come back when a sheet (the calculator) closes. */
@@ -894,6 +895,8 @@ export function NumpadPanel({ value, onKey, currency, onCurrencyChange, typeColo
 }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [pickCurrency, setPickCurrency] = useState(false);
+  const currencyList = [...new Set([...userCurrencies(), currency])];
 
   // On a computer the amount can be typed on the keyboard as well.
   useEffect(() => {
@@ -925,12 +928,17 @@ export function NumpadPanel({ value, onKey, currency, onCurrencyChange, typeColo
   return (
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyScroll}>
-        {CURRENCIES.map(c => (
-          <TouchableOpacity key={c.code} style={[styles.currencyTab, c.code === currency && { borderBottomColor: typeColor, borderBottomWidth: 2 }]} onPress={() => onCurrencyChange(c.code)}>
-            <Text style={[styles.currencyTabText, c.code === currency && { color: typeColor, fontWeight: '700' }]}>{c.symbol} {c.code}</Text>
+        {currencyList.map(code => (
+          <TouchableOpacity key={code} style={[styles.currencyTab, code === currency && { borderBottomColor: typeColor, borderBottomWidth: 2 }]} onPress={() => onCurrencyChange(code)}>
+            <Text style={[styles.currencyTabText, code === currency && { color: typeColor, fontWeight: '700' }]}>{currencySymbol(code)} {code}</Text>
           </TouchableOpacity>
         ))}
+        <TouchableOpacity style={styles.currencyTab} onPress={() => setPickCurrency(true)} accessibilityLabel={tr('Добавить валюту')}>
+          <MaterialIcons name="add" size={20} color={colors.textSecondary} />
+        </TouchableOpacity>
       </ScrollView>
+      <CurrencyPicker visible={pickCurrency} title={tr('Добавить валюту')} selected={currency}
+        onPick={code => { addCurrency(code); onCurrencyChange(code); }} onClose={() => setPickCurrency(false)} />
       <View style={styles.numpadDisplay}>
         <Text style={[styles.numpadAmount, { color: typeColor }]} adjustsFontSizeToFit numberOfLines={1}>{value || '0'}</Text>
       </View>

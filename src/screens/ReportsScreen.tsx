@@ -11,6 +11,7 @@ import { fontSize, spacing, radius, type as T, shadow } from '../theme';
 import { sheetWidth } from '../theme/layout';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { formatAmount, formatAmountShort } from '../utils/formatters';
+import { withSymbol } from '../utils/currency';
 import { formatMonthYearShort, addMonths, subMonths, parseISO, isSameMonth } from '../utils/dateUtils';
 import { MonthYearPicker } from '../components/MonthYearPicker';
 import { startOfDay, endOfDay } from 'date-fns';
@@ -227,6 +228,16 @@ export function ReportsScreen() {
     return { ...d, start, end, pct };
   });
   const labelSlices = slices.filter(s => s.pct > 0.07);
+
+  // Every chart opens the operations behind the part that was tapped.
+  const openList = (name: string, color: string, txs: Transaction[]) =>
+    setSelectedCat({ id: name, name, color, txs: [...txs].sort((a, b) => b.date.localeCompare(a.date)) });
+  const openCategory = (id: string) => {
+    const cat = getCategoryById(id);
+    openList(cat?.name ?? '—', cat?.color ?? colors.textTertiary, relevantTx.filter(t => t.categoryId === id));
+  };
+  const monthTx = (d: Date, type: TransactionType) => transactions.filter(t => t.type === type && isSameMonth(parseISO(t.date), d));
+  const monthName = (d: Date) => d.toLocaleString(localeTag(), { month: 'long', year: 'numeric' });
   const periodRef = useTourTarget('rep-period');
   const modeRef = useTourTarget('rep-mode');
   const chartRef = useTourTarget('rep-chart');
@@ -292,7 +303,7 @@ export function ReportsScreen() {
               <Svg width={260} height={260}>
                 <G>
                   {slices.map((s, i) => (
-                    <Path key={i} d={pieSlice(cx, cy, r, s.start, s.end)} fill={s.cat?.color ?? colors.textTertiary} />
+                    <Path key={i} d={pieSlice(cx, cy, r, s.start, s.end)} fill={s.cat?.color ?? colors.textTertiary} onPress={() => openCategory(s.id)} />
                   ))}
                 </G>
                 <Circle cx={cx} cy={cy} r={68} fill={colors.bg} />
@@ -316,12 +327,7 @@ export function ReportsScreen() {
                   <TouchableOpacity
                     key={d.id}
                     style={styles.catRow}
-                    onPress={() => setSelectedCat({
-                      id: d.id,
-                      name: d.cat?.name ?? '—',
-                      color: d.cat?.color ?? colors.textTertiary,
-                      txs: relevantTx.filter(t => t.categoryId === d.id),
-                    })}
+                    onPress={() => openCategory(d.id)}
                   >
                     <View style={[styles.catColorBadge, { backgroundColor: d.cat?.color ?? colors.textTertiary }]}>
                       <Text style={styles.catPctText}>{pct}%</Text>
@@ -339,7 +345,9 @@ export function ReportsScreen() {
         )}
 
         {mode === 'expense' && period === 'monthly' && (
-          <MonthAnalyticsCard month={currentDate} transactions={transactions} budgets={budgets} settings={settings} />
+          <MonthAnalyticsCard month={currentDate} transactions={transactions} budgets={budgets} settings={settings}
+            onOpen={m => openList(m ? tr('Обязательные') : tr('Повседневные'), m ? colors.warning : colors.primary,
+              monthTx(currentDate, 'expense').filter(t => isMandatoryTx(t, mandatoryIds) === m))} />
         )}
 
         {mode === 'expense' && (
@@ -361,8 +369,11 @@ export function ReportsScreen() {
               {dailyTrend.map((m, i) => {
                 const colW = 320 / dailyTrend.length, barW = Math.min(22, colW * 0.55), maxH = 100, x = i * colW + colW / 2;
                 const h = (m.value / dailyMax) * maxH;
+                const d = subMonths(new Date(), dailyTrend.length - 1 - i);
                 return (
-                  <G key={i}>
+                  <G key={i} onPress={() => openList(monthName(d), colors.expense, monthTx(d, 'expense').filter(t =>
+                    layer === 'all' || (layer === 'mandatory' ? isMandatoryTx(t, mandatoryIds) : !isMandatoryTx(t, mandatoryIds))))}>
+                    <Rect x={i * colW} y={0} width={colW} height={140} fill="transparent" />
                     <Rect x={x - barW / 2} y={115 - h} width={barW} height={Math.max(h, 2)} rx={3} fill={colors.expense} opacity={i === dailyTrend.length - 1 ? 1 : 0.6} />
                     {dailyTrend.length <= 6 && <SvgText x={x} y={110 - h} fontSize={8} fill={colors.textSecondary} textAnchor="middle">{Math.round(m.value).toLocaleString(localeTag())}</SvgText>}
                     <SvgText x={x} y={134} fontSize={9} fill={colors.textSecondary} textAnchor="middle">{m.label}</SvgText>
@@ -377,8 +388,10 @@ export function ReportsScreen() {
           <View style={styles.barSection}>
             <Text style={styles.barTitle}>{tr('Доля дохода')}</Text>
             <View style={styles.shareBar}>
-              <View style={{ flex: Math.min(expenseTotal, incomeTotal), backgroundColor: colors.expense }} />
-              <View style={{ flex: Math.max(0, incomeTotal - expenseTotal), backgroundColor: colors.income }} />
+              <TouchableOpacity style={{ flex: Math.min(expenseTotal, incomeTotal), backgroundColor: colors.expense }}
+                onPress={() => openList(tr('Расход'), colors.expense, periodTransactions.filter(t => t.type === 'expense'))} />
+              <TouchableOpacity style={{ flex: Math.max(0, incomeTotal - expenseTotal), backgroundColor: colors.income }}
+                onPress={() => openList(tr('Доход'), colors.income, periodTransactions.filter(t => t.type === 'income'))} />
             </View>
             <View style={styles.shareRow}>
               <Text style={styles.cardHint}>{tr('Потрачено')}: <Text style={{ color: colors.expense, fontWeight: '700' }}>{Math.round((expenseTotal / incomeTotal) * 100)}%</Text></Text>
@@ -398,10 +411,17 @@ export function ReportsScreen() {
               const colW = 320 / 6, barW = 10, maxH = 110, x = i * colW + colW / 2;
               const incH = barMax > 0 ? (m.income / barMax) * maxH : 0;
               const expH = barMax > 0 ? (m.expense / barMax) * maxH : 0;
+              const d = subMonths(currentDate, 5 - i);
               return (
                 <G key={i}>
-                  <Rect x={x - barW - 2} y={130 - incH} width={barW} height={Math.max(incH, 2)} rx={3} fill={colors.income} opacity={0.85} />
-                  <Rect x={x + 2} y={130 - expH} width={barW} height={Math.max(expH, 2)} rx={3} fill={colors.expense} opacity={0.85} />
+                  <Rect x={x - colW / 2} y={0} width={colW / 2} height={150} fill="transparent"
+                    onPress={() => openList(`${tr('Доход')} · ${monthName(d)}`, colors.income, monthTx(d, 'income'))} />
+                  <Rect x={x} y={0} width={colW / 2} height={150} fill="transparent"
+                    onPress={() => openList(`${tr('Расход')} · ${monthName(d)}`, colors.expense, monthTx(d, 'expense'))} />
+                  <Rect x={x - barW - 2} y={130 - incH} width={barW} height={Math.max(incH, 2)} rx={3} fill={colors.income} opacity={0.85}
+                    onPress={() => openList(`${tr('Доход')} · ${monthName(d)}`, colors.income, monthTx(d, 'income'))} />
+                  <Rect x={x + 2} y={130 - expH} width={barW} height={Math.max(expH, 2)} rx={3} fill={colors.expense} opacity={0.85}
+                    onPress={() => openList(`${tr('Расход')} · ${monthName(d)}`, colors.expense, monthTx(d, 'expense'))} />
                   <SvgText x={x} y={148} fontSize={9} fill={colors.textSecondary} textAnchor="middle">{m.label}</SvgText>
                 </G>
               );
@@ -426,7 +446,7 @@ export function ReportsScreen() {
             <View style={styles.catModalHeader}>
               <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: selectedCat?.color }} />
               <Text style={styles.catModalTitle}>{selectedCat?.name}</Text>
-              <Text style={[styles.catModalAmt, { color: mode === 'expense' ? colors.expense : colors.income }]}>
+              <Text style={[styles.catModalAmt, { color: selectedCat?.color }]}>
                 {formatAmount(selectedCat?.txs.reduce((s, t) => s + signedAmount(t), 0) ?? 0, settings)}
               </Text>
               <TouchableOpacity onPress={() => setSelectedCat(null)}>
@@ -442,11 +462,11 @@ export function ReportsScreen() {
                   onPress={() => { setSelectedCat(null); navigation.navigate('EditTransaction', { transactionId: item.id }); }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.catTxNote} numberOfLines={1}>{item.note || '—'}</Text>
+                    <Text style={styles.catTxNote} numberOfLines={1}>{item.note || getCategoryById(item.categoryId)?.name || '—'}</Text>
                     <Text style={styles.catTxDate}>{new Date(item.date).toLocaleDateString(localeTag(), { day: '2-digit', month: 'short' })}</Text>
                   </View>
-                  <Text style={[styles.catTxAmt, { color: mode === 'expense' && !item.isRefund ? colors.expense : colors.income }]}>
-                    {item.isRefund ? '+' : ''}{formatAmount(item.amount, settings)}
+                  <Text style={[styles.catTxAmt, { color: item.type === 'expense' && !item.isRefund ? colors.expense : colors.income }]}>
+                    {item.isRefund ? '+' : ''}{formatAmount(item.amount, withSymbol(settings, item.currency))}
                   </Text>
                 </TouchableOpacity>
               )}

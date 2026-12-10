@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from './AppText';
 import { Transaction, Budget, AppSettings } from '../types';
 import { monthAnalytics } from '../utils/planning';
@@ -19,7 +19,7 @@ interface Props {
  * The month's spending in context: against the previous month and the six-month average,
  * per day, and split into mandatory payments and everyday spending.
  */
-export function MonthAnalyticsCard({ month, transactions, budgets, settings }: Props) {
+export function MonthAnalyticsCard({ month, transactions, budgets, settings, onOpen }: Props & { onOpen?: (mandatory: boolean) => void }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const a = useMemo(() => monthAnalytics(transactions, budgets, month), [transactions, budgets, month]);
@@ -62,18 +62,18 @@ export function MonthAnalyticsCard({ month, transactions, budgets, settings }: P
 
       <Text style={[styles.title, { marginTop: spacing.md }]}>{tr('Обязательные и повседневные')}</Text>
       <View style={styles.split}>
-        <View style={[styles.splitPart, { flex: mandatoryShare, backgroundColor: colors.warning }]} />
-        <View style={[styles.splitPart, { flex: 1 - mandatoryShare, backgroundColor: colors.primary }]} />
+        <TouchableOpacity style={[styles.splitPart, { flex: mandatoryShare, backgroundColor: colors.warning }]} onPress={() => onOpen?.(true)} />
+        <TouchableOpacity style={[styles.splitPart, { flex: 1 - mandatoryShare, backgroundColor: colors.primary }]} onPress={() => onOpen?.(false)} />
       </View>
       <View style={styles.legend}>
-        <View style={styles.legendItem}>
+        <TouchableOpacity style={styles.legendItem} onPress={() => onOpen?.(true)}>
           <View style={[styles.dot, { backgroundColor: colors.warning }]} />
           <Text style={styles.legendText}>{tr('Обязательные')} {money(a.mandatory)}</Text>
-        </View>
-        <View style={styles.legendItem}>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.legendItem} onPress={() => onOpen?.(false)}>
           <View style={[styles.dot, { backgroundColor: colors.primary }]} />
           <Text style={styles.legendText}>{tr('Повседневные')} {money(a.variable)}</Text>
-        </View>
+        </TouchableOpacity>
       </View>
       {!budgets.some(b => b.mandatory) && (
         <Text style={styles.hint}>{tr('Отметьте обязательные платежи в «Бюджетах», чтобы видеть это разделение.')}</Text>
@@ -92,7 +92,7 @@ function makeStyles(colors: ColorPalette) {
     value: { ...T.subhead, color: colors.text, fontVariant: ['tabular-nums'] },
     delta: { width: 64, textAlign: 'right', fontSize: fontSize.sm, fontWeight: '700' },
     deltaNone: { width: 64, textAlign: 'right', fontSize: fontSize.xs, color: colors.textTertiary },
-    split: { flexDirection: 'row', height: 10, borderRadius: radius.round, overflow: 'hidden', backgroundColor: colors.fill, marginTop: 4 },
+    split: { flexDirection: 'row', height: 14, borderRadius: radius.round, overflow: 'hidden', backgroundColor: colors.fill, marginTop: 4 },
     splitPart: { height: '100%' },
     legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.sm },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },

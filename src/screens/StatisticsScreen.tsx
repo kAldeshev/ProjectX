@@ -5,14 +5,16 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import Svg, { Path, Line, Circle, Text as SvgText } from 'react-native-svg';
+import Svg, { Path, Line, Circle, Rect, Text as SvgText } from 'react-native-svg';
+import { Transaction } from '../types';
 import { useTransactionsStore } from '../store/useTransactionsStore';
 import { useAccountsStore } from '../store/useAccountsStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { formatAmount } from '../utils/formatters';
-import { withSymbol } from '../utils/currency';
+import { withSymbol, currencySymbol } from '../utils/currency';
+import { TxListSheet } from '../components/TxListSheet';
 import { getLast6Months, formatMonthShort, parseISO, isSameMonth } from '../utils/dateUtils';
 import { tr, localeTag } from '../i18n';
 import { useBudgetsStore } from '../store/useBudgetsStore';
@@ -20,7 +22,6 @@ import { upcomingMandatory } from '../utils/planning';
 import { debtReturnStats } from '../utils/debts';
 import { signedAmount } from '../utils/amounts';
 
-const CURRENCY_SYMBOL: Record<string, string> = { KZT: '₸', USD: '$', EUR: '€', RUB: '₽', GBP: '£', GEL: '₾' };
 
 export function StatisticsScreen() {
   const colors = useColors();
@@ -33,6 +34,8 @@ export function StatisticsScreen() {
   const settings = useSettingsStore(s => s.settings);
 
   const months = getLast6Months();
+  const [drill, setDrill] = useState<null | { title: string; color: string; txs: Transaction[] }>(null);
+  const nav = useNavigation<any>();
   const symbol = settings.currencySymbol;
 
   const monthlyData = useMemo(() => months.map(month => {
@@ -87,7 +90,7 @@ export function StatisticsScreen() {
     return [...m.values()].sort((x, y) => y.assets + y.liabilities - (x.assets + x.liabilities));
   }, [accounts, settings.currency]);
   const money = (v: number, currency: string) =>
-    `${Math.round(v).toLocaleString(localeTag())} ${CURRENCY_SYMBOL[currency] ?? currency}`;
+    `${Math.round(v).toLocaleString(localeTag())} ${currencySymbol(currency)}`;
 
   // Accounts not used for 60 days or more, counted from today: the last operation up to today
   // (planned future ones do not count). An account without operations counts from the day it was made.
@@ -166,6 +169,12 @@ export function StatisticsScreen() {
             {/* Points */}
             {lineData.map((d, i) => (
               <React.Fragment key={i}>
+                <Rect x={toSvgX(d.x) - stepX / 2} y={0} width={stepX} height={chartH} fill="transparent"
+                  onPress={() => setDrill({
+                    title: `${tr('Баланс')} · ${months[i].toLocaleString(localeTag(), { month: 'long', year: 'numeric' })}`,
+                    color: colors.asset,
+                    txs: transactions.filter(t => isSameMonth(parseISO(t.date), months[i])),
+                  })} />
                 <Circle cx={toSvgX(d.x)} cy={toSvgY(d.y)} r={4} fill={colors.asset} />
                 <SvgText
                   x={toSvgX(d.x)}
@@ -201,11 +210,16 @@ export function StatisticsScreen() {
             <Text style={[styles.hint, styles.col]}>{tr('Пассив')}</Text>
           </View>
           {byCurrency.map(c => (
-            <View key={c.currency} style={styles.accountRow}>
+            <TouchableOpacity key={c.currency} style={styles.accountRow}
+              onPress={() => {
+                const ids = new Set(accounts.filter(a => (a.currency || settings.currency) === c.currency).map(a => a.id));
+                setDrill({ title: `${c.currency} · ${tr('операции')}`, color: colors.asset,
+                  txs: transactions.filter(t => ids.has(t.accountId) || (!!t.toAccountId && ids.has(t.toAccountId))) });
+              }}>
               <Text style={[styles.accountName, { flex: 1 }]}>{c.currency}</Text>
               <Text style={[styles.accountBalance, styles.col, { color: colors.asset }]}>{money(c.assets, c.currency)}</Text>
               <Text style={[styles.accountBalance, styles.col, { color: colors.liability }]}>{money(c.liabilities, c.currency)}</Text>
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
 
@@ -215,7 +229,7 @@ export function StatisticsScreen() {
           {sleeping.length === 0 ? (
             <Text style={styles.hint}>{tr('Нет счетов без операций дольше 60 дней.')}</Text>
           ) : sleeping.map(s => (
-            <View key={s.account.id} style={styles.accountRow}>
+            <TouchableOpacity key={s.account.id} style={styles.accountRow} onPress={() => nav.navigate('AccountTransactions', { accountId: s.account.id })}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.accountName}>{s.account.name}</Text>
                 <Text style={styles.hint}>{s.never ? tr('операций не было') : tr('{days} дн. без операций', { days: s.days })}</Text>
@@ -223,7 +237,7 @@ export function StatisticsScreen() {
               <Text style={[styles.accountBalance, { color: s.account.assetType === 'asset' ? colors.asset : colors.liability }]}>
                 {formatAmount(s.account.assetType === 'liability' ? Math.abs(s.account.balance) : s.account.balance, withSymbol(settings, s.account.currency))}
               </Text>
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
 
@@ -247,10 +261,10 @@ export function StatisticsScreen() {
                 </View>
               )}
               {returns.people.slice(0, 8).map(p => (
-                <View key={p.person + p.lent} style={styles.accountRow}>
+                <TouchableOpacity key={p.person + p.lent} style={styles.accountRow} onPress={() => nav.navigate('PersonDebts', { person: p.person })}>
                   <Text style={[styles.hint, { flex: 1 }]}>{p.person} · {p.lent ? tr('брал у вас') : tr('давал вам')}</Text>
                   <Text style={styles.hint}>{tr('{days} дн.', { days: Math.round(p.days) })}</Text>
-                </View>
+                </TouchableOpacity>
               ))}
               <Text style={[styles.hint, { marginTop: spacing.xs }]}>{tr('Люди, с которыми были долги за последний год.')}</Text>
             </>
@@ -258,6 +272,7 @@ export function StatisticsScreen() {
         </View>
 
       </ScrollView>
+      <TxListSheet data={drill} onClose={() => setDrill(null)} />
     </SafeAreaView>
   );
 }

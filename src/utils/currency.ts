@@ -1,25 +1,53 @@
 // Several currencies: every account has its own currency and its operations are kept in it.
 // Totals (balance, analytics) are converted to the main currency (Settings → Валюта) by the rates
-// in Settings → «Курс валют», which say how many tenge one unit is worth.
+// in Settings → «Курс валют». Rates are kept as the worth of one unit in tenge (KZT = 1 unless set),
+// so any pair converts through them whatever the main currency is.
 import { AppSettings } from '../types';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useAccountsStore } from '../store/useAccountsStore';
+import { WORLD_CURRENCIES, CurrencyInfo } from '../data/currencyList';
+import { getLang } from '../i18n';
 
-export const CURRENCIES = [
-  { code: 'KZT', symbol: '₸' },
-  { code: 'USD', symbol: '$' },
-  { code: 'EUR', symbol: '€' },
-  { code: 'RUB', symbol: '₽' },
-  { code: 'GBP', symbol: '£' },
-  { code: 'GEL', symbol: '₾' },
-];
+export const currencyInfo = (code?: string): CurrencyInfo | undefined => WORLD_CURRENCIES.find(c => c.code === code);
+export const currencySymbol = (code?: string) => currencyInfo(code)?.symbol ?? code ?? '';
 
-export const currencySymbol = (code?: string) => CURRENCIES.find(c => c.code === code)?.symbol ?? code ?? '';
+/** The currency's name in the interface language. */
+export function currencyName(code: string): string {
+  const info = currencyInfo(code);
+  const lang = getLang();
+  if (lang === 'ru') return info?.ru ?? code;
+  if (lang !== 'en') {
+    try {
+      const DN = (Intl as any).DisplayNames;
+      if (DN) {
+        const n = new DN([lang], { type: 'currency' }).of(code);
+        if (n && n !== code) return n;
+      }
+    } catch { /* no Intl.DisplayNames */ }
+  }
+  return info?.en ?? code;
+}
+
+/** The user's currencies: the main one, the ones they added, and those their accounts use. */
+export function userCurrencies(s = useSettingsStore.getState().settings): string[] {
+  const accs = useAccountsStore.getState().accounts.map(a => a.currency).filter(Boolean);
+  return [...new Set([s.currency, ...(s.currencies ?? []), ...accs])];
+}
+
+/** Adds a currency to the user's list and fetches its rate in the background. */
+export function addCurrency(code: string) {
+  const st = useSettingsStore.getState();
+  const list = st.settings.currencies ?? [];
+  if (code !== st.settings.currency && !list.includes(code)) st.update({ currencies: [...list, code] });
+  if (!rate(code, useSettingsStore.getState().settings)) refreshRates().catch(() => {});
+}
 
 function rate(code: string, s: AppSettings): number | null {
-  if (code === 'KZT') return 1;
   const r = s.exchangeRates?.[code];
-  return r && r > 0 ? r : null;
+  if (r && r > 0) return r;
+  return code === 'KZT' ? 1 : null;
 }
+export const hasRate = (code: string, s = useSettingsStore.getState().settings) => code === s.currency || !!rate(code, s);
 
 /** Amount in `from` → amount in `to` (unknown rate: unchanged). */
 export function convert(amount: number, from: string | undefined, to: string | undefined, s = useSettingsStore.getState().settings): number {
@@ -32,6 +60,39 @@ export function convert(amount: number, from: string | undefined, to: string | u
 /** Amount in the main currency. */
 export const toMain = (amount: number, from: string | undefined, s = useSettingsStore.getState().settings) =>
   convert(amount, from ?? s.currency, s.currency, s);
+
+/** How many units of the main currency one unit of `code` is worth (null: no rate). */
+export function rateToMain(code: string, s = useSettingsStore.getState().settings): number | null {
+  const a = rate(code, s), b = rate(s.currency, s);
+  return a && b ? a / b : null;
+}
+
+/** Sets the rate as «1 code = value main». */
+export function setRateToMain(code: string, value: number) {
+  const st = useSettingsStore.getState();
+  const s = st.settings;
+  const rates = { ...(s.exchangeRates ?? {}) };
+  let base = rate(s.currency, s);
+  if (!base) { base = 1; rates[s.currency] = 1; }
+  rates[code] = value * base;
+  st.update({ exchangeRates: rates });
+}
+
+/** Today's rates from a free public source (no account or key needed), for the user's currencies. */
+export async function refreshRates(): Promise<void> {
+  const res = await fetch('https://open.er-api.com/v6/latest/USD');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const perUsd: Record<string, number> | undefined = data?.rates;
+  if (!perUsd?.KZT) throw new Error('no rates');
+  const st = useSettingsStore.getState();
+  const rates = { ...(st.settings.exchangeRates ?? {}) };
+  for (const code of userCurrencies(st.settings)) {
+    if (perUsd[code]) rates[code] = Math.round((perUsd.KZT / perUsd[code]) * 1e6) / 1e6;
+  }
+  rates.KZT = 1;
+  st.update({ exchangeRates: rates, ratesUpdatedAt: new Date().toISOString() });
+}
 
 /** Settings with another currency symbol, for formatAmount. */
 export const withSymbol = (s: AppSettings, code?: string): AppSettings =>

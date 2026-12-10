@@ -110,7 +110,7 @@ export interface AppSettings {
   currencyPosition: 'before' | 'after';
   language: string;
   /** Speech recognition: Russian, English, or both at once (switching mid-sentence). */
-  voiceLanguage?: 'ru' | 'en' | 'auto';
+  voiceLanguage?: 'ru' | 'en' | 'kk' | 'zh' | 'es' | 'auto';
   theme: 'dark' | 'light' | 'system';
   startOfWeek: 0 | 1;
   defaultAccountId?: string;
@@ -125,6 +125,9 @@ export interface AppSettings {
   /** Text size per section; a missing one follows uiScale. */
   uiScaleSections?: Partial<Record<'operations' | 'analytics' | 'accounts' | 'settings', number>>;
   exchangeRates?: Record<string, number>;
+  /** Extra currencies the user added besides the main one. */
+  currencies?: string[];
+  ratesUpdatedAt?: string;
   /** The step-by-step add button on the Операции tab (on unless turned off). */
   stepInputEnabled?: boolean;
   /** The voice input button on the Операции tab (on unless turned off). */
