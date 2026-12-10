@@ -86,6 +86,7 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
   const facts = wb.addSheet(N.facts);
   const svc = wb.addSheet(SERVICE_SHEET);
   svc.hidden = true;
+  for (const sh of [guide, params, budget, summary, facts]) sh.zoom = 80;
   svc.protect = true;
   const P = (r: string) => sheetRef(N.params, r);
   const B = (r: string) => sheetRef(N.budget, r);

@@ -206,6 +206,8 @@ export class Sheet {
   protect = false;
   tabColor?: string;
   gridLines = true;
+  /** View zoom in percent (none = 100). */
+  zoom?: number;
   /** Columns hidden from view (zero-based). */
   hiddenCols = new Set<number>();
   private priority = 1;
@@ -291,7 +293,7 @@ export class Sheet {
       pane = `<pane${col ? ` xSplit="${col}"` : ''}${row ? ` ySplit="${row}"` : ''} topLeftCell="${ref(col, row)}" activePane="${which}" state="frozen"/>` +
         `<selection pane="${which}" activeCell="${ref(col, row)}" sqref="${ref(col, row)}"/>`;
     }
-    const views = `<sheetViews><sheetView workbookViewId="0"${this.gridLines ? '' : ' showGridLines="0"'}>${pane}</sheetView></sheetViews>`;
+    const views = `<sheetViews><sheetView workbookViewId="0"${this.gridLines ? '' : ' showGridLines="0"'}${this.zoom ? ` zoomScale="${this.zoom}" zoomScaleNormal="${this.zoom}"` : ''}>${pane}</sheetView></sheetViews>`;
     const merges = this.merges.length ? `<mergeCells count="${this.merges.length}">${this.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
     const cf = this.conditional.map(c => `<conditionalFormatting sqref="${c.sqref}">${c.rules.join('')}</conditionalFormatting>`).join('');
     const dv = this.validations.length
