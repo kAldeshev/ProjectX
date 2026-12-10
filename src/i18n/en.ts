@@ -1,5 +1,18 @@
 // English texts by their Russian originals (see ./index.ts).
 export const EN: Record<string, string> = {
+  'Бюджет подробно': 'Budget in detail',
+  'Весь план по сравнению с теми же месяцами год назад, по данным приложения.': 'The whole plan against the same months a year earlier, from the app\'s data.',
+  'Доходы и расходы': 'Income and spending',
+  'Итоги плана': 'Plan totals',
+  'Куда уходит доход': 'Where the income goes',
+  'Основные показатели': 'Key figures',
+  'План и прошлый год': 'Plan vs last year',
+  'Прочие расходы': 'Other spending',
+  'Расходы по категориям': 'Spending by category',
+  'Расходы по месяцам': 'Spending by month',
+  'Сравнение с прошлым годом': 'Compared with last year',
+  'Среднее': 'Average',
+  'п. п.': 'pp',
   'Бюджет в приложении': 'Budget in the app',
   'Бюджет можно составить в любой валюте: выберите её на листе «Параметры». История пересчитается по курсу на день создания файла, а при загрузке суммы переведутся в основную валюту приложения.': 'You can plan in any currency: choose it on the «Preferences» sheet. The history is converted at the rate of the day the file was made, and on loading the amounts are converted into the app\'s main currency.',
   'В какой валюте составляете бюджет. История из приложения пересчитается по курсу, а при загрузке суммы переведутся в основную валюту приложения. Начните вводить код или название, чтобы быстро найти валюту.': 'The currency of the budget. The app\'s history is converted at the rate, and on loading the amounts are converted into the app\'s main currency. Start typing a code or name to find a currency quickly.',

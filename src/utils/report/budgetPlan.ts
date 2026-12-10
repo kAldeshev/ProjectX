@@ -470,188 +470,262 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
   facts.colorScale(range(FM0, factRows.expense.first, FMN - 1, factRows.expense.last, false), 'FFFFFF', 'FCA5A5');
   facts.colorScale(range(FM0, factRows.income.first, FMN - 1, factRows.income.last, false), 'FFFFFF', '86EFAC');
 
-  // ── Summary: a dark dashboard ─────────────────────────────────────────────────────────────
-  // Grid: margin A, four cards of 4 columns with narrow gaps (F, K, P), margin U.
-  // Big panels: left B–J, right L–T. Hidden helper columns from W on feed the charts.
+  // ── Summary: a light dashboard ────────────────────────────────────────────────────────────
+  // Two columns of white panels on a grey page: left B–J, right L–T (K is the gap).
+  // Everything the charts plot sits on the hidden service sheet (columns AE on), not in hidden
+  // columns here: Google Sheets does not plot hidden columns, while data on a hidden sheet is fine.
+  // Nothing is drawn under a chart, so the page reads the same where charts are opaque.
   summary.gridLines = false;
-  summary.tabColor = '1E3A8A';
-  const D = { bg: '0B1E3D', panel: '112A52', head: '1B3A6B', line: '1F3B66', ink: 'E6EEFF', muted: '8FA3C7',
-    inc: '34D399', exp: 'F87171', acc: '38BDF8', must: 'FBBF24', violet: 'A78BFA' };
-  const ds = (spec: Parameters<typeof st.add>[0]) => st.add({ fill: D.panel, color: D.ink, ...spec });
+  summary.tabColor = '8E86C1';
+  const D = { page: 'F2F2F2', panel: 'FFFFFF', tile: 'F5F5F5', ink: '262626', text: '404040', muted: '8C8C8C',
+    violet: '9C94C8', lilac: 'D2CEE8', grey: 'BDBDBD', light: 'E6E6E6', orange: 'FF9966', green: '8FD47A', red: 'C0392B', yellow: 'F4C26B' };
+  const ds = (spec: Parameters<typeof st.add>[0]) => st.add({ fill: D.panel, color: D.text, ...spec });
   const DS = {
-    bg: st.add({ fill: D.bg }),
+    page: st.add({ fill: D.page }),
     panel: st.add({ fill: D.panel }),
-    title: st.add({ fill: D.bg, color: 'FFFFFF', bold: true, size: 20, v: 'center' }),
-    period: st.add({ fill: D.bg, color: D.muted, h: 'right', v: 'center', size: 11 }),
-    panelTitle: ds({ bold: true, size: 12, v: 'center' }),
-    kpiLabel: ds({ color: D.muted, size: 10, v: 'bottom' }),
-    kpi: (color: string) => ds({ color, bold: true, size: 20, numFmt: MONEY, h: 'left', v: 'center' }),
-    kpiSub: ds({ color: D.muted, size: 9, v: 'top' }),
-    gauge: (color: string) => ds({ color, bold: true, size: 18, numFmt: '0%', h: 'center', v: 'center' }),
-    gaugeCap: ds({ color: D.muted, size: 9, h: 'center', v: 'top', wrap: true }),
-    rankName: ds({ color: D.ink, v: 'center' }),
-    rankBar: ds({ numFmt: ';;;', v: 'center', size: 6 }),
-    rankSum: ds({ color: D.ink, bold: true, numFmt: MONEY, h: 'right', v: 'center' }),
-    rankPct: ds({ color: D.muted, numFmt: '0%', h: 'right', v: 'center' }),
-    th: st.add({ fill: D.head, color: 'C9D6F0', bold: true, size: 9, h: 'center', v: 'center', wrap: true }),
-    thLeft: st.add({ fill: D.head, color: 'C9D6F0', bold: true, size: 9, h: 'left', v: 'center' }),
-    td: ds({ border: 'bottom', borderColor: D.line, v: 'center', bold: true }),
-    tdMoney: ds({ border: 'bottom', borderColor: D.line, numFmt: MONEY, v: 'center' }),
-    tdMuted: ds({ border: 'bottom', borderColor: D.line, numFmt: MONEY, color: D.muted, v: 'center' }),
-    tdPct: ds({ border: 'bottom', borderColor: D.line, numFmt: '0%', h: 'center', v: 'center' }),
-    tdSigned: ds({ border: 'bottom', borderColor: D.line, numFmt: '+0%;-0%;0%', h: 'center', v: 'center' }),
-    tt: ds({ bold: true, border: 'top', borderColor: '3B5B8F', v: 'center' }),
-    ttMoney: ds({ bold: true, border: 'top', borderColor: '3B5B8F', numFmt: MONEY, v: 'center' }),
-    ttPct: ds({ bold: true, border: 'top', borderColor: '3B5B8F', numFmt: '0%', h: 'center', v: 'center' }),
-    ttSigned: ds({ bold: true, border: 'top', borderColor: '3B5B8F', numFmt: '+0%;-0%;0%', h: 'center', v: 'center' }),
-    helper: st.add({}),
+    title: st.add({ fill: D.page, color: D.ink, size: 20, v: 'center' }),
+    period: st.add({ fill: D.page, color: D.muted, h: 'right', v: 'center', size: 10 }),
+    panelTitle: ds({ color: D.ink, size: 14, v: 'center' }),
+    sub: ds({ color: '595959', size: 11, v: 'bottom' }),
+    ringPct: (color: string) => ds({ color, bold: true, size: 16, numFmt: '0%', h: 'center', v: 'center' }),
+    caption: ds({ color: D.muted, size: 9, h: 'center', v: 'top', wrap: true }),
+    strip: (color: string) => st.add({ fill: color }),
+    tileLabel: ds({ color: D.text, size: 9, v: 'bottom' }),
+    tileValue: ds({ color: D.ink, bold: true, size: 12, v: 'top' }),
+    boxValue: st.add({ fill: D.tile, color: D.ink, size: 15, numFmt: MONEY, h: 'center', v: 'bottom', border: 'all', borderColor: D.panel }),
+    boxLabel: st.add({ fill: D.tile, color: D.muted, size: 9, h: 'center', v: 'top', wrap: true, border: 'all', borderColor: D.panel }),
+    catName: ds({ color: D.text, size: 9, h: 'right', v: 'center' }),
+    catSum: ds({ color: D.ink, size: 9, numFmt: MONEY, h: 'center', v: 'center' }),
+    legend: (color: string) => ds({ color, size: 9, v: 'center' }),
+    th: ds({ color: D.muted, bold: true, size: 9, h: 'center', v: 'center', wrap: true, border: 'bottom', borderColor: D.grey }),
+    thLeft: ds({ color: D.muted, bold: true, size: 9, h: 'left', v: 'center', border: 'bottom', borderColor: D.grey }),
+    td: ds({ border: 'bottom', borderColor: D.light, v: 'center' }),
+    tdMoney: ds({ border: 'bottom', borderColor: D.light, numFmt: MONEY, v: 'center' }),
+    tdMuted: ds({ border: 'bottom', borderColor: D.light, numFmt: MONEY, color: D.muted, v: 'center' }),
+    tdPct: ds({ border: 'bottom', borderColor: D.light, numFmt: '0%', h: 'center', v: 'center' }),
+    tdSigned: ds({ border: 'bottom', borderColor: D.light, numFmt: '+0%;-0%;0%', h: 'center', v: 'center' }),
+    tt: ds({ bold: true, color: D.ink, border: 'top', borderColor: D.grey, v: 'center' }),
+    ttMoney: ds({ bold: true, color: D.ink, border: 'top', borderColor: D.grey, numFmt: MONEY, v: 'center' }),
+    ttPct: ds({ bold: true, color: D.ink, border: 'top', borderColor: D.grey, numFmt: '0%', h: 'center', v: 'center' }),
+    ttSigned: ds({ bold: true, color: D.ink, border: 'top', borderColor: D.grey, numFmt: '+0%;-0%;0%', h: 'center', v: 'center' }),
   };
-  const dGreen = st.dxf({ color: D.inc });
-  const dRed = st.dxf({ color: D.exp });
-  const W = 20;                                            // last visible column (U)
-  summary.colWidths = { 0: 2, [W]: 2 };
-  for (let c = 1; c < W; c++) summary.colWidths[c] = [5, 10, 15].includes(c) ? 1.5 : 10.5;
-  const H = { dates: 22, incLY: 23, g1: 24, g2: 25, g3: 26, g4: 27, topName: 28, topSum: 29 };   // hidden helpers (W…)
-  // Bars of the largest spending sit on every other row: one sqref with several ranges.
-  const sheetRefLocal = (c: number, r0: number, n: number) => Array.from({ length: n }, (_, k) => ref(c, r0 + k * 2)).join(' ');
-  for (const c of Object.values(H)) summary.hiddenCols.add(c);
-  const LAST_ROW = 52;
-  summary.style(0, 0, W, LAST_ROW, DS.bg);
+  const dGreen = st.dxf({ color: '2E8B57' });
+  const dRed = st.dxf({ color: D.red });
+  const W = 20;                                            // last column (U), a margin
+  summary.colWidths = { 0: 2, 10: 2.5, [W]: 2 };
+  for (let c = 1; c < W; c++) if (c !== 10) summary.colWidths[c] = 10.5;
+  const LAST_ROW = 53;
+  summary.style(0, 0, W, LAST_ROW, DS.page);
+  for (let r = 3; r <= LAST_ROW; r++) summary.rowHeights[r] = 20;
   const panel = (c1: number, r1: number, c2: number, r2: number, title?: string) => {
     summary.style(c1, r1, c2, r2, DS.panel);
-    if (title) { summary.set(c1, r1, title, DS.panelTitle); summary.rowHeights[r1] = 24; }
+    if (title) { summary.set(c1, r1, title, DS.panelTitle); summary.rowHeights[r1] = 32; }
   };
-  const SR = (c: number, r1: number, r2: number) => sheetRef(N.summary, range(c, r1, c, r2));
-
-  // Month table (left, rows 36–50): the data for everything above. Its columns skip the narrow gap column F.
-  const T0 = 38;
-  const TT = T0 + MONTHS_COUNT;
-  const TR = TT + 1;
-  const TC = { month: 1, inc: 2, exp: 3, must: 4, bal: 6, rate: 7, ly: 8, vsLy: 9 };
   const L = (c: number) => ref(c, 0).replace(/\d+$/, '');   // column letter
+  const SR = (c: number, r1: number, r2: number) => sheetRef(N.summary, range(c, r1, c, r2));
+  const VR = (c: number, r1: number, r2: number) => SV(range(c, r1, c, r2));
+  const sv = (c: number, r: number) => SV(ref(c, r, true));
+
+  // Helpers on the service sheet; month i is on row i + 1.
+  const HS = { date: 30, incLY: 31, avg: 32, shareCat: 33, share: 34, ringCat: 37, ring1: 38, ring2: 39,
+    topName: 40, topSum: 41, pieName: 42, pieSum: 43, grp: 44, grpLabel: 48, mlabel: 49 };
+  ([['date', HS.date], ['income last year', HS.incLY], ['average spending', HS.avg], ['shares', HS.shareCat], ['rings', HS.ringCat],
+    ['top names', HS.topName], ['top sums', HS.topSum], ['pie', HS.pieName], ['groups', HS.grp], ['group labels', HS.grpLabel]] as [string, number][])
+    .forEach(([t, c]) => svc.set(c, 0, t));
+
+  // Month table (bottom left): the data for the charts above.
+  const T0 = 38;                                           // first month row
+  const TT = T0 + MONTHS_COUNT;                            // total row
+  const TR = TT + 1;
+  const TC = { month: 1, inc: 2, exp: 3, must: 4, bal: 5, rate: 6, ly: 7, vsLy: 8 };
   const shortMonths = [tr('янв'), tr('фев'), tr('мар'), tr('апр'), tr('май'), tr('июн'), tr('июл'), tr('авг'), tr('сен'), tr('окт'), tr('ноя'), tr('дек')];
+  const monthName = (d: string) => `CHOOSE(MONTH(${d}),${shortMonths.map(q).join(',')})`;
   const fExpTotal = F(range(FM0, factRows.expense.total, FMN, factRows.expense.total));
   const fIncTotal = F(range(FM0, factRows.income.total, FMN, factRows.income.total));
   const fHdrAll = F(range(FM0, HDR, FMN, HDR));
   const bRow = (row: number) => B(range(COL.m0, row, COL.m0 + MONTHS_COUNT - 1, row));
-  const ly = (src: string, R: number) => `IFERROR(INDEX(${src},MATCH(DATE(YEAR($W${R}),MONTH($W${R})-12,1),${fHdrAll},0))/${curK},"")`;
+  const ly = (src: string, d: string) => `IFERROR(INDEX(${src},MATCH(DATE(YEAR(${d}),MONTH(${d})-12,1),${fHdrAll},0))/${curK},"")`;
   panel(1, T0 - 2, 9, TR, tr('По месяцам'));
   const sHead: [number, string][] = [[TC.month, tr('Месяц')], [TC.inc, tr('Доходы')], [TC.exp, tr('Расходы')], [TC.must, tr('в т. ч. обязательные')],
     [TC.bal, tr('Остаток')], [TC.rate, tr('Норма сбережений')], [TC.ly, tr('Расходы год назад')], [TC.vsLy, tr('К прошлому году')]];
-  summary.style(1, T0 - 1, 9, T0 - 1, DS.th);
   for (const [c, h] of sHead) summary.set(c, T0 - 1, h, c === TC.month ? DS.thLeft : DS.th);
-  summary.rowHeights[T0 - 1] = 40;
+  summary.rowHeights[T0 - 1] = 34;
   summary.note(TC.ly, T0 - 1, tr('Расходы в том же месяце год назад — по данным приложения.'), tr('Год назад'));
   summary.note(TC.vsLy, T0 - 1, tr('На сколько план расходов больше (+) или меньше (−), чем год назад.'), tr('К прошлому году'));
   const X = (c: number, R: number) => `${L(c)}${R}`;
+  const tableExp = range(TC.exp, T0, TC.exp, TT - 1);
   for (let i = 0; i < MONTHS_COUNT; i++) {
     const r = T0 + i;
     const R = r + 1;
-    summary.style(1, r, 9, r, DS.tdMoney);
-    summary.formula(H.dates, r, `INDEX(${bRow(BH)},${i + 1})`);
-    summary.formula(TC.month, r, `IF($W${R}="","",CHOOSE(MONTH($W${R}),${shortMonths.map(q).join(',')})&" "&YEAR($W${R}))`, DS.td);
-    summary.formula(TC.inc, r, `IF($W${R}="","",N(INDEX(${bRow(inc.total)},${i + 1})))`, DS.tdMoney);
-    summary.formula(TC.exp, r, `IF($W${R}="","",N(INDEX(${bRow(exp.total)},${i + 1})))`, DS.tdMoney);
-    summary.formula(TC.must, r, `IF($W${R}="","",N(INDEX(${bRow(mustRow)},${i + 1})))`, DS.tdMuted);
-    summary.formula(TC.bal, r, `IF($W${R}="","",${X(TC.inc, R)}-${X(TC.exp, R)})`, DS.tdMoney);
-    summary.formula(TC.rate, r, `IF(OR($W${R}="",N(${X(TC.inc, R)})=0),"",${X(TC.bal, R)}/${X(TC.inc, R)})`, DS.tdPct);
-    summary.formula(TC.ly, r, `IF($W${R}="","",${ly(fExpTotal, R)})`, DS.tdMuted);
-    summary.formula(TC.vsLy, r, `IF(OR($W${R}="",N(${X(TC.ly, R)})=0),"",${X(TC.exp, R)}/${X(TC.ly, R)}-1)`, DS.tdSigned);
-    summary.formula(H.incLY, r, `IF($W${R}="","",${ly(fIncTotal, R)})`);
+    const d = sv(HS.date, i + 1);
+    svc.formula(HS.date, i + 1, `INDEX(${bRow(BH)},${i + 1})`);
+    svc.formula(HS.incLY, i + 1, `IF(${ref(HS.date, i + 1)}="","",${ly(fIncTotal, ref(HS.date, i + 1))})`);
+    svc.formula(HS.avg, i + 1, `IF(${ref(HS.date, i + 1)}="",NA(),AVERAGE(${sheetRef(N.summary, tableExp)}))`);
+    summary.formula(TC.month, r, `IF(${d}="","",${monthName(d)}&" "&YEAR(${d}))`, DS.td);
+    summary.formula(TC.inc, r, `IF(${d}="","",N(INDEX(${bRow(inc.total)},${i + 1})))`, DS.tdMoney);
+    summary.formula(TC.exp, r, `IF(${d}="","",N(INDEX(${bRow(exp.total)},${i + 1})))`, DS.tdMoney);
+    summary.formula(TC.must, r, `IF(${d}="","",N(INDEX(${bRow(mustRow)},${i + 1})))`, DS.tdMuted);
+    summary.formula(TC.bal, r, `IF(${d}="","",${X(TC.inc, R)}-${X(TC.exp, R)})`, DS.tdMoney);
+    summary.formula(TC.rate, r, `IF(OR(${d}="",N(${X(TC.inc, R)})=0),"",${X(TC.bal, R)}/${X(TC.inc, R)})`, DS.tdPct);
+    summary.formula(TC.ly, r, `IF(${d}="","",${ly(fExpTotal, d)})`, DS.tdMuted);
+    summary.formula(TC.vsLy, r, `IF(OR(${d}="",N(${X(TC.ly, R)})=0),"",${X(TC.exp, R)}/${X(TC.ly, R)}-1)`, DS.tdSigned);
+    summary.style(9, r, 9, r, DS.td);
   }
-  summary.style(1, TT, 9, TT, DS.tt);
   summary.set(TC.month, TT, tr('Итого'), DS.tt);
+  summary.style(9, TT, 9, TT, DS.tt);
   for (const c of [TC.inc, TC.exp, TC.must, TC.bal, TC.ly]) summary.formula(c, TT, `SUM(${range(c, T0, c, TT - 1, false)})`, DS.ttMoney);
   summary.formula(TC.rate, TT, `IF(N(${X(TC.inc, TR)})=0,"",${X(TC.bal, TR)}/${X(TC.inc, TR)})`, DS.ttPct);
   summary.formula(TC.vsLy, TT, `IF(N(${X(TC.ly, TR)})=0,"",${X(TC.exp, TR)}/${X(TC.ly, TR)}-1)`, DS.ttSigned);
-  summary.formula(H.incLY, TT, `SUM(${range(H.incLY, T0, H.incLY, TT - 1, false)})`);
   summary.whenFormula(range(TC.bal, T0, TC.bal, TT, false), `AND(ISNUMBER(${X(TC.bal, T0 + 1)}),${X(TC.bal, T0 + 1)}<0)`, dRed);
   summary.whenFormula(range(TC.vsLy, T0, TC.vsLy, TT, false), `AND(ISNUMBER(${X(TC.vsLy, T0 + 1)}),${X(TC.vsLy, T0 + 1)}>0.05)`, dRed);
   summary.whenFormula(range(TC.vsLy, T0, TC.vsLy, TT, false), `AND(ISNUMBER(${X(TC.vsLy, T0 + 1)}),${X(TC.vsLy, T0 + 1)}<-0.05)`, dGreen);
   const tot = (c: number) => ref(c, TT, true);
-
-  // Title and period.
-  summary.rowHeights[0] = 38;
-  summary.set(1, 0, tr('Сводка бюджета'), DS.title);
-  summary.formula(11, 0, `${L(TC.month)}${T0 + 1}&" — "&INDEX(${range(TC.month, T0, TC.month, TT - 1)},MAX(1,MIN(12,N(${sheetRef(N.params, ref(2, P_COUNT, true))}))))`, DS.period);
-  summary.merge(11, 0, 19, 0);
-  summary.rowHeights[1] = 8;
-
-  // KPI cards (rows 2–5).
-  const pctText = (v: string) => `TEXT(${v},"+0%;-0%;0%")`;
-  const cards: [number, string, string, string, string][] = [
-    [1, tr('Доходы за период'), tot(TC.inc), D.inc, `IF(N(${tot(H.incLY)})=0,"",${q(tr('к прошлому году') + ' ')}&${pctText(`${tot(TC.inc)}/${tot(H.incLY)}-1`)})`],
-    [6, tr('Расходы за период'), tot(TC.exp), D.exp, `IF(N(${tot(TC.ly)})=0,"",${q(tr('к прошлому году') + ' ')}&${pctText(`${tot(TC.exp)}/${tot(TC.ly)}-1`)})`],
-    [11, tr('Остаток'), tot(TC.bal), D.acc, `IF(N(${tot(TC.inc)})=0,"",${q(tr('норма сбережений') + ' ')}&TEXT(${tot(TC.bal)}/${tot(TC.inc)},"0%"))`],
-    [16, tr('Обязательные платежи'), tot(TC.must), D.must, `IF(N(${tot(TC.exp)})=0,"",${q(tr('доля в расходах') + ' ')}&TEXT(${tot(TC.must)}/${tot(TC.exp)},"0%"))`],
-  ];
-  for (const [c, label, src, color, sub] of cards) {
-    panel(c, 2, c + 3, 5);
-    summary.set(c, 2, label, DS.kpiLabel).merge(c, 2, c + 3, 2);
-    summary.formula(c, 3, src, DS.kpi(color)).merge(c, 3, c + 3, 3);
-    summary.formula(c, 4, sub, DS.kpiSub).merge(c, 4, c + 3, 4);
-  }
-  summary.rowHeights[2] = 22; summary.rowHeights[3] = 32; summary.rowHeights[4] = 16; summary.rowHeights[5] = 6;
-  summary.rowHeights[6] = 10;
-
-  // Income, spending and what is left by month (left) and the structure of spending (right), rows 7–21.
-  const cats = SR(TC.month, T0, TT - 1);
+  const totS = (c: number) => sheetRef(N.summary, tot(c));      // the same, from the service sheet
+  const incLY = `SUM(${VR(HS.incLY, 1, MONTHS_COUNT)})`;
+  // Chart labels: the month alone, so twelve of them fit under a small chart.
+  for (let i = 0; i < MONTHS_COUNT; i++) svc.formula(HS.mlabel, i + 1, `IF(${ref(HS.date, i + 1)}="","",${monthName(ref(HS.date, i + 1))})`);
+  const cats = VR(HS.mlabel, 1, MONTHS_COUNT);
   const SRT = (c: number) => SR(c, T0, TT - 1);
-  panel(1, 7, 9, 21, tr('Доходы и расходы по месяцам'));
-  summary.charts.push({ type: 'area', title: '', dark: true, from: [1, 8], to: [10, 21], categories: cats,
-    series: [{ name: tr('Доходы'), ref: SRT(TC.inc), color: D.inc }, { name: tr('Расходы'), ref: SRT(TC.exp), color: D.exp }, { name: tr('Остаток'), ref: SRT(TC.bal), color: D.acc }] });
+
+  // Page titles.
+  summary.rowHeights[0] = 40;
+  summary.rowHeights[1] = 8;
+  summary.set(1, 0, tr('Основные показатели'), DS.title);
+  summary.set(11, 0, tr('Бюджет подробно'), DS.title);
+  summary.formula(16, 0, `${L(TC.month)}${T0 + 1}&" — "&INDEX(${range(TC.month, T0, TC.month, TT - 1)},MAX(1,MIN(12,N(${sheetRef(N.params, ref(2, P_COUNT, true))}))))`, DS.period);
+  summary.merge(16, 0, 19, 0);
+
+  // ── Left, top: where the income goes (rows 2–17).
+  panel(1, 2, 9, 17, tr('Куда уходит доход'));
+  svc.set(HS.shareCat, 1, tr('Доходы'));
+  const incTot = `N(${totS(TC.inc)})`;
+  svc.formula(HS.share, 1, `IF(${incTot}=0,0,${totS(TC.must)}/${incTot})`);
+  svc.formula(HS.share + 1, 1, `IF(${incTot}=0,0,MAX(0,${totS(TC.exp)}-${totS(TC.must)})/${incTot})`);
+  svc.formula(HS.share + 2, 1, `IF(${incTot}=0,0,MAX(0,${totS(TC.bal)})/${incTot})`);
+  summary.charts.push({ type: 'bar', title: '', transparent: true, percent: true, hideAxes: true, legendPos: 't', gapWidth: 20, labelFmt: '0%',
+    from: [1, 3], to: [10, 6], categories: VR(HS.shareCat, 1, 1),
+    series: [
+      { name: tr('Обязательные платежи'), ref: VR(HS.share, 1, 1), color: D.violet, labels: true },
+      { name: tr('Прочие расходы'), ref: VR(HS.share + 1, 1, 1), color: D.lilac, labels: true },
+      { name: tr('Остаток'), ref: VR(HS.share + 2, 1, 1), color: D.light, outline: D.grey, labels: true },
+    ] });
+  // Two rings and the income/spending curve.
+  svc.set(HS.ringCat, 1, 'a'); svc.set(HS.ringCat, 2, 'b');
+  const rings: [number, number, string, string, string][] = [
+    [1, HS.ring1, `IF(${incTot}=0,0,MAX(0,MIN(1,${totS(TC.bal)}/${incTot})))`, D.violet, tr('Норма сбережений')],
+    [3, HS.ring2, `IF(${incTot}=0,0,MIN(1,${totS(TC.exp)}/${incTot}))`, D.orange, tr('Расходы от доходов')],
+  ];
+  for (const [c, hc, f, color, caption] of rings) {
+    svc.formula(hc, 1, f);
+    svc.formula(hc, 2, `1-${ref(hc, 1)}`);
+    summary.charts.push({ type: 'doughnut', title: '', transparent: true, labels: false, legend: false, holeSize: 72, sliceLine: D.panel,
+      from: [c, 7], to: [c + 2, 15], categories: VR(HS.ringCat, 1, 2), series: [{ name: caption, ref: VR(hc, 1, 2) }], pointColors: [color, D.light] });
+    summary.formula(c, 15, sv(hc, 1), DS.ringPct(color)).merge(c, 15, c + 1, 15);
+    summary.set(c, 16, caption, DS.caption).merge(c, 16, c + 1, 16);
+  }
+  summary.rowHeights[15] = 26; summary.rowHeights[16] = 26;
+  summary.set(5, 7, tr('Доходы и расходы'), DS.sub);
+  summary.charts.push({ type: 'area', title: '', transparent: true, legendPos: 'b', from: [5, 8], to: [10, 17], categories: cats,
+    series: [{ name: tr('Доходы'), ref: SRT(TC.inc), color: D.green }, { name: tr('Расходы'), ref: SRT(TC.exp), color: D.violet }] });
+  summary.rowHeights[18] = 12;
+
+  // ── Left, bottom: against last year, and spending by month with its average (rows 19–34).
+  panel(1, 19, 9, 34, tr('Сравнение с прошлым годом'));
+  const pct = (v: string) => `TEXT(${v},"+0%;-0%;0%")`;
+  const ratio = (a: string, b: string) => `IF(N(${b})<=0,"—",${pct(`${a}/${b}-1`)})`;
+  const rateNow = `${tot(TC.bal)}/${tot(TC.inc)}`;
+  const rateLY = `(${incLY}-${tot(TC.ly)})/${incLY}`;
+  const tiles: [number, string, string, string][] = [
+    [1, tr('Доходы'), ratio(tot(TC.inc), incLY), D.green],
+    [3, tr('Расходы'), ratio(tot(TC.exp), tot(TC.ly)), D.orange],
+    [5, tr('Остаток'), ratio(tot(TC.bal), `(${incLY}-${tot(TC.ly)})`), D.violet],
+    [7, tr('Норма сбережений'), `IF(OR(N(${tot(TC.inc)})=0,N(${incLY})=0),"—",TEXT((${rateNow}-${rateLY})*100,"+0;-0;0")&" "&${q(tr('п. п.'))})`, D.grey],
+  ];
+  for (const [c, label, f, color] of tiles) {
+    summary.style(c, 20, c + 1, 20, DS.strip(color));
+    summary.set(c, 21, label, DS.tileLabel).merge(c, 21, c + 1, 21);
+    summary.formula(c, 22, f, DS.tileValue).merge(c, 22, c + 1, 22);
+  }
+  summary.rowHeights[20] = 6;
+  summary.note(1, 21, tr('Весь план по сравнению с теми же месяцами год назад, по данным приложения.'), tr('Сравнение с прошлым годом'));
+  summary.set(1, 24, tr('Расходы по месяцам'), DS.sub);
+  summary.charts.push({ type: 'col', title: '', transparent: true, legendPos: 'b', gapWidth: 40, from: [1, 25], to: [10, 34], categories: cats,
+    series: [{ name: tr('Расходы'), ref: SRT(TC.exp), color: D.lilac, outline: D.violet },
+      { name: tr('Среднее'), ref: VR(HS.avg, 1, MONTHS_COUNT), color: D.red, line: true, dash: true }] });
+
+  // ── Right: totals, the remainder, the structure and the categories by period (rows 2–34).
+  panel(11, 2, 19, 34, tr('Итоги плана'));
+  summary.set(11, 3, tr('Показатели'), DS.sub);
+  const boxes: [number, number, string, string][] = [
+    [11, 4, tot(TC.inc), tr('Доходы за период')], [13, 4, tot(TC.exp), tr('Расходы за период')],
+    [11, 6, tot(TC.bal), tr('Остаток')], [13, 6, tot(TC.must), tr('Обязательные платежи')],
+  ];
+  for (const [c, r, f, label] of boxes) {
+    summary.formula(c, r, f, DS.boxValue).merge(c, r, c + 1, r);
+    summary.set(c, r + 1, label, DS.boxLabel).merge(c, r + 1, c + 1, r + 1);
+  }
+  summary.rowHeights[4] = 28; summary.rowHeights[6] = 28;
+  summary.set(15, 3, tr('Остаток по месяцам'), DS.sub);
+  summary.charts.push({ type: 'col', title: '', transparent: true, legend: false, gapWidth: 30, from: [15, 4], to: [20, 9], categories: cats,
+    series: [{ name: tr('Остаток'), ref: SRT(TC.bal), color: D.light, outline: '7F7F7F' }] });
+
+  // The largest categories: ten for the bars, six and «other» for the ring.
   const rankRange = B(range(COL.rank, exp.first, COL.rank, exp.last));
   const catRange = B(range(COL.cat, exp.first, COL.cat, exp.last));
   const sumRange = B(range(COL.total, exp.first, COL.total, exp.last));
-  const TOP = 6;
+  const monthBlock = B(range(COL.m0, exp.first, COL.m0 + MONTHS_COUNT - 1, exp.last));
+  const TOP = 10;
+  const GROUPS = 4;
+  const count = `N(${sheetRef(N.params, ref(2, P_COUNT, true))})`;
   for (let k = 0; k < TOP; k++) {
     const v = `LARGE(${rankRange},${k + 1})`;
-    summary.formula(H.topName, k + 1, `IF(${v}<=0,"",INDEX(${catRange},MATCH(${v},${rankRange},0)))`);
-    summary.formula(H.topSum, k + 1, `IF(${v}<=0,0,N(INDEX(${sumRange},MATCH(${v},${rankRange},0))))`);
+    const at = `MATCH(${v},${rankRange},0)`;
+    svc.formula(HS.topName, k + 1, `IFERROR(IF(${v}<=0,"",INDEX(${catRange},${at})),"")`);
+    svc.formula(HS.topSum, k + 1, `IFERROR(IF(${v}<=0,0,N(INDEX(${sumRange},${at}))),0)`);
+    for (let g = 0; g < GROUPS; g++) {
+      svc.formula(HS.grp + g, k + 1,
+        `IFERROR(IF(${v}<=0,0,SUM(INDEX(${monthBlock},${at},${g * 3 + 1}):INDEX(${monthBlock},${at},${g * 3 + 3}))),0)`);
+    }
   }
-  summary.set(H.topName, TOP + 1, tr('Другое'));
-  summary.formula(H.topSum, TOP + 1, `MAX(0,${tot(TC.exp)}-SUM(${range(H.topSum, 1, H.topSum, TOP)}))`);
-  const palette = [D.acc, D.inc, D.must, D.exp, D.violet, 'F472B6', '64748B'];
-  panel(11, 7, 19, 21, tr('Структура расходов'));
-  summary.charts.push({ type: 'doughnut', title: '', dark: true, labels: false, holeSize: 62, sliceLine: D.panel, hiddenData: true,
-    from: [11, 8], to: [20, 21], categories: SR(H.topName, 1, TOP + 1),
-    series: [{ name: tr('Расходы'), ref: SR(H.topSum, 1, TOP + 1) }], pointColors: palette });
-  summary.rowHeights[22] = 10;
-
-  // Four gauges under the four cards, rows 23–34.
-  panel(1, 23, 19, 34, tr('Показатели'));
-  summary.style(5, 24, 5, 34, DS.panel); summary.style(10, 24, 10, 34, DS.panel); summary.style(15, 24, 15, 34, DS.panel);
-  const topShare = `IF(N(${tot(TC.exp)})=0,0,MIN(1,${ref(H.topSum, 1, true)}/${tot(TC.exp)}))`;
-  const gauges: [number, number, string, string, string][] = [
-    [1, H.g1, `IF(N(${tot(TC.inc)})=0,0,MAX(0,MIN(1,${tot(TC.bal)}/${tot(TC.inc)})))`, D.inc, q(tr('Норма сбережений'))],
-    [6, H.g2, `IF(N(${tot(TC.exp)})=0,0,MIN(1,${tot(TC.must)}/${tot(TC.exp)}))`, D.must, q(tr('Обязательные в расходах'))],
-    [11, H.g3, `IF(N(${tot(TC.inc)})=0,0,MIN(1,${tot(TC.exp)}/${tot(TC.inc)}))`, D.exp, q(tr('Расходы от доходов'))],
-    [16, H.g4, topShare, D.violet, `${q(tr('Доля в расходах') + ': ')}&${ref(H.topName, 1, true)}`],
-  ];
-  for (const [c, hc, f, color, caption] of gauges) {
-    summary.formula(hc, 1, f);
-    summary.formula(hc, 2, `1-${ref(hc, 1)}`);
-    summary.set(hc, 3, 'a'); summary.set(hc, 4, 'b');
-    summary.formula(c, 24, ref(hc, 1, true), DS.gauge(color)).merge(c, 24, c + 3, 31);
-    summary.formula(c, 32, caption, DS.gaugeCap).merge(c, 32, c + 3, 33);
-    summary.charts.push({ type: 'doughnut', title: '', dark: true, labels: false, legend: false, holeSize: 74, sliceLine: D.panel, hiddenData: true,
-      from: [c, 24], to: [c + 4, 32], categories: SR(hc, 3, 4), series: [{ name: tr('Показатели'), ref: SR(hc, 1, 2) }], pointColors: [color, D.line] });
+  const PIE = 6;
+  for (let k = 0; k < PIE; k++) {
+    svc.formula(HS.pieName, k + 1, ref(HS.topName, k + 1));
+    svc.formula(HS.pieSum, k + 1, ref(HS.topSum, k + 1));
   }
-  summary.rowHeights[35] = 10;
+  svc.set(HS.pieName, PIE + 1, tr('Другое'));
+  svc.formula(HS.pieSum, PIE + 1, `MAX(0,N(${sheetRef(N.summary, tot(TC.exp))})-SUM(${range(HS.pieSum, 1, HS.pieSum, PIE)}))`);
+  summary.set(11, 9, tr('Структура расходов'), DS.sub);
+  summary.charts.push({ type: 'doughnut', title: '', transparent: true, labels: true, holeSize: 55, sliceLine: D.panel, legendPos: 'r',
+    from: [11, 10], to: [20, 22], categories: VR(HS.pieName, 1, PIE + 1),
+    series: [{ name: tr('Расходы'), ref: VR(HS.pieSum, 1, PIE + 1) }],
+    pointColors: [D.violet, D.orange, D.green, D.grey, D.lilac, D.yellow, D.light] });
 
-  // The largest spending, next to the table.
-  panel(11, T0 - 2, 19, TR, tr('Крупнейшие расходы'));
+  // Categories by quarter of the plan: names and totals in cells, bars beside them, one row each.
+  const C0 = 24;
+  const grpColors = [D.violet, D.grey, D.orange, D.green];
+  summary.set(11, C0 - 2, tr('Расходы по категориям'), DS.sub);
+  for (let g = 0; g < GROUPS; g++) {
+    const a = g * 3 + 1;
+    const b = `MIN(${g * 3 + 3},${count})`;
+    svc.formula(HS.grpLabel, g + 1,
+      `IF(${a}>${count},"",${monthName(`INDEX(${VR(HS.date, 1, MONTHS_COUNT)},${a})`)}&"–"&${monthName(`INDEX(${VR(HS.date, 1, MONTHS_COUNT)},${b})`)})`);
+    summary.formula(14 + g, C0 - 1, `IF(${sv(HS.grpLabel, g + 1)}="","","■ "&${sv(HS.grpLabel, g + 1)})`, DS.legend(grpColors[g]));
+  }
   for (let k = 0; k < TOP; k++) {
-    const r = T0 + k * 2;
-    const name = ref(H.topName, k + 1, true);
-    const sum = ref(H.topSum, k + 1, true);
-    summary.formula(11, r, name, DS.rankName).merge(11, r, 14, r);
-    summary.formula(18, r, `IF(${sum}=0,"",${sum})`, DS.rankSum).merge(18, r, 19, r);
-    summary.formula(11, r + 1, `IF(N(${tot(TC.exp)})=0,0,${sum}/${tot(TC.exp)})`, DS.rankBar).merge(11, r + 1, 19, r + 1);
-    summary.formula(15, r, `IF(N(${tot(TC.exp)})=0,"",${sum}/${tot(TC.exp)})`, DS.rankPct).merge(15, r, 17, r);
+    const r = C0 + k;
+    summary.formula(11, r, sv(HS.topName, k + 1), DS.catName).merge(11, r, 12, r);
+    summary.formula(13, r, `IF(${sv(HS.topSum, k + 1)}=0,"",${sv(HS.topSum, k + 1)})`, DS.catSum);
   }
-  summary.dataBar(sheetRefLocal(11, T0 + 1, TOP), D.acc, 0);
-  for (let r = TR + 1; r <= LAST_ROW; r++) summary.style(0, r, W, r, DS.bg);
+  summary.whenFormula(range(13, C0, 13, C0 + TOP - 1, false), `${ref(13, C0)}<>""`, st.dxf({ fill: D.tile }));
+  summary.charts.push({ type: 'bar', title: '', transparent: true, stacked: true, hideAxes: true, legend: false, fullPlot: true, gapWidth: 45,
+    from: [14, C0], to: [20, C0 + TOP], categories: VR(HS.topName, 1, TOP),
+    series: Array.from({ length: GROUPS }, (_, g) => ({ name: String(g + 1), ref: VR(HS.grp + g, 1, TOP), color: grpColors[g] })) });
+  summary.rowHeights[35] = 12;
+
+  // ── Bottom right: the plan against the same months last year.
+  panel(11, T0 - 2, 19, TR, tr('План и прошлый год'));
+  summary.charts.push({ type: 'line', title: '', transparent: true, legendPos: 'b', from: [11, T0 - 1], to: [20, TR], categories: cats,
+    series: [{ name: tr('Расходы'), ref: SRT(TC.exp), color: D.violet }, { name: tr('Расходы год назад'), ref: SRT(TC.ly), color: D.grey }] });
 
   // ── Guide ─────────────────────────────────────────────────────────────────────────────────
   // Row heights are left to the spreadsheet: it fits them to the wrapped text.
