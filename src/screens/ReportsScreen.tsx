@@ -1,13 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  Modal,
-  FlatList,
-} from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet, Modal, FlatList } from 'react-native';
+import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -18,7 +11,11 @@ import { fontSize, spacing, radius, type as T, shadow } from '../theme';
 import { sheetWidth } from '../theme/layout';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { formatAmount, formatAmountShort } from '../utils/formatters';
-import { formatMonthYear, addMonths, subMonths, parseISO, isSameMonth } from '../utils/dateUtils';
+import { formatMonthYearShort, addMonths, subMonths, parseISO, isSameMonth } from '../utils/dateUtils';
+import { MonthYearPicker } from '../components/MonthYearPicker';
+import { startOfDay, endOfDay } from 'date-fns';
+import { DatePicker } from '../components/DatePicker';
+import { mandatoryCategoryIds, isMandatoryTx } from '../utils/planning';
 import { getCategoryById } from '../data/categories';
 import { TransactionType, Transaction, RootStackParamList } from '../types';
 import { useNavigation } from '@react-navigation/native';
@@ -32,7 +29,7 @@ import { signedAmount } from '../utils/amounts';
 type Period = 'weekly' | 'monthly' | 'yearly' | 'period';
 
 const PERIOD_LABELS: Record<Period, string> = {
-  weekly: 'Еженедельно',
+  weekly: 'Неделя',
   monthly: 'Месяц',
   yearly: 'Год',
   period: 'Период',
@@ -54,6 +51,8 @@ function pieSlice(cx: number, cy: number, r: number, startDeg: number, endDeg: n
   const largeArc = endDeg - startDeg > 180 ? 1 : 0;
   return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
 }
+
+const shortDay = (d: Date) => d.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' });
 
 function getWeekBounds(date: Date, startOfWeek: number): { start: Date; end: Date } {
   const dow = date.getDay();
@@ -77,6 +76,17 @@ export function ReportsScreen() {
   const [mode, setMode] = useState<TransactionType>('expense');
   const [period, setPeriod] = useState<Period>('monthly');
   const [periodModalVisible, setPeriodModalVisible] = useState(false);
+  const [monthPicker, setMonthPicker] = useState(false);
+  // «Период»: any range of days, picked in a calendar.
+  const [range, setRange] = useState(() => {
+    const now = new Date();
+    return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999) };
+  });
+  const [rangeModal, setRangeModal] = useState(false);
+  const [draft, setDraft] = useState(range);
+  const [picking, setPicking] = useState<'start' | 'end' | null>(null);
+  const [layer, setLayer] = useState<'all' | 'mandatory' | 'variable'>('all');
+  const [trendMonths, setTrendMonths] = useState(6);
   const [selectedCat, setSelectedCat] = useState<{ id: string; name: string; color: string; txs: Transaction[] } | null>(null);
 
   const transactions = useTransactionsStore(s => s.transactions);
@@ -98,18 +108,32 @@ export function ReportsScreen() {
       }
       return dir === 1 ? addMonths(d, 1) : subMonths(d, 1);
     });
+    if (period === 'period') {
+      // The same number of days, earlier or later.
+      setRange(r => {
+        const len = Math.round((startOfDay(r.end).getTime() - startOfDay(r.start).getTime()) / 86400000) + 1;
+        const start = new Date(r.start); start.setDate(start.getDate() + dir * len);
+        const end = new Date(r.end); end.setDate(end.getDate() + dir * len);
+        return { start, end };
+      });
+    }
+  };
+
+  const openTitle = () => {
+    if (period === 'period') { setDraft(range); setRangeModal(true); } else setMonthPicker(true);
   };
 
   const periodTitle = useMemo(() => {
-    if (period === 'monthly') return formatMonthYear(currentDate);
+    if (period === 'monthly') return formatMonthYearShort(currentDate);
     if (period === 'yearly') return currentDate.getFullYear().toString();
+    if (period === 'period') return `${shortDay(range.start)} – ${shortDay(range.end)}`;
     if (period === 'weekly') {
       const { start, end } = getWeekBounds(currentDate, settings.startOfWeek);
       const fmt = (d: Date) => d.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' });
       return `${fmt(start)} – ${fmt(end)}`;
     }
-    return formatMonthYear(currentDate);
-  }, [period, currentDate, settings.startOfWeek]);
+    return formatMonthYearShort(currentDate);
+  }, [period, currentDate, settings.startOfWeek, range]);
 
   const periodTransactions = useMemo(() => {
     if (period === 'monthly') {
@@ -122,10 +146,29 @@ export function ReportsScreen() {
       const { start, end } = getWeekBounds(currentDate, settings.startOfWeek);
       return transactions.filter(t => { const d = parseISO(t.date); return d >= start && d <= end; });
     }
-    return transactions.filter(t => isSameMonth(parseISO(t.date), currentDate));
-  }, [transactions, currentDate, period, settings.startOfWeek]);
+    const s = startOfDay(range.start), e = endOfDay(range.end);
+    return transactions.filter(t => { const d = parseISO(t.date); return d >= s && d <= e; });
+  }, [transactions, currentDate, period, settings.startOfWeek, range]);
 
-  const relevantTx = periodTransactions.filter(t => t.type === mode);
+  // The period's first and last day, and how many of its days have passed.
+  const bounds = useMemo(() => {
+    if (period === 'monthly') return { start: new Date(currentDate.getFullYear(), currentDate.getMonth(), 1), end: new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0) };
+    if (period === 'yearly') return { start: new Date(currentDate.getFullYear(), 0, 1), end: new Date(currentDate.getFullYear(), 11, 31) };
+    if (period === 'weekly') return getWeekBounds(currentDate, settings.startOfWeek);
+    return range;
+  }, [period, currentDate, settings.startOfWeek, range]);
+  const daysPassed = useMemo(() => {
+    const s = startOfDay(bounds.start).getTime();
+    const e = Math.min(startOfDay(bounds.end).getTime(), startOfDay(new Date()).getTime());
+    return Math.max(1, Math.round((e - s) / 86400000) + 1);
+  }, [bounds]);
+
+  const mandatoryIds = useMemo(() => mandatoryCategoryIds(budgets), [budgets]);
+  const hasMandatory = mandatoryIds.size > 0;
+  // The «layer»: all spending, only mandatory payments, or only everyday spending.
+  const relevantTx = periodTransactions.filter(t => t.type === mode && (
+    mode !== 'expense' || layer === 'all' || (layer === 'mandatory' ? isMandatoryTx(t, mandatoryIds) : !isMandatoryTx(t, mandatoryIds))
+  ));
   const total = relevantTx.reduce((s, t) => s + signedAmount(t), 0);
   const incomeTotal = periodTransactions.filter(t => t.type === 'income').reduce((s, t) => s + signedAmount(t), 0);
   const expenseTotal = periodTransactions.filter(t => t.type === 'expense').reduce((s, t) => s + signedAmount(t), 0);
@@ -156,6 +199,23 @@ export function ReportsScreen() {
 
   const barMax = Math.max(...barMonths.flatMap(m => [m.income, m.expense]), 1);
 
+  // Average spending per day, month by month (the current month counts the days so far).
+  const dailyTrend = useMemo(() => {
+    const today = new Date();
+    const out = [];
+    for (let i = trendMonths - 1; i >= 0; i--) {
+      const d = subMonths(today, i);
+      const days = i === 0 ? today.getDate() : new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      const spent = transactions
+        .filter(t => t.type === 'expense' && isSameMonth(parseISO(t.date), d)
+          && (layer === 'all' || (layer === 'mandatory' ? isMandatoryTx(t, mandatoryIds) : !isMandatoryTx(t, mandatoryIds))))
+        .reduce((s, t) => s + signedAmount(t), 0);
+      out.push({ label: d.toLocaleString(localeTag(), { month: 'short' }).replace('.', ''), value: Math.max(0, spent / days) });
+    }
+    return out;
+  }, [transactions, trendMonths, layer, mandatoryIds]);
+  const dailyMax = Math.max(...dailyTrend.map(m => m.value), 1);
+
   const cx = 130, cy = 130, r = 110;
   let currentDeg = 0;
   const slices = catData.map(d => {
@@ -179,7 +239,10 @@ export function ReportsScreen() {
         <TouchableOpacity onPress={() => navigate(-1)} style={styles.arrow}>
           <MaterialIcons name="chevron-left" size={28} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.monthTitle}>{periodTitle}</Text>
+        <TouchableOpacity onPress={openTitle} style={styles.titleBtn} accessibilityRole="button">
+          <Text style={styles.monthTitle} numberOfLines={1}>{periodTitle}</Text>
+          <MaterialIcons name={period === 'period' ? 'date-range' : 'arrow-drop-down'} size={18} color={colors.textSecondary} />
+        </TouchableOpacity>
         <TouchableOpacity onPress={() => navigate(1)} style={styles.arrow}>
           <MaterialIcons name="chevron-right" size={28} color={colors.text} />
         </TouchableOpacity>
@@ -204,6 +267,18 @@ export function ReportsScreen() {
           </TouchableOpacity>
         ))}
       </View>
+
+      {mode === 'expense' && hasMandatory && (
+        <View style={styles.layerRow}>
+          {(['all', 'mandatory', 'variable'] as const).map(l => (
+            <TouchableOpacity key={l} style={[styles.layerChip, layer === l && styles.layerChipActive]} onPress={() => setLayer(l)}>
+              <Text style={[styles.layerText, layer === l && styles.layerTextActive]}>
+                {l === 'all' ? tr('Все') : l === 'mandatory' ? tr('Обязательные') : tr('Необязательные')}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
         {total === 0 ? (
@@ -265,6 +340,55 @@ export function ReportsScreen() {
 
         {mode === 'expense' && period === 'monthly' && (
           <MonthAnalyticsCard month={currentDate} transactions={transactions} budgets={budgets} settings={settings} />
+        )}
+
+        {mode === 'expense' && (
+          <View style={styles.barSection}>
+            <Text style={styles.barTitle}>{tr('Средние траты в день')}</Text>
+            <Text style={styles.bigValue}>{formatAmount(total / daysPassed, settings)}</Text>
+            <Text style={styles.cardHint}>
+              {tr('за {days} дн. выбранного периода', { days: daysPassed })}
+              {hasMandatory && layer === 'all' ? ` · ${tr('без обязательных')}: ${formatAmount(relevantTx.filter(t => !isMandatoryTx(t, mandatoryIds)).reduce((s, t) => s + signedAmount(t), 0) / daysPassed, settings)}` : ''}
+            </Text>
+            <View style={styles.chipsRow}>
+              {[3, 6, 12].map(n => (
+                <TouchableOpacity key={n} style={[styles.layerChip, trendMonths === n && styles.layerChipActive]} onPress={() => setTrendMonths(n)}>
+                  <Text style={[styles.layerText, trendMonths === n && styles.layerTextActive]}>{tr('{n} мес.', { n })}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Svg width={320} height={150} style={{ alignSelf: 'center' }}>
+              {dailyTrend.map((m, i) => {
+                const colW = 320 / dailyTrend.length, barW = Math.min(22, colW * 0.55), maxH = 100, x = i * colW + colW / 2;
+                const h = (m.value / dailyMax) * maxH;
+                return (
+                  <G key={i}>
+                    <Rect x={x - barW / 2} y={115 - h} width={barW} height={Math.max(h, 2)} rx={3} fill={colors.expense} opacity={i === dailyTrend.length - 1 ? 1 : 0.6} />
+                    {dailyTrend.length <= 6 && <SvgText x={x} y={110 - h} fontSize={8} fill={colors.textSecondary} textAnchor="middle">{Math.round(m.value).toLocaleString(localeTag())}</SvgText>}
+                    <SvgText x={x} y={134} fontSize={9} fill={colors.textSecondary} textAnchor="middle">{m.label}</SvgText>
+                  </G>
+                );
+              })}
+            </Svg>
+          </View>
+        )}
+
+        {mode === 'income' && incomeTotal > 0 && (
+          <View style={styles.barSection}>
+            <Text style={styles.barTitle}>{tr('Доля дохода')}</Text>
+            <View style={styles.shareBar}>
+              <View style={{ flex: Math.min(expenseTotal, incomeTotal), backgroundColor: colors.expense }} />
+              <View style={{ flex: Math.max(0, incomeTotal - expenseTotal), backgroundColor: colors.income }} />
+            </View>
+            <View style={styles.shareRow}>
+              <Text style={styles.cardHint}>{tr('Потрачено')}: <Text style={{ color: colors.expense, fontWeight: '700' }}>{Math.round((expenseTotal / incomeTotal) * 100)}%</Text></Text>
+              <Text style={styles.cardHint}>
+                {incomeTotal >= expenseTotal ? tr('Осталось') : tr('Перерасход')}: <Text style={{ color: incomeTotal >= expenseTotal ? colors.income : colors.expense, fontWeight: '700' }}>
+                  {formatAmount(Math.abs(incomeTotal - expenseTotal), settings)} ({Math.round((Math.abs(incomeTotal - expenseTotal) / incomeTotal) * 100)}%)
+                </Text>
+              </Text>
+            </View>
+          </View>
         )}
 
         <View style={styles.barSection}>
@@ -333,6 +457,42 @@ export function ReportsScreen() {
         </TouchableOpacity>
       </Modal>
 
+      <MonthYearPicker visible={monthPicker} value={currentDate} yearOnly={period === 'yearly'} onClose={() => setMonthPicker(false)} onSelect={setCurrentDate} />
+
+      <Modal visible={rangeModal} transparent animationType="fade" onRequestClose={() => setRangeModal(false)}>
+        <TouchableOpacity style={styles.overlay} onPress={() => setRangeModal(false)} activeOpacity={1}>
+          <View style={styles.rangeBox} onStartShouldSetResponder={() => true}>
+            <Text style={styles.rangeTitle}>{tr('Период')}</Text>
+            {(['start', 'end'] as const).map(k => (
+              <TouchableOpacity key={k} style={styles.rangeRow} onPress={() => setPicking(k)}>
+                <Text style={styles.rangeLabel}>{k === 'start' ? tr('С') : tr('По')}</Text>
+                <Text style={styles.rangeValue}>{draft[k].toLocaleDateString(localeTag(), { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
+                <MaterialIcons name="event" size={20} color={colors.primary} />
+              </TouchableOpacity>
+            ))}
+            <View style={styles.rangePresets}>
+              {[7, 30, 90].map(n => (
+                <TouchableOpacity key={n} style={styles.layerChip} onPress={() => {
+                  const end = new Date(); const start = new Date(); start.setDate(end.getDate() - n + 1);
+                  setDraft({ start, end });
+                }}>
+                  <Text style={styles.layerText}>{tr('{n} дн.', { n })}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TouchableOpacity style={styles.rangeApply} onPress={() => {
+              const s = draft.start <= draft.end ? draft : { start: draft.end, end: draft.start };
+              setRange(s); setPeriod('period'); setRangeModal(false);
+            }}>
+              <Text style={styles.rangeApplyText}>{tr('Применить')}</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+        {picking && (
+          <DatePicker value={draft[picking]} onClose={d => { const k = picking; setPicking(null); if (d) setDraft(r => ({ ...r, [k]: d })); }} />
+        )}
+      </Modal>
+
       <Modal visible={periodModalVisible} transparent animationType="fade" onRequestClose={() => setPeriodModalVisible(false)}>
         <TouchableOpacity style={styles.overlay} onPress={() => setPeriodModalVisible(false)} activeOpacity={1}>
           <View style={styles.periodMenu}>
@@ -340,7 +500,7 @@ export function ReportsScreen() {
               <TouchableOpacity
                 key={p}
                 style={[styles.periodOption, period === p && styles.periodOptionActive]}
-                onPress={() => { setPeriod(p); setPeriodModalVisible(false); }}
+                onPress={() => { setPeriod(p); setPeriodModalVisible(false); if (p === 'period') { setDraft(range); setRangeModal(true); } }}
               >
                 <Text style={[styles.periodOptionText, period === p && styles.periodOptionTextActive]}>{tr(PERIOD_LABELS[p])}</Text>
                 {period === p && <MaterialIcons name="check" size={16} color={colors.primary} />}
@@ -358,9 +518,28 @@ function makeStyles(colors: ColorPalette) {
   safe: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.xs },
   arrow: { padding: spacing.sm, paddingLeft: spacing.md },
-  monthTitle: { ...T.title2, color: colors.text, flex: 1, textTransform: 'capitalize' },
+  monthTitle: { ...T.subhead, color: colors.text, fontWeight: '600', flexShrink: 1 },
+  titleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 },
   periodSelector: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   periodText: { ...T.subhead, color: colors.primary, fontWeight: '500' },
+  layerRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  chipsRow: { flexDirection: 'row', gap: spacing.sm, marginVertical: spacing.sm },
+  layerChip: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.round, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  layerChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  layerText: { ...T.footnote, color: colors.textSecondary },
+  layerTextActive: { color: colors.white, fontWeight: '600' },
+  bigValue: { ...T.title2, color: colors.text, marginTop: spacing.xs },
+  cardHint: { ...T.footnote, color: colors.textSecondary },
+  shareBar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.border, marginVertical: spacing.sm },
+  shareRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
+  rangeBox: { width: '90%', maxWidth: 380, backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg },
+  rangeTitle: { ...T.headline, color: colors.text, marginBottom: spacing.md },
+  rangeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  rangeLabel: { ...T.subhead, color: colors.textSecondary, width: 28 },
+  rangeValue: { ...T.body, color: colors.text, flex: 1 },
+  rangePresets: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  rangeApply: { marginTop: spacing.lg, backgroundColor: colors.primary, borderRadius: radius.round, paddingVertical: spacing.sm + 2, alignItems: 'center' },
+  rangeApplyText: { color: colors.white, fontWeight: '700', fontSize: 16 },
   // Segmented control: filled track, selected segment raised.
   modeTabs: { flexDirection: 'row', marginHorizontal: spacing.md, marginTop: spacing.xs, padding: 2, borderRadius: 10, backgroundColor: colors.fill },
   modeTab: { flex: 1, paddingVertical: 7, alignItems: 'center', borderRadius: 8 },

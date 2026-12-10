@@ -24,6 +24,7 @@ import { startQuickActions } from './src/utils/quickActions';
 import { markLoaded, refreshWidgets } from './src/widgets/widgetTaskHandler';
 import { AppState } from 'react-native';
 import { UpdateBanner } from './src/components/UpdateBanner';
+import { AppScale } from './src/theme/textScale';
 
 export default function App() {
   const loadAccounts = useAccountsStore(s => s.load);
@@ -68,12 +69,14 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider>
+          <AppScale>
           {/* Changing the language redraws every screen with the new texts. */}
           <AppNavigator key={language} />
           <UpdateBanner />
           <UndoBar />
           <LockScreen />
           <AlertHost />
+          </AppScale>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

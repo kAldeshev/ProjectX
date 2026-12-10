@@ -1,13 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  SectionList,
-  TouchableOpacity,
-  Modal,
-  StyleSheet,
-  Platform,
-} from 'react-native';
+import { View, SectionList, TouchableOpacity, Modal, StyleSheet, Platform } from 'react-native';
+import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { SharedBadge } from '../components/SharedBadge';
 import { StatusBar } from 'expo-status-bar';
@@ -147,6 +140,11 @@ export function AssetsScreen() {
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={[styles.accountName, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>{item.name}</Text>
                 <SharedBadge account={item} />
+                {!!item.note?.trim() && (
+                  <TouchableOpacity hitSlop={10} onPress={() => Alert.alert(item.name, item.note)} accessibilityLabel={tr('Краткая информация')}>
+                    <MaterialIcons name="info-outline" size={17} color={colors.primary} />
+                  </TouchableOpacity>
+                )}
               </View>
               <Text style={[
                 styles.accountBalance,

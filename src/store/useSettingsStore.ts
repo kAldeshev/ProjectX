@@ -8,7 +8,7 @@ const SETTINGS_KEY = '@settings_v2';
 const SETTINGS_META_KEY = '@settings_meta_v1';
 
 // Each device keeps its own value for these.
-export const LOCAL_SETTINGS: (keyof AppSettings)[] = ['theme', 'uiScale', 'lockEnabled', 'biometricEnabled', 'reminder', 'backup', 'language', 'voiceLanguage'];
+export const LOCAL_SETTINGS: (keyof AppSettings)[] = ['theme', 'uiScale', 'uiScaleSections', 'lockEnabled', 'biometricEnabled', 'reminder', 'backup', 'language', 'voiceLanguage'];
 
 const DEFAULT_SETTINGS: AppSettings = {
   currency: 'KZT',

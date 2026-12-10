@@ -73,3 +73,60 @@ export function knownPeople(transactions: Transaction[]): string[] {
   for (const t of transactions) if (t.person?.trim()) seen.set(personKey(t.person), t.person.trim());
   return [...seen.values()].sort((a, b) => a.localeCompare(b, 'ru'));
 }
+
+export interface DebtReturnStats {
+  /** Average days until people give back what the user lent them (weighted by amount). */
+  theyReturnDays: number | null;
+  /** Average days until the user gives back what they borrowed. */
+  iReturnDays: number | null;
+  people: { person: string; days: number; lent: boolean }[];
+}
+
+/** How quickly debts are returned, for people with debt operations since `since`.
+ *  Each return is matched to the oldest open debt of that person (first in, first out). */
+export function debtReturnStats(transactions: Transaction[], accounts: Account[], since: Date): DebtReturnStats {
+  const debtIds = accounts.filter(isDebtAccount).map(a => a.id);
+  const sinceKey = since.toISOString();
+  const byPerson = new Map<string, Transaction[]>();
+  for (const t of transactions) {
+    if (!t.person?.trim()) continue;
+    const key = personKey(t.person);
+    if (!byPerson.has(key)) byPerson.set(key, []);
+    byPerson.get(key)!.push(t);
+  }
+  const total = { they: { w: 0, d: 0 }, me: { w: 0, d: 0 } };
+  const people: DebtReturnStats['people'] = [];
+  for (const list of byPerson.values()) {
+    const ops = list.map(t => ({ t, e: debtIds.reduce((s, id) => s + effectOn(t, id), 0) })).filter(x => x.e);
+    if (!ops.some(x => x.t.date >= sinceKey)) continue;
+    ops.sort((a, b) => a.t.date.localeCompare(b.t.date));
+    const queue: { amt: number; date: number; sign: number }[] = [];
+    const acc = { they: { w: 0, d: 0 }, me: { w: 0, d: 0 } };
+    for (const { t, e } of ops) {
+      const sign = Math.sign(e);
+      const at = Date.parse(t.date);
+      let rem = Math.abs(e);
+      while (rem > 0 && queue.length && queue[0].sign !== sign) {
+        const q = queue[0];
+        const take = Math.min(q.amt, rem);
+        const days = Math.max(0, (at - q.date) / 86400000);
+        const bucket = q.sign > 0 ? acc.they : acc.me;
+        bucket.w += take; bucket.d += take * days;
+        q.amt -= take; rem -= take;
+        if (q.amt <= 0.005) queue.shift();
+      }
+      if (rem > 0.005) queue.push({ amt: rem, date: at, sign });
+    }
+    const person = list[0].person!.trim();
+    for (const k of ['they', 'me'] as const) {
+      if (!acc[k].w) continue;
+      total[k].w += acc[k].w; total[k].d += acc[k].d;
+      people.push({ person, days: acc[k].d / acc[k].w, lent: k === 'they' });
+    }
+  }
+  return {
+    theyReturnDays: total.they.w ? total.they.d / total.they.w : null,
+    iReturnDays: total.me.w ? total.me.d / total.me.w : null,
+    people: people.sort((a, b) => b.days - a.days),
+  };
+}

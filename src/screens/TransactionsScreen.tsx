@@ -1,17 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  SectionList,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  Modal,
-  PanResponder,
-  GestureResponderEvent,
-  PanResponderGestureState,
-} from 'react-native';
+import { View, SectionList, TouchableOpacity, ScrollView, StyleSheet, TextInput, Modal, PanResponder, GestureResponderEvent, PanResponderGestureState } from 'react-native';
+import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -34,12 +23,14 @@ import { haptic } from '../utils/haptics';
 import { sheetWidth } from '../theme/layout';
 import { formatAmount } from '../utils/formatters';
 import { VoiceInputModal } from '../components/VoiceInputModal';
+import { MonthYearPicker } from '../components/MonthYearPicker';
 import { MonthPlanBar } from '../components/MonthPlanBar';
 import { useQuickAction } from '../utils/quickActions';
 import { periodLabel } from '../utils/autoOps';
 import { useTourTarget } from '../components/Tour';
 import {
   formatMonthYear,
+  formatMonthYearShort,
   formatWeekday,
   formatDayNum,
   groupByDate,
@@ -76,12 +67,13 @@ export function TransactionsScreen() {
   const account = useAccountsStore(s => accountId ? s.accounts.find(a => a.id === accountId) : undefined);
   const allAccounts = useAccountsStore(s => s.accounts);
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [monthPicker, setMonthPicker] = useState(false);
   const [activeTab, setActiveTab] = useState<SubTab>('day');
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [voiceVisible, setVoiceVisible] = useState(false);
   const [searchMode, setSearchMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<'all' | 'income' | 'expense'>('all');
+  const [filterType, setFilterType] = useState<'all' | 'income' | 'expense' | 'transfer'>('all');
   const [filterModal, setFilterModal] = useState(false);
   const [favModal, setFavModal] = useState(false);
   const searchRef = useRef<TextInput>(null);
@@ -192,7 +184,7 @@ export function TransactionsScreen() {
   const isMonthView = activeTab === 'month';
   const headerTitle = isMonthView
     ? format(currentDate, 'yyyy', { locale: dateLocale() })
-    : formatMonthYear(currentDate);
+    : formatMonthYearShort(currentDate);
 
   const goBack = () => setCurrentDate(d => isMonthView ? new Date(d.getFullYear() - 1, d.getMonth()) : subMonths(d, 1));
   const goForward = () => setCurrentDate(d => isMonthView ? new Date(d.getFullYear() + 1, d.getMonth()) : addMonths(d, 1));
@@ -274,7 +266,10 @@ export function TransactionsScreen() {
             <TouchableOpacity onPress={goBack} style={styles.arrow}>
               <MaterialIcons name="chevron-left" size={28} color={colors.text} />
             </TouchableOpacity>
-            <Text style={styles.monthTitle}>{headerTitle}</Text>
+            <TouchableOpacity onPress={() => setMonthPicker(true)} style={styles.monthBtn} accessibilityRole="button">
+              <Text style={styles.monthTitle}>{headerTitle}</Text>
+              <MaterialIcons name="arrow-drop-down" size={20} color={colors.textSecondary} />
+            </TouchableOpacity>
             <TouchableOpacity onPress={goForward} style={styles.arrowRight}>
               <MaterialIcons name="chevron-right" size={28} color={colors.text} />
             </TouchableOpacity>
@@ -549,19 +544,19 @@ export function TransactionsScreen() {
             <View style={[styles.grabber, { marginTop: -spacing.sm }]} />
             <Text style={styles.filterTitle}>{tr('Фильтр')}</Text>
             <Text style={styles.filterSection}>{tr('Тип операции')}</Text>
-            {(['all', 'income', 'expense'] as const).map(t => (
+            {(['all', 'income', 'expense', 'transfer'] as const).map(t => (
               <TouchableOpacity
                 key={t}
                 style={[styles.filterRow, filterType === t && styles.filterRowActive]}
                 onPress={() => { if (filterType !== t) haptic.selection(); setFilterType(t); setFilterModal(false); }}
               >
                 <MaterialIcons
-                  name={t === 'all' ? 'list' : t === 'income' ? 'arrow-downward' : 'arrow-upward'}
+                  name={t === 'all' ? 'list' : t === 'income' ? 'arrow-upward' : t === 'expense' ? 'arrow-downward' : 'sync-alt'}
                   size={20}
                   color={filterType === t ? colors.primary : colors.textSecondary}
                 />
                 <Text style={[styles.filterRowText, filterType === t && { color: colors.primary }]}>
-                  {t === 'all' ? tr('Все') : t === 'income' ? tr('Доходы') : tr('Расходы')}
+                  {t === 'all' ? tr('Все') : t === 'income' ? tr('Доходы') : t === 'expense' ? tr('Расходы') : tr('Переводы')}
                 </Text>
                 {filterType === t && <MaterialIcons name="check" size={18} color={colors.primary} />}
               </TouchableOpacity>
@@ -569,6 +564,8 @@ export function TransactionsScreen() {
           </TouchableOpacity>
         </TouchableOpacity>
       )}
+      <MonthYearPicker visible={monthPicker} value={currentDate} yearOnly={isMonthView} onClose={() => setMonthPicker(false)}
+        onSelect={d => setCurrentDate(isMonthView ? new Date(d.getFullYear(), currentDate.getMonth(), 1) : d)} />
     </SafeAreaView>
   );
 }
@@ -758,7 +755,8 @@ function makeStyles(colors: ColorPalette) {
   },
   arrow: { padding: spacing.sm, paddingLeft: spacing.sm + 4 },
   arrowRight: { padding: spacing.sm },
-  monthTitle: { ...T.title2, color: colors.text, textTransform: 'capitalize' },
+  monthTitle: { ...T.headline, color: colors.text },
+  monthBtn: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
   headerIcons: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', paddingRight: spacing.sm },
   iconBtn: { padding: spacing.sm },
   // Segmented control: a filled track with the selected segment raised on a card.

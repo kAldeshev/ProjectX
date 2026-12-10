@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { fontSize, spacing, radius } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { Transaction, AppSettings } from '../types';

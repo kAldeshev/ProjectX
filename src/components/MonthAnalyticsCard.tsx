@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { Transaction, Budget, AppSettings } from '../types';
 import { monthAnalytics } from '../utils/planning';
 import { formatAmount } from '../utils/formatters';

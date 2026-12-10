@@ -1,7 +1,6 @@
 ﻿import React, { useMemo, useState } from 'react';
-import {
-  View, Text, TouchableOpacity, TextInput, StyleSheet, Modal, ScrollView, Platform,
-} from 'react-native';
+import { View, TouchableOpacity, TextInput, StyleSheet, Modal, ScrollView, Platform } from 'react-native';
+import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +18,7 @@ import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { RootStackParamList } from '../types';
 import { APP_VERSION, checkForUpdate, installUpdate, updatesConfigured, useUpdateStore } from '../utils/updates';
 import { tr, LANGUAGES } from '../i18n';
+import { SCALE_STEPS, stepIndex } from '../theme/textScale';
 
 const UI_SCALES = [
   { value: 0.9, label: 'Мелкий' },
@@ -89,7 +89,7 @@ export function MoreScreen() {
     : tr('Выкл.');
 
   const themeLabel = settings.theme === 'light' ? tr('Светлая') : settings.theme === 'dark' ? tr('Тёмная') : tr('Системная');
-  const scaleLabel = tr((UI_SCALES.find(s => s.value === (settings.uiScale ?? 1)) ?? UI_SCALES[1]).label);
+  const scaleLabel = Object.keys(settings.uiScaleSections ?? {}).length ? tr('По разделам') : tr(SCALE_STEPS[stepIndex(settings.uiScale)].label);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -136,7 +136,7 @@ export function MoreScreen() {
             <Row tourId="more-style" icon="palette" tint="#BF5AF2" label={tr('Тема')} value={themeLabel} onPress={() => setStyleModalVisible(true)} colors={colors} />
             <Row
               icon="format-size" tint="#8E8E93" label={tr('Масштаб текста')} value={scaleLabel}
-              onPress={() => setLangPick('scale')}
+              onPress={() => navigation.navigate('TextScale')}
               colors={colors} last
             />
           </Group>

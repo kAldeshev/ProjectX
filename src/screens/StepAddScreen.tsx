@@ -1,9 +1,8 @@
 // Step-by-step entry: one question per screen (type → date → category → account → amount → note →
 // details), with the user's most frequent categories, amounts and notes laid out as buttons.
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  View, Text, TouchableOpacity, ScrollView, StyleSheet, TextInput, Modal, Vibration, Platform,
-} from 'react-native';
+import { View, TouchableOpacity, ScrollView, StyleSheet, TextInput, Modal, Vibration, Platform } from 'react-native';
+import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialIcons } from '@expo/vector-icons';

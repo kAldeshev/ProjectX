@@ -1,18 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import {
-  Platform,
-  View,
-  Text,
-  TouchableOpacity,
-  TextInput,
-  Modal,
-  ScrollView,
-  FlatList,
-  Image,
-  StyleSheet,
-  Vibration,
-  ActivityIndicator,
-} from 'react-native';
+import { Platform, View, TouchableOpacity, TextInput, Modal, ScrollView, FlatList, Image, StyleSheet, Vibration, ActivityIndicator } from 'react-native';
+import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -505,9 +493,6 @@ export function AddTransactionScreen() {
           <Text style={[styles.fieldValue, displayAmount !== '0' ? { color: typeColor, fontWeight: '700' } : {}]}>
             {displayAmount !== '0' ? `${displayAmount} ${settings.currencySymbol}` : ''}
           </Text>
-          <TouchableOpacity style={styles.feesBtn} onPress={openNumpad}>
-            <Text style={styles.feesBtnText}>{tr('Сборы')}</Text>
-          </TouchableOpacity>
         </FieldRow>
 
         <View style={styles.fieldRow}>

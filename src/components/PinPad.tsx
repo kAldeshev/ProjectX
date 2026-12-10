@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, type as T } from '../theme';

@@ -1,8 +1,6 @@
 ﻿import React, { useState, useRef, useEffect, useMemo } from 'react';
-import {
-  View, Text, Modal, TextInput, TouchableOpacity,
-  StyleSheet, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator,
-} from 'react-native';
+import { View, Modal, TextInput, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useDictation, DICTATION_SUPPORTED } from '../hooks/useDictation';
 import { useNavigation } from '@react-navigation/native';

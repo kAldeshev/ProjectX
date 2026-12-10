@@ -115,7 +115,7 @@ export function mandatoryCategoryIds(budgets: Budget[]): Set<string> {
   return new Set(budgets.filter(b => b.mandatory && !isIncomeCategory(b.categoryId)).map(b => b.categoryId));
 }
 
-function isMandatoryTx(t: Transaction, ids: Set<string>) {
+export function isMandatoryTx(t: Transaction, ids: Set<string>) {
   if (ids.has(t.categoryId)) return true;
   const parent = getCategoryById(t.categoryId)?.parentId;
   return !!parent && ids.has(parent);
@@ -143,7 +143,23 @@ export interface MonthOverview {
     limitLeft: number;
     remainingMandatory: number;
     expectedIncome: number;
+    /** The day the balance forecast is for (the month's end, or a date after it — see settings.forecastTo). */
+    until: Date;
   };
+}
+
+/** The date the balance forecast runs to. */
+export function forecastHorizon(settings: AppSettings, today: Date): Date {
+  const y = today.getFullYear(), m = today.getMonth();
+  const monthEnd = new Date(y, m + 1, 0, 23, 59, 59, 999);
+  if (settings.forecastTo === 'day') {
+    return new Date(y, m + 1, Math.min(28, Math.max(1, settings.forecastDay ?? 10)), 0, 0, 0, 0);
+  }
+  if (settings.forecastTo === 'income') {
+    const next = nextIncomeDate(settings.incomeDays, monthEnd);
+    if (next) return startOfDay(next);
+  }
+  return monthEnd;
 }
 
 export function monthOverview(
@@ -183,8 +199,27 @@ export function monthOverview(
     const date = dueDate(y, m, d);
     return date > startOfDay(today) && date <= monthEnd;
   }).length;
-  const expectedIncome = (settings.incomeAmount ?? 0) * incomeLeft;
   const forecastSpend = spent + remainingMandatory + pace * daysLeft;
+
+  // The balance forecast may run past the month's end (to the first income or a chosen day):
+  // everyday spending at the same pace, mandatory payments and income up to that day (income on that day not yet).
+  const horizon = forecastHorizon(settings, today);
+  const beyond = horizon.getTime() > monthEnd.getTime();
+  const horizonDays = beyond ? Math.max(0, Math.round((startOfDay(horizon).getTime() - startOfDay(today).getTime()) / DAY)) : daysLeft;
+  const mandatoryToHorizon = beyond
+    ? upcomingMandatory(budgets, transactions, today, horizon).reduce((s, p) => s + p.amount, 0)
+    : remainingMandatory;
+  let incomesToHorizon = incomeLeft;
+  if (beyond) {
+    incomesToHorizon = 0;
+    for (let k = 0; k <= 2; k++) {
+      for (const d of settings.incomeDays ?? []) {
+        const date = dueDate(y, m + k, d);
+        if (date > startOfDay(today) && date < startOfDay(horizon)) incomesToHorizon++;
+      }
+    }
+  }
+  const expectedIncome = (settings.incomeAmount ?? 0) * incomesToHorizon;
 
   return {
     limit, spent, limitLeft: limit - spent,
@@ -192,10 +227,11 @@ export function monthOverview(
     daysUntil, perDay: freeUntilIncome / daysUntil,
     forecast: {
       spend: forecastSpend,
-      balance: liquid - remainingMandatory - pace * daysLeft + expectedIncome,
+      balance: liquid - mandatoryToHorizon - pace * horizonDays + expectedIncome,
       limitLeft: limit - forecastSpend,
-      remainingMandatory,
+      remainingMandatory: mandatoryToHorizon,
       expectedIncome,
+      until: beyond ? horizon : monthEnd,
     },
   };
 }

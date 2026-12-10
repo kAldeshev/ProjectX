@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, Switch, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Pressable, Switch, TouchableOpacity } from 'react-native';
+import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useTourTarget } from './Tour';

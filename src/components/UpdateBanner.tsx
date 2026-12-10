@@ -1,5 +1,6 @@
 import React, { useMemo, useRef } from 'react';
-import { Animated, PanResponder, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { Animated, PanResponder, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUpdateStore, dismissUpdate, installUpdate, cancelUpdateDownload, clearUpdateError } from '../utils/updates';

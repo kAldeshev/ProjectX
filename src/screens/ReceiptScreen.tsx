@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import {
-  View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Modal, Platform, TextInput,
-} from 'react-native';
+import { View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Modal, Platform, TextInput } from 'react-native';
+import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';

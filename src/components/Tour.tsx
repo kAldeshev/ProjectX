@@ -1,7 +1,8 @@
 // Interactive tutorial: walks through every tab, dims the screen and highlights the button or
 // block being explained, with a pointing hand on the things to press.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing, useWindowDimensions, Platform } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Animated, Easing, useWindowDimensions, Platform } from 'react-native';
+import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
 import { createNavigationContainerRef } from '@react-navigation/native';
 import { create } from 'zustand';

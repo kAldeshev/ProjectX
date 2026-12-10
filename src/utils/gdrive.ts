@@ -67,7 +67,18 @@ async function accessToken(): Promise<string> {
 
 async function call(token: string, url: string, init: RequestInit = {}) {
   const res = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.headers ?? {}) } });
-  if (!res.ok) throw new Error(tr('Google Диск ответил {status}: {v0}', { status: res.status, v0: (await res.text()).slice(0, 200) }));
+  if (!res.ok) {
+    const text = await res.text();
+    let reason = '';
+    try { const j = JSON.parse(text); reason = `${j?.error?.errors?.[0]?.reason ?? ''} ${j?.error?.status ?? ''} ${j?.error?.details?.[0]?.reason ?? ''}`; } catch {}
+    if (/accessNotConfigured|SERVICE_DISABLED/i.test(reason + text)) {
+      throw new Error(tr('В проекте Google Cloud не включён Google Drive API. Откройте console.cloud.google.com → APIs & Services → Library → Google Drive API → Enable и подождите пару минут.'));
+    }
+    if (/insufficientPermissions|SCOPE_INSUFFICIENT|insufficient authentication scopes/i.test(reason + text)) {
+      throw new Error(tr('Приложению не выдан доступ к Google Диску. Отключите Google Диск, подключите заново и разрешите доступ к файлам.'));
+    }
+    throw new Error(tr('Google Диск ответил {status}: {v0}', { status: res.status, v0: text.slice(0, 200) }));
+  }
   return res;
 }
 

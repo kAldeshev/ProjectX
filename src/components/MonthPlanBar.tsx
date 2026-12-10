@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Modal, ScrollView } from 'react-native';
+import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -28,6 +29,7 @@ export function MonthPlanBar() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<Nav>();
   const settings = useSettingsStore(s => s.settings);
+  const updateSettings = useSettingsStore(s => s.update);
   const budgets = useBudgetsStore(s => s.budgets);
   const transactions = useTransactionsStore(s => s.transactions);
   const accounts = useAccountsStore(s => s.accounts);
@@ -115,13 +117,42 @@ export function MonthPlanBar() {
               )}
 
               <Text style={styles.section}>{tr('Прогноз на конец месяца')}</Text>
+              <Text style={styles.note}>{tr('Остаток на счетах считать до:')}</Text>
+              <View style={styles.forecastChips}>
+                {([['monthEnd', tr('конца месяца')], ['income', tr('дохода после конца месяца')], ['day', tr('дня следующего месяца')]] as const).map(([k, label]) => {
+                  const active = (settings.forecastTo ?? 'monthEnd') === k;
+                  return (
+                    <TouchableOpacity key={k} style={[styles.fChip, active && { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                      onPress={() => updateSettings({ forecastTo: k })}>
+                      <Text style={[styles.fChipText, active && { color: colors.white, fontWeight: '600' }]}>{label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              {settings.forecastTo === 'day' && (
+                <View style={styles.dayStepper}>
+                  <TouchableOpacity hitSlop={8} onPress={() => updateSettings({ forecastDay: Math.max(1, (settings.forecastDay ?? 10) - 1) })}>
+                    <MaterialIcons name="remove-circle-outline" size={24} color={colors.primary} />
+                  </TouchableOpacity>
+                  <Text style={styles.fChipText}>{tr('{d}-е число следующего месяца', { d: settings.forecastDay ?? 10 })}</Text>
+                  <TouchableOpacity hitSlop={8} onPress={() => updateSettings({ forecastDay: Math.min(28, (settings.forecastDay ?? 10) + 1) })}>
+                    <MaterialIcons name="add-circle-outline" size={24} color={colors.primary} />
+                  </TouchableOpacity>
+                </View>
+              )}
+              {settings.forecastTo === 'income' && !settings.incomeDays?.length && (
+                <Text style={styles.note}>{tr('Укажите дни получения дохода в «Бюджетах» — пока прогноз считается до конца месяца.')}</Text>
+              )}
               <View style={styles.box}>
                 <Line label={tr('Расходы за месяц составят')} value={`≈ ${money(o.forecast.spend)}`} styles={styles} />
                 {o.limit > 0 && (
                   <Line label={o.forecast.limitLeft >= 0 ? tr('Останется от лимита') : tr('Превышение лимита')}
                     value={`≈ ${money(Math.abs(o.forecast.limitLeft))}`} color={o.forecast.limitLeft < 0 ? colors.expense : colors.income} styles={styles} />
                 )}
-                <Line label={tr('На счетах к концу месяца')} value={`≈ ${money(o.forecast.balance)}`} strong
+                <Line label={o.forecast.until.getDate() === new Date(o.forecast.until.getFullYear(), o.forecast.until.getMonth() + 1, 0).getDate() && o.forecast.until.getMonth() === new Date().getMonth()
+                    ? tr('На счетах к концу месяца')
+                    : tr('На счетах к {date}', { date: o.forecast.until.toLocaleDateString(localeTag(), { day: 'numeric', month: 'long' }) })}
+                  value={`≈ ${money(o.forecast.balance)}`} strong
                   color={o.forecast.balance < 0 ? colors.expense : undefined} styles={styles} last />
               </View>
               <Text style={styles.note}>
@@ -177,6 +208,10 @@ function makeStyles(colors: ColorPalette) {
     lineValue: { ...T.subhead, color: colors.text, fontVariant: ['tabular-nums'] },
     strong: { fontWeight: '700' },
     note: { fontSize: fontSize.xs, color: colors.textSecondary, marginTop: spacing.sm, lineHeight: 16 },
+    forecastChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs, marginBottom: spacing.sm },
+    fChip: { paddingHorizontal: spacing.sm, paddingVertical: 5, borderRadius: radius.round, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+    fChipText: { fontSize: fontSize.xs, color: colors.textSecondary },
+    dayStepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
     link: { alignItems: 'center', paddingVertical: spacing.md, marginTop: spacing.sm },
     linkText: { ...T.subhead, color: colors.primary, fontWeight: '600' },
   });

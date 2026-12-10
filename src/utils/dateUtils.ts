@@ -48,6 +48,12 @@ export function formatMonthYear(date: Date): string {
   return format(date, 'LLLL yyyy', { locale: dateLocale() });
 }
 
+/** «Дек 2026». */
+export function formatMonthYearShort(date: Date): string {
+  const m = format(date, 'LLL', { locale: dateLocale() }).replace('.', '');
+  return `${m.charAt(0).toUpperCase()}${m.slice(1)} ${date.getFullYear()}`;
+}
+
 export function formatMonthShort(date: Date): string {
   return format(date, 'LLL', { locale: dateLocale() });
 }

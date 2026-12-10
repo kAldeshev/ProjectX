@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text } from './AppText';
+import { useTextScale } from '../theme/textScale';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Transaction } from '../types';
 import { getCategoryById } from '../data/categories';
@@ -19,7 +21,8 @@ export function TransactionItem({ transaction, onPress }: Props) {
   const getById = useAccountsStore(s => s.getById);
   const settings = useSettingsStore(s => s.settings);
   const colors = useColors();
-  const scale = settings.uiScale ?? 1;
+  // Text sizes follow the text-size setting by themselves (AppText); the icon and row height follow too.
+  const scale = useTextScale();
 
   const category = getCategoryById(transaction.categoryId);
   const account = getById(transaction.accountId);
@@ -98,10 +101,10 @@ function makeStyles(scale: number, colors: ColorPalette) {
     },
     icon: { width: 30 * scale, height: 30 * scale, borderRadius: 8 * scale, alignItems: 'center', justifyContent: 'center' },
     info: { flex: 1, gap: 1 },
-    title: { ...type.body, fontSize: 16 * scale, lineHeight: 21 * scale, color: colors.text },
-    subcategory: { ...type.footnote, fontSize: fontSize.sm * scale, lineHeight: 17 * scale, color: colors.primary, fontWeight: '500' },
-    subtitle: { ...type.footnote, fontSize: fontSize.sm * scale, lineHeight: 17 * scale, color: colors.textSecondary },
+    title: { ...type.body, fontSize: 16, lineHeight: 21, color: colors.text },
+    subcategory: { ...type.footnote, fontSize: fontSize.sm, lineHeight: 17, color: colors.primary, fontWeight: '500' },
+    subtitle: { ...type.footnote, fontSize: fontSize.sm, lineHeight: 17, color: colors.textSecondary },
     right: { alignItems: 'flex-end', gap: 2 },
-    amount: { ...type.headline, fontSize: 16 * scale, lineHeight: 21 * scale, fontVariant: ['tabular-nums'] },
+    amount: { ...type.headline, fontSize: 16, lineHeight: 21, fontVariant: ['tabular-nums'] },
   });
 }

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { ScrollView, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { ScrollView, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Category } from '../types';
 import { CategoryIcon } from './CategoryIcon';

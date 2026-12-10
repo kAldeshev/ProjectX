@@ -1,8 +1,6 @@
 ﻿import React, { useState, useMemo } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, ScrollView,
-  StyleSheet, Switch,
-} from 'react-native';
+import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet, Switch } from 'react-native';
+import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';

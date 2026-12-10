@@ -31,6 +31,8 @@ import { SecurityScreen } from '../screens/SecurityScreen';
 import { PersonDebtsScreen } from '../screens/PersonDebtsScreen';
 import { BackupScreen } from '../screens/BackupScreen';
 import { FaqScreen } from '../screens/FaqScreen';
+import { TextScaleScreen } from '../screens/TextScaleScreen';
+import { RouteScale } from '../theme/textScale';
 import { SharedAccountsScreen } from '../screens/SharedAccountsScreen';
 import { AskAIScreen } from '../screens/AskAIScreen';
 import { ReceiptScreen } from '../screens/ReceiptScreen';
@@ -97,7 +99,7 @@ function MainTabs() {
 
   return (
     <Tab.Navigator
-      screenLayout={({ children }) => <CenteredColumn maxWidth={CONTENT_MAX_WIDTH}>{children}</CenteredColumn>}
+      screenLayout={({ route, children }) => <RouteScale route={route.name}><CenteredColumn maxWidth={CONTENT_MAX_WIDTH}>{children}</CenteredColumn></RouteScale>}
       screenListeners={{ tabPress: () => haptic.selection() }}
       screenOptions={({ route }) => ({
         headerShown: false,
@@ -156,9 +158,11 @@ export function AppNavigator() {
     <NavigationContainer ref={navigationRef} theme={navTheme}>
       <Stack.Navigator
         screenOptions={{ headerShown: false }}
-        screenLayout={({ route, children }) => (FULL_WIDTH_ROUTES.has(route.name)
-          ? children
-          : <CenteredColumn maxWidth={FORM_MAX_WIDTH}>{children}</CenteredColumn>)}
+        screenLayout={({ route, children }) => (
+          <RouteScale route={route.name}>
+            {FULL_WIDTH_ROUTES.has(route.name) ? children : <CenteredColumn maxWidth={FORM_MAX_WIDTH}>{children}</CenteredColumn>}
+          </RouteScale>
+        )}
       >
         <Stack.Screen name="Main" component={MainTabs} />
         <Stack.Screen name="AddTransaction" component={AddTransactionScreen} options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
@@ -181,6 +185,7 @@ export function AppNavigator() {
         <Stack.Screen name="PersonDebts" component={PersonDebtsScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Backup" component={BackupScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Faq" component={FaqScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="TextScale" component={TextScaleScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="SharedAccounts" component={SharedAccountsScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="AskAI" component={AskAIScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Receipt" component={ReceiptScreen} options={{ animation: 'slide_from_bottom' }} />

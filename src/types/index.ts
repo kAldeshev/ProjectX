@@ -115,6 +115,8 @@ export interface AppSettings {
   aiModel?: string;
   aiBaseUrl?: string;
   uiScale?: number;
+  /** Text size per section; a missing one follows uiScale. */
+  uiScaleSections?: Partial<Record<'operations' | 'analytics' | 'accounts' | 'settings', number>>;
   exchangeRates?: Record<string, number>;
   /** The step-by-step add button on the Операции tab (on unless turned off). */
   stepInputEnabled?: boolean;
@@ -134,6 +136,10 @@ export interface AppSettings {
   incomeDays?: number[];
   /** The usual amount of one income payment, for the end-of-month forecast (optional). */
   incomeAmount?: number;
+  /** The forecast of money at hand runs to: the month's end (default), the first income after it, or a day of the next month. */
+  forecastTo?: 'monthEnd' | 'income' | 'day';
+  /** For forecastTo 'day': the day of the next month (1–28). */
+  forecastDay?: number;
   /** A total spending limit for the month; when unset the category limits are added up. */
   monthlyLimit?: number;
   /** The «enter in one line» button on the Операции tab (on unless turned off). */
@@ -190,6 +196,7 @@ export type RootStackParamList = {
   Security: undefined;
   Backup: undefined;
   Faq: undefined;
+  TextScale: undefined;
   SharedAccounts: { accountId?: string } | undefined;
   AskAI: undefined;
   Receipt: { accountId?: string } | undefined;

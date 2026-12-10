@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Modal, View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
+import { Animated, Modal, View, TouchableOpacity, Pressable, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, type as T, shadow, motion } from '../theme';
 import { haptic } from '../utils/haptics';

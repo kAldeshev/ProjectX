@@ -1,13 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  Switch,
-  StyleSheet,
-} from 'react-native';
+import { View, TextInput, TouchableOpacity, ScrollView, Switch, StyleSheet } from 'react-native';
+import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -243,14 +236,16 @@ export function AddAccountScreen() {
 
         {/* Note */}
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>{tr('Заметка')}</Text>
+          <Text style={styles.sectionLabel}>{tr('Краткая информация')}</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { minHeight: 72, textAlignVertical: 'top' }]}
             value={note}
             onChangeText={setNote}
-            placeholder={tr('Необязательно')}
+            placeholder={tr('Например: ставка, номер договора, дата окончания, для чего счёт')}
             placeholderTextColor={colors.textTertiary}
+            multiline
           />
+          <Text style={{ fontSize: 12, color: colors.textTertiary, marginTop: 4 }}>{tr('Если заполнено, рядом со счётом появится значок ⓘ — нажмите на него, чтобы прочитать.')}</Text>
         </View>
 
       </ScrollView>

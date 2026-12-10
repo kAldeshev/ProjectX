@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -12,8 +13,13 @@ import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { formatAmount } from '../utils/formatters';
 import { getLast6Months, formatMonthShort, parseISO, isSameMonth } from '../utils/dateUtils';
-import { tr } from '../i18n';
+import { tr, localeTag } from '../i18n';
+import { useBudgetsStore } from '../store/useBudgetsStore';
+import { upcomingMandatory } from '../utils/planning';
+import { debtReturnStats } from '../utils/debts';
 import { signedAmount } from '../utils/amounts';
+
+const CURRENCY_SYMBOL: Record<string, string> = { KZT: '₸', USD: '$', EUR: '€', RUB: '₽', GBP: '£', GEL: '₾' };
 
 export function StatisticsScreen() {
   const colors = useColors();
@@ -61,10 +67,47 @@ export function StatisticsScreen() {
     `${i === 0 ? 'M' : 'L'} ${toSvgX(d.x)} ${toSvgY(d.y)}`
   ).join(' ');
 
-  const maxBar = Math.max(...monthlyData.map(d => Math.max(d.income, d.expense)), 1);
-  const barW = 12;
-  const barSpacing = 50;
-  const barChartH = 100;
+  const budgets = useBudgetsStore(s => s.budgets);
+  const today = new Date();
+  const mandatoryLeft = useMemo(
+    () => upcomingMandatory(budgets, transactions, today, new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59)).reduce((s, p) => s + p.amount, 0),
+    [budgets, transactions],
+  );
+  const freeBalance = assetTotal - liabilityTotal - mandatoryLeft;
+
+  const byCurrency = useMemo(() => {
+    const m = new Map<string, { currency: string; assets: number; liabilities: number }>();
+    for (const a of accounts) {
+      const c = a.currency || settings.currency;
+      const row = m.get(c) ?? { currency: c, assets: 0, liabilities: 0 };
+      if (a.assetType === 'liability') row.liabilities += Math.abs(a.balance); else row.assets += a.balance;
+      m.set(c, row);
+    }
+    return [...m.values()].sort((x, y) => y.assets + y.liabilities - (x.assets + x.liabilities));
+  }, [accounts, settings.currency]);
+  const money = (v: number, currency: string) =>
+    `${Math.round(v).toLocaleString(localeTag())} ${CURRENCY_SYMBOL[currency] ?? currency}`;
+
+  // Accounts with no operations for 60 days or more.
+  const sleeping = useMemo(() => {
+    const last = new Map<string, string>();
+    for (const t of transactions) {
+      for (const id of [t.accountId, t.toAccountId]) if (id && (last.get(id) ?? '') < t.date) last.set(id, t.date);
+    }
+    return accounts
+      .map(account => {
+        const d = last.get(account.id);
+        const days = d ? Math.floor((Date.now() - Date.parse(d)) / 86400000) : null;
+        return { account, days };
+      })
+      .filter(x => x.days === null ? Math.abs(x.account.balance) > 0 : x.days >= 60)
+      .sort((x, y) => (y.days ?? 99999) - (x.days ?? 99999));
+  }, [accounts, transactions]);
+
+  const returns = useMemo(() => {
+    const since = new Date(); since.setFullYear(since.getFullYear() - 1);
+    return debtReturnStats(transactions, accounts, since);
+  }, [transactions, accounts]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -132,60 +175,80 @@ export function StatisticsScreen() {
           </Svg>
         </View>
 
-        {/* Bar chart: income/expense by month */}
+        {/* Free balance: what is left after this month's unpaid mandatory payments */}
         <View style={styles.chartCard}>
-          <Text style={styles.chartTitle}>{tr('Доходы / Расходы')}</Text>
-          <View style={styles.barChartWrap}>
-            <Svg width={monthlyData.length * barSpacing + 20} height={barChartH + 24} style={{ alignSelf: 'center' }}>
-              {monthlyData.map((d, i) => {
-                const incH = Math.max((d.income / maxBar) * barChartH, 2);
-                const expH = Math.max((d.expense / maxBar) * barChartH, 2);
-                const cx = 10 + i * barSpacing + barSpacing / 2;
-                return (
-                  <React.Fragment key={i}>
-                    {/* Income bar */}
-                    <Path
-                      d={`M ${cx - barW - 1} ${barChartH - incH} L ${cx - 1} ${barChartH - incH} L ${cx - 1} ${barChartH} L ${cx - barW - 1} ${barChartH} Z`}
-                      fill={colors.income}
-                      opacity={i === monthlyData.length - 1 ? 1 : 0.6}
-                    />
-                    {/* Expense bar */}
-                    <Path
-                      d={`M ${cx + 1} ${barChartH - expH} L ${cx + barW + 1} ${barChartH - expH} L ${cx + barW + 1} ${barChartH} L ${cx + 1} ${barChartH} Z`}
-                      fill={colors.expense}
-                      opacity={i === monthlyData.length - 1 ? 1 : 0.6}
-                    />
-                    <SvgText x={cx} y={barChartH + 16} fontSize={9} fill={colors.textSecondary} textAnchor="middle">
-                      {d.label}
-                    </SvgText>
-                  </React.Fragment>
-                );
-              })}
-            </Svg>
-          </View>
-          <View style={styles.legend}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: colors.income }]} />
-              <Text style={styles.legendText}>{tr('Доход')}</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: colors.expense }]} />
-              <Text style={styles.legendText}>{tr('Расход')}</Text>
-            </View>
-          </View>
+          <Text style={styles.chartTitle}>{tr('Свободный остаток')}</Text>
+          <Text style={[styles.big, { color: freeBalance >= 0 ? colors.text : colors.expense }]}>{formatAmount(freeBalance, settings)}</Text>
+          <Text style={styles.hint}>
+            {tr('Баланс {balance} минус обязательные платежи до конца месяца {mandatory}', {
+              balance: formatAmount(assetTotal - liabilityTotal, settings), mandatory: formatAmount(mandatoryLeft, settings),
+            })}
+          </Text>
         </View>
 
-        {/* Account balances */}
+        {/* Assets and liabilities by currency */}
         <View style={styles.chartCard}>
-          <Text style={styles.chartTitle}>{tr('Счета')}</Text>
-          {accounts.filter(a => a.includeInTotal).map(account => (
-            <View key={account.id} style={styles.accountRow}>
-              <Text style={styles.accountName}>{account.name}</Text>
-              <Text style={[styles.accountBalance, { color: account.assetType === 'asset' ? colors.asset : colors.liability }]}>
-                {formatAmount(account.balance, settings)}
+          <Text style={styles.chartTitle}>{tr('Структура по валюте')}</Text>
+          <View style={styles.accountRow}>
+            <Text style={[styles.hint, { flex: 1 }]}>{tr('Валюта')}</Text>
+            <Text style={[styles.hint, styles.col]}>{tr('Актив')}</Text>
+            <Text style={[styles.hint, styles.col]}>{tr('Пассив')}</Text>
+          </View>
+          {byCurrency.map(c => (
+            <View key={c.currency} style={styles.accountRow}>
+              <Text style={[styles.accountName, { flex: 1 }]}>{c.currency}</Text>
+              <Text style={[styles.accountBalance, styles.col, { color: colors.asset }]}>{money(c.assets, c.currency)}</Text>
+              <Text style={[styles.accountBalance, styles.col, { color: colors.liability }]}>{money(c.liabilities, c.currency)}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Accounts without operations for a long time */}
+        <View style={styles.chartCard}>
+          <Text style={styles.chartTitle}>{tr('Замороженные и «спящие» счета')}</Text>
+          {sleeping.length === 0 ? (
+            <Text style={styles.hint}>{tr('Нет счетов без операций дольше 60 дней.')}</Text>
+          ) : sleeping.map(s => (
+            <View key={s.account.id} style={styles.accountRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.accountName}>{s.account.name}</Text>
+                <Text style={styles.hint}>{s.days === null ? tr('операций не было') : tr('{days} дн. без операций', { days: s.days })}</Text>
+              </View>
+              <Text style={[styles.accountBalance, { color: s.account.assetType === 'asset' ? colors.asset : colors.liability }]}>
+                {formatAmount(s.account.assetType === 'liability' ? Math.abs(s.account.balance) : s.account.balance, settings)}
               </Text>
             </View>
           ))}
+        </View>
+
+        {/* How quickly debts come back */}
+        <View style={styles.chartCard}>
+          <Text style={styles.chartTitle}>{tr('Как быстро возвращают долги')}</Text>
+          {returns.theyReturnDays === null && returns.iReturnDays === null ? (
+            <Text style={styles.hint}>{tr('За последний год нет возвращённых долгов.')}</Text>
+          ) : (
+            <>
+              {returns.theyReturnDays !== null && (
+                <View style={styles.accountRow}>
+                  <Text style={styles.accountName}>{tr('Вам возвращают в среднем за')}</Text>
+                  <Text style={[styles.accountBalance, { color: colors.asset }]}>{tr('{days} дн.', { days: Math.round(returns.theyReturnDays) })}</Text>
+                </View>
+              )}
+              {returns.iReturnDays !== null && (
+                <View style={styles.accountRow}>
+                  <Text style={styles.accountName}>{tr('Вы возвращаете в среднем за')}</Text>
+                  <Text style={[styles.accountBalance, { color: colors.liability }]}>{tr('{days} дн.', { days: Math.round(returns.iReturnDays) })}</Text>
+                </View>
+              )}
+              {returns.people.slice(0, 8).map(p => (
+                <View key={p.person + p.lent} style={styles.accountRow}>
+                  <Text style={[styles.hint, { flex: 1 }]}>{p.person} · {p.lent ? tr('брал у вас') : tr('давал вам')}</Text>
+                  <Text style={styles.hint}>{tr('{days} дн.', { days: Math.round(p.days) })}</Text>
+                </View>
+              ))}
+              <Text style={[styles.hint, { marginTop: spacing.xs }]}>{tr('Люди, с которыми были долги за последний год.')}</Text>
+            </>
+          )}
         </View>
 
       </ScrollView>
@@ -214,6 +277,9 @@ function makeStyles(colors: ColorPalette) {
   accountRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.xs },
   accountName: { fontSize: fontSize.sm, color: colors.text },
   accountBalance: { fontSize: fontSize.sm, fontWeight: '600' },
+  big: { ...T.title2, marginBottom: spacing.xs },
+  hint: { fontSize: fontSize.xs, color: colors.textSecondary },
+  col: { width: 110, textAlign: 'right' },
 });
 }
 

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Modal, View, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { format } from 'date-fns';
 import { useColors, ColorPalette, darkColors } from '../theme/ThemeContext';
 import { fontSize, spacing, radius } from '../theme';
