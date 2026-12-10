@@ -13,13 +13,14 @@ const persist = (categories: Category[]) => AsyncStorage.setItem(KEY, JSON.strin
 interface CategoriesState {
   customCategories: Category[];
   load: () => Promise<void>;
-  add: (cat: Omit<Category, 'id'>) => void;
+  /** Adds a category and returns its id. */
+  add: (cat: Omit<Category, 'id'>) => string;
   update: (id: string, data: Partial<Category>) => void;
   remove: (id: string) => void;
   replaceFromSync: (categories: Category[]) => void;
 }
 
-export const useCategoriesStore = create<CategoriesState>((set) => ({
+export const useCategoriesStore = create<CategoriesState>((set, get) => ({
   customCategories: [],
 
   load: async () => {
@@ -36,12 +37,16 @@ export const useCategoriesStore = create<CategoriesState>((set) => ({
   },
 
   add: (data) => {
-    const cat: Category = { ...data, id: `custom_${Date.now()}`, updatedAt: stamp() };
+    // Several categories can be added in one go (budget import): keep ids unique.
+    let id = `custom_${Date.now()}`;
+    for (let n = 1; get().customCategories.some(c => c.id === id); n++) id = `custom_${Date.now()}_${n}`;
+    const cat: Category = { ...data, id, updatedAt: stamp() };
     set(s => {
       const customCategories = [...s.customCategories, cat];
       persist(customCategories);
       return { customCategories };
     });
+    return id;
   },
 
   update: (id, data) => set(s => {

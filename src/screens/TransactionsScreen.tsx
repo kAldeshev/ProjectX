@@ -23,6 +23,7 @@ import { haptic } from '../utils/haptics';
 import { sheetWidth } from '../theme/layout';
 import { formatAmount } from '../utils/formatters';
 import { withSymbol } from '../utils/currency';
+import { budgetLimit } from '../utils/budgetPlan';
 import { VoiceInputModal } from '../components/VoiceInputModal';
 import { MonthYearPicker } from '../components/MonthYearPicker';
 import { MonthPlanBar } from '../components/MonthPlanBar';
@@ -674,7 +675,7 @@ function SummaryView({ currentMonth, transactions, allTransactions, settings, on
   const budgets = useMemo(() => allBudgets.filter(b => !isIncomeCategory(b.categoryId)), [allBudgets]);
   const getBudgetPeriodRange = useBudgetsStore(s => s.getBudgetPeriodRange);
   const getCategoryTotal = useTransactionsStore(s => s.getCategoryTotal);
-  const totalLimit = budgets.reduce((s, b) => s + b.limit, 0);
+  const totalLimit = budgets.reduce((s, b) => s + budgetLimit(b, currentMonth), 0);
   const totalSpent = budgets.reduce((s, b) => {
     const { start, end } = getBudgetPeriodRange(b, currentMonth);
     return s + getCategoryTotal(b.categoryId, start, end);

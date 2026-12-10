@@ -26,15 +26,24 @@ export const useBudgetsStore = create<BudgetsState>((set, get) => ({
       const raw = await AsyncStorage.getItem(BUDGETS_KEY);
       if (!raw) return;
       const { items, changed } = stampMissing<Budget>(JSON.parse(raw));
-      if (changed) persist(items);
-      set({ budgets: items });
+      // Weekly budgets are gone: one becomes a monthly budget of the same pace.
+      let migrated = false;
+      const budgets = items.map(b => {
+        if (b.period !== 'weekly') return b;
+        migrated = true;
+        return { ...b, period: 'monthly' as const, limit: Math.round((b.limit * 52) / 12), updatedAt: stamp() };
+      });
+      if (changed || migrated) persist(budgets);
+      set({ budgets });
     } catch {}
   },
 
   add: (data) => {
+    let id = `bgt_${Date.now()}`;
+    for (let n = 1; get().budgets.some(b => b.id === id); n++) id = `bgt_${Date.now()}_${n}`;
     const budget: Budget = {
       ...data,
-      id: `bgt_${Date.now()}`,
+      id,
       createdAt: new Date().toISOString(),
       updatedAt: stamp(),
     };

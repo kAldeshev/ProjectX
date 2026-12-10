@@ -2,12 +2,16 @@
 import { format } from 'date-fns';
 import { localDayKey } from '../dateUtils';
 import { Transaction, Budget, Category } from '../../types';
-import { getCategoryById, getExpenseCategories } from '../../data/categories';
+import { getCategoryById, getExpenseCategories, getIncomeCategories } from '../../data/categories';
+import { useTransactionsStore } from '../../store/useTransactionsStore';
+import { useCategoriesStore } from '../../store/useCategoriesStore';
+import { buildBudgetPlan, fullName, ParsedPlan, ParsedLine, PlanSection, PlanLine } from './budgetPlan';
+import { monthKey } from '../budgetPlan';
 import { useAccountsStore } from '../../store/useAccountsStore';
 import { useBudgetsStore } from '../../store/useBudgetsStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { buildReport, ReportBudget, ReportTransaction } from './buildReport';
-import { buildBudgetTemplate, BudgetRow } from './budgetTemplate';
+import { BudgetRow } from './budgetTemplate';
 import { saveBinary } from '../files';
 import { tr } from '../../i18n';
 import { signedAmount } from '../amounts';
@@ -65,19 +69,175 @@ export async function exportTransactionsReport(transactions: Transaction[], scop
   await saveBinary(bytes, tr('Money_Control_отчёт_{v0}.xlsx', { v0: stamp() }));
 }
 
-/** The budget template, pre-filled with the current budgets and every expense category. */
-export async function downloadBudgetTemplate(): Promise<void> {
-  const all = getExpenseCategories();
-  const categories = all.filter(c => !c.parentId).map(c => ({
-    name: c.name,
-    subcategories: all.filter(s => s.parentId === c.id).map(s => s.name),
-  }));
-  const bytes = buildBudgetTemplate({
-    budgets: toReportBudgets(useBudgetsStore.getState().budgets),
-    categories,
-    currency: currency(),
+// Currencies whose amounts run into thousands: plan sums are rounded to hundreds.
+const BIG_UNIT = new Set(['KZT', 'RUB', 'UZS', 'KGS', 'TJS', 'AMD', 'JPY', 'KRW', 'IDR', 'VND', 'HUF', 'CLP', 'COP', 'IRR', 'PKR', 'NGN', 'MNT', 'BYR', 'LKR', 'ISK']);
+
+/** The Excel budget builder: categories, current budgets and 24 months of history, ready to fill in. */
+export async function downloadBudgetPlan(): Promise<void> {
+  const settings = useSettingsStore.getState().settings;
+  const now = new Date();
+  const factMonths = Array.from({ length: 24 }, (_, i) => monthKey(new Date(now.getFullYear(), now.getMonth() - 23 + i, 1)));
+  const startDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const planMonths = Array.from({ length: 12 }, (_, i) => monthKey(new Date(startDate.getFullYear(), startDate.getMonth() + i, 1)));
+  const index = new Map(factMonths.map((m, i) => [m, i]));
+
+  // Amounts by category and month (in the main currency, refunds netted out).
+  const own = new Map<string, number[]>();
+  for (const t of useTransactionsStore.getState().transactions) {
+    if (t.type !== 'expense' && t.type !== 'income') continue;
+    const i = index.get(localDayKey(t.date).slice(0, 7));
+    if (i === undefined) continue;
+    if (!own.has(t.categoryId)) own.set(t.categoryId, new Array(24).fill(0));
+    own.get(t.categoryId)![i] += signedAmount(t);
+  }
+  const budgets = useBudgetsStore.getState().budgets;
+  const avg6 = (v: number[]) => v.slice(17, 23).reduce((s, x) => s + x, 0) / 6;
+
+  const section = (all: Category[]): PlanSection => {
+    const sec: PlanSection = { categories: [], ids: [], facts: [], lines: [] };
+    for (const parent of all.filter(c => !c.parentId)) {
+      const subs = all.filter(c => c.parentId === parent.id);
+      const parentMonths = (own.get(parent.id) ?? new Array(24).fill(0)).slice();
+      for (const s of subs) (own.get(s.id) ?? []).forEach((v, i) => { parentMonths[i] += v; });
+      for (const cat of [parent, ...subs]) {
+        const name = fullName(parent.name, cat === parent ? '' : cat.name);
+        const b = budgets.find(x => x.categoryId === cat.id);
+        const months = cat === parent ? parentMonths : own.get(cat.id) ?? new Array(24).fill(0);
+        sec.categories.push({ parent: parent.name, sub: cat === parent ? '' : cat.name, mandatory: !!b?.mandatory, dueDay: b?.dueDay });
+        sec.ids.push({ name, id: cat.id });
+        sec.facts.push({ name, isSub: cat !== parent, months });
+        // Lines: every top-level category, and subcategories that have a budget.
+        if (cat !== parent && !b) continue;
+        let line: PlanLine;
+        if (b) {
+          const planned = b.period === 'monthly' && planMonths.some(m => typeof b.months?.[m] === 'number');
+          const base = b.period === 'yearly' ? Math.round(b.limit / 12) : b.limit;
+          line = planned
+            ? { name, method: 'manual', values: planMonths.map(m => typeof b.months?.[m] === 'number' ? b.months![m] : base) }
+            : { name, method: 'fixed', amount: base };
+        } else line = { name, method: avg6(months) > 0 ? 'avg6' : 'manual' };
+        sec.lines.push(line);
+      }
+    }
+    return sec;
+  };
+
+  const bytes = buildBudgetPlan({
+    currency: settings.currency,
+    start: planMonths[0],
+    count: 12,
+    rounding: BIG_UNIT.has(settings.currency) ? 100 : 10,
+    factMonths,
+    expense: section(getExpenseCategories()),
+    income: section(getIncomeCategories()),
+    generatedAt: format(now, 'dd.MM.yyyy HH:mm'),
   });
-  await saveBinary(bytes, tr('Money_Control_шаблон_бюджета.xlsx'));
+  await saveBinary(bytes, tr('Конструктор_бюджета_{v0}.xlsx', { v0: format(now, 'yyyy-MM-dd') }));
+}
+
+type Kind = 'income' | 'expense';
+const lower = (s: string) => s.trim().toLowerCase();
+
+/** The app category of a plan line: by its id from the file, otherwise by name. */
+function resolveCategory(line: ParsedLine, kind: Kind): string | null {
+  if (line.id) {
+    const c = getCategoryById(line.id);
+    if (c && !c.hidden && c.type === kind) return c.id;
+  }
+  const all = kind === 'income' ? getIncomeCategories() : getExpenseCategories();
+  const parent = all.find(c => !c.parentId && lower(c.name) === lower(line.parent));
+  if (!parent) return null;
+  if (!line.sub) return parent.id;
+  return all.find(c => c.parentId === parent.id && lower(c.name) === lower(line.sub))?.id ?? null;
+}
+
+export type PlanApplyMode = 'replace' | 'onlyNew';
+
+export interface PlanPreview {
+  months: string[];
+  income: number[];          // planned income by month
+  expense: number[];         // planned spending by month (subcategories inside a planned parent left out)
+  mandatory: number;         // mandatory payments over the period
+  lines: number;             // categories with a plan
+  updates: number;           // of them already budgeted in the app
+  newCategories: string[];
+  problems: string[];
+}
+
+export function previewBudgetPlan(plan: ParsedPlan): PlanPreview {
+  const p: PlanPreview = {
+    months: plan.months, income: plan.months.map(() => 0), expense: plan.months.map(() => 0),
+    mandatory: 0, lines: 0, updates: 0, newCategories: [], problems: plan.problems,
+  };
+  const budgets = useBudgetsStore.getState().budgets;
+  for (const kind of ['income', 'expense'] as Kind[]) {
+    const lines = plan[kind];
+    for (const l of lines) {
+      if (!l.values.some(v => v > 0)) continue;
+      p.lines++;
+      const id = resolveCategory(l, kind);
+      if (!id) p.newCategories.push(l.name);
+      else if (budgets.some(b => b.categoryId === id)) p.updates++;
+      // A subcategory inside a planned parent is part of the parent's amount.
+      const inside = !!l.sub && lines.some(o => !o.sub && lower(o.parent) === lower(l.parent) && o.values.some(v => v > 0));
+      if (inside) continue;
+      l.values.forEach((v, i) => { (kind === 'income' ? p.income : p.expense)[i] += v; });
+      if (kind === 'expense' && l.mandatory) p.mandatory += l.values.reduce((s, v) => s + v, 0);
+    }
+  }
+  return p;
+}
+
+export interface PlanApplyResult { added: number; updated: number; created: number; skipped: number }
+
+/** Writes the plan into the app: monthly amounts on budgets, new categories, mandatory payments. */
+export function applyBudgetPlan(plan: ParsedPlan, mode: PlanApplyMode): PlanApplyResult {
+  const res: PlanApplyResult = { added: 0, updated: 0, created: 0, skipped: 0 };
+  const cats = useCategoriesStore.getState();
+  const store = useBudgetsStore.getState();
+  const PALETTE = ['#5C98C8', '#65B872', '#CB964C', '#9F53AC', '#D0785C', '#39B5C5', '#C15B7E', '#8980D3'];
+  for (const kind of ['income', 'expense'] as Kind[]) {
+    for (const line of plan[kind]) {
+      const hasPlan = line.values.some(v => v > 0);
+      let id = resolveCategory(line, kind);
+      if (!id) {
+        if (!hasPlan) { res.skipped++; continue; }
+        const all = kind === 'income' ? getIncomeCategories() : getExpenseCategories();
+        let parent = all.find(c => !c.parentId && lower(c.name) === lower(line.parent));
+        if (!parent) {
+          const pid = cats.add({ name: line.parent.trim(), type: kind, icon: 'label', color: PALETTE[res.created % PALETTE.length], isCustom: true, sortOrder: 999 });
+          res.created++;
+          parent = getCategoryById(pid);
+          id = pid;
+        }
+        if (line.sub && parent) {
+          id = cats.add({ name: line.sub.trim(), type: kind, parentId: parent.id, icon: 'label', color: parent.color, isCustom: true, sortOrder: 999 });
+          res.created++;
+        }
+        if (!id) { res.skipped++; continue; }
+      }
+      const existing = useBudgetsStore.getState().budgets.find(b => b.categoryId === id);
+      if (existing && mode === 'onlyNew') { res.skipped++; continue; }
+      if (!existing && !hasPlan) { res.skipped++; continue; }
+      const months: Record<string, number> = { ...(existing?.months ?? {}) };
+      plan.months.forEach((m, i) => { months[m] = Math.round(line.values[i] * 100) / 100; });
+      const mandatory = kind === 'expense' ? !!line.mandatory : undefined;
+      const dueDay = kind === 'expense' && line.mandatory ? line.dueDay : undefined;
+      if (existing) {
+        store.update(existing.id, {
+          months,
+          period: 'monthly',
+          limit: existing.period === 'yearly' ? Math.round(existing.limit / 12) : existing.limit,
+          mandatory, dueDay,
+        });
+        res.updated++;
+      } else {
+        store.add({ categoryId: id, limit: 0, period: 'monthly', rollover: false, months, mandatory, dueDay });
+        res.added++;
+      }
+    }
+  }
+  return res;
 }
 
 export interface BudgetImportResult { added: number; updated: number; removed: number; skipped: number; problems: string[] }
@@ -104,6 +264,8 @@ export function applyBudgetRows(rows: BudgetRow[]): BudgetImportResult {
       if (existing) { store.remove(existing.id); result.removed++; } else result.skipped++;
       continue;
     }
+    // Weekly budgets are gone: an old template's weekly limit becomes a monthly one.
+    if (row.period === 'weekly') { row.limit = Math.round((row.limit * 52) / 12); row.period = 'monthly'; }
     if (existing) {
       if (existing.limit !== row.limit || existing.period !== row.period || existing.rollover !== row.rollover) {
         store.update(existing.id, { limit: row.limit, period: row.period, rollover: row.rollover });

@@ -82,7 +82,7 @@ export function MoreScreen() {
   const DATA_ITEMS = [
     { key: 'backup', icon: 'backup', label: tr('Резервная копия'), desc: tr('Сохранить все операции и счета в файл JSON') },
     { key: 'export', icon: 'file-download', label: tr('Выгрузка в Excel'), desc: tr('Операции с фильтрами и дашборд факт/бюджет') },
-    { key: 'import', icon: 'file-upload', label: tr('Импорт'), desc: tr('Бюджет из Excel-шаблона, операции из JSON') },
+    { key: 'import', icon: 'file-upload', label: tr('Импорт'), desc: tr('Конструктор бюджета в Excel, операции из JSON') },
   ];
 
   // PIN, biometrics and reminders need the phone: the desktop (web) build has none of them.

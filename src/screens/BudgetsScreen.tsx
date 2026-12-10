@@ -11,6 +11,7 @@ import { useBudgetsStore } from '../store/useBudgetsStore';
 import { useTransactionsStore } from '../store/useTransactionsStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { BudgetCard } from '../components/BudgetCard';
+import { budgetLimit, budgetActive } from '../utils/budgetPlan';
 import { isIncomeCategory } from '../data/categories';
 import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
@@ -49,19 +50,20 @@ export function BudgetsScreen() {
   const now = new Date();
 
   const allStats = useMemo(() => {
-    return budgets.map(b => {
+    // A budget loaded from the plan only for other months has nothing this month.
+    return budgets.filter(b => budgetActive(b, now) || !b.months).map(b => {
       const { start, end } = getBudgetPeriodRange(b, now);
       const spent = getCategoryTotal(b.categoryId, start, end);
-      return { budget: b, spent, income: isIncomeCategory(b.categoryId) };
+      return { budget: b, spent, limit: budgetLimit(b, now), income: isIncomeCategory(b.categoryId) };
     });
   }, [budgets, now]);
   // Spending limits and income plans are listed apart; the summary is about spending.
   const budgetStats = allStats.filter(s => !s.income);
   const incomeStats = allStats.filter(s => s.income);
 
-  const totalLimit = budgetStats.reduce((s, b) => s + b.budget.limit, 0);
+  const totalLimit = budgetStats.reduce((s, b) => s + b.limit, 0);
   const totalSpent = budgetStats.reduce((s, bs) => s + bs.spent, 0);
-  const planIncome = incomeStats.reduce((s, b) => s + b.budget.limit, 0);
+  const planIncome = incomeStats.reduce((s, b) => s + b.limit, 0);
   const gotIncome = incomeStats.reduce((s, b) => s + b.spent, 0);
   const totalPercent = totalLimit > 0 ? Math.min(totalSpent / totalLimit, 1) : 0;
 
@@ -150,11 +152,12 @@ export function BudgetsScreen() {
         ) : (
           <View style={styles.list}>
             {budgetStats.length > 0 && incomeStats.length > 0 && <Text style={styles.section}>{tr('РАСХОДЫ')}</Text>}
-            {budgetStats.map(({ budget, spent }) => (
+            {budgetStats.map(({ budget, spent, limit }) => (
               <BudgetCard
                 key={budget.id}
                 budget={budget}
                 spent={spent}
+                limit={limit}
                 onPress={() => navigation.navigate('EditBudget', { budgetId: budget.id })}
               />
             ))}
@@ -164,11 +167,12 @@ export function BudgetsScreen() {
                   <Text style={styles.section}>{tr('ДОХОДЫ')}</Text>
                   <Text style={styles.sectionValue}>{formatAmount(gotIncome, settings)} {tr('из')} {formatAmount(planIncome, settings)}</Text>
                 </View>
-                {incomeStats.map(({ budget, spent }) => (
+                {incomeStats.map(({ budget, spent, limit }) => (
                   <BudgetCard
                     key={budget.id}
                     budget={budget}
                     spent={spent}
+                    limit={limit}
                     onPress={() => navigation.navigate('EditBudget', { budgetId: budget.id })}
                   />
                 ))}

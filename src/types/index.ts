@@ -100,6 +100,8 @@ export interface Budget {
   mandatory?: boolean;
   /** For a mandatory payment: the day of the month it is due (1–31). */
   dueDay?: number;
+  /** Amounts by month from the Excel budget plan, 'YYYY-MM' → amount; other months use `limit`. */
+  months?: Record<string, number>;
   createdAt: string;
   updatedAt?: number;
 }

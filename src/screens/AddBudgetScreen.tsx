@@ -17,7 +17,6 @@ import { useColors, ColorPalette } from '../theme/ThemeContext';
 type RouteProps = RouteProp<RootStackParamList, 'EditBudget'>;
 
 const PERIODS: { value: BudgetPeriod; label: string }[] = [
-  { value: 'weekly', label: 'Неделя' },
   { value: 'monthly', label: 'Месяц' },
   { value: 'yearly', label: 'Год' },
 ];
@@ -78,6 +77,8 @@ export function AddBudgetScreen() {
       // A mandatory payment is monthly: its limit is the amount, due on the given day.
       mandatory: kind === 'expense' && mandatory && period === 'monthly',
       dueDay: kind === 'expense' && mandatory && period === 'monthly' && dueDay >= 1 ? dueDay : undefined,
+      // A budget saved in the app has one amount for every month: a plan by months is replaced.
+      months: undefined,
     };
     if (existing) updateBudget(editId!, data);
     else addBudget(data);
@@ -183,6 +184,11 @@ export function AddBudgetScreen() {
             placeholder={tr('Введите сумму...')}
             placeholderTextColor={colors.textTertiary}
           />
+          {!!existing?.months && Object.keys(existing.months).length > 0 && (
+            <Text style={{ fontSize: 12, color: colors.warning, marginTop: 6 }}>
+              {tr('Для этой категории загружен план по месяцам из Excel. После сохранения здесь сумма станет одной для всех месяцев.')}
+            </Text>
+          )}
         </View>
 
         {/* Period */}

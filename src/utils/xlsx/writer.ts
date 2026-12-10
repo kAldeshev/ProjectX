@@ -1,5 +1,5 @@
 // A small .xlsx writer: sheets with values, formulas and styles, merged cells, frozen panes, filters,
-// drop-down lists, conditional formatting and native Excel charts. Pure TypeScript plus fflate for the
+// drop-down lists and input checks, cell notes (comments), conditional formatting and native Excel charts. Pure TypeScript plus fflate for the
 // zip, so it runs the same on the phone, on the desktop and in Node.
 import { zipSync, strToU8 } from 'fflate';
 
@@ -146,10 +146,15 @@ export class Sheet {
   merges: string[] = [];
   freeze?: { col: number; row: number };
   autoFilter?: string;
-  validations: { sqref: string; list: string; prompt?: string }[] = [];
+  /** Input checks: a drop-down list, or a number/date range; prompt shows when the cell is selected. */
+  validations: Validation[] = [];
+  /** Notes (classic comments) by cell, shown on hover with a red corner mark. */
+  notes = new Map<string, { col: number; row: number; title?: string; text: string }>();
   conditional: { sqref: string; rules: string[] }[] = [];
   charts: ChartSpec[] = [];
   hidden = false;
+  /** Protects the sheet from changes (no password). */
+  protect = false;
   tabColor?: string;
   gridLines = true;
   /** Columns hidden from view (zero-based). */
@@ -178,6 +183,10 @@ export class Sheet {
     }
     return this;
   }
+  note(col: number, row: number, text: string, title?: string): this {
+    this.notes.set(ref(col, row), { col, row, text, title });
+    return this;
+  }
   merge(c1: number, r1: number, c2: number, r2: number): this {
     this.merges.push(range(c1, r1, c2, r2, false));
     return this;
@@ -200,7 +209,7 @@ export class Sheet {
     return this.addRule(sqref, `<cfRule type="expression" dxfId="${dxfId}" priority="PRIORITY"><formula>${esc(formula)}</formula></cfRule>`);
   }
 
-  xml(drawingRelId?: string): string {
+  xml(drawingRelId?: string, legacyRelId?: string): string {
     const rows = [...this.cells.keys()].sort((a, b) => a - b);
     let maxCol = 0;
     const body = rows.map(r => {
@@ -237,17 +246,64 @@ export class Sheet {
     const merges = this.merges.length ? `<mergeCells count="${this.merges.length}">${this.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
     const cf = this.conditional.map(c => `<conditionalFormatting sqref="${c.sqref}">${c.rules.join('')}</conditionalFormatting>`).join('');
     const dv = this.validations.length
-      ? `<dataValidations count="${this.validations.length}">${this.validations.map(v =>
-        `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1"${v.prompt ? ` promptTitle="" prompt="${esc(v.prompt)}"` : ''} sqref="${v.sqref}"><formula1>${esc(v.list)}</formula1></dataValidation>`).join('')}</dataValidations>`
+      ? `<dataValidations count="${this.validations.length}">${this.validations.map(v => {
+        const type = v.type ?? 'list';
+        const op = type !== 'list' && v.operator ? ` operator="${v.operator}"` : '';
+        const f1 = type === 'list' ? v.list ?? '' : v.f1 ?? '';
+        const err = v.error ? ` errorStyle="${v.errorStyle ?? 'stop'}" errorTitle="${esc(v.errorTitle ?? '')}" error="${esc(v.error)}"` : '';
+        return `<dataValidation type="${type}"${op} allowBlank="1" showInputMessage="1" showErrorMessage="1"${err}` +
+          `${v.prompt ? ` promptTitle="${esc((v.promptTitle ?? '').slice(0, 32))}" prompt="${esc(v.prompt.slice(0, 255))}"` : ''} sqref="${v.sqref}">` +
+          `<formula1>${esc(f1)}</formula1>${v.f2 !== undefined ? `<formula2>${esc(v.f2)}</formula2>` : ''}</dataValidation>`;
+      }).join('')}</dataValidations>`
       : '';
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
       `<sheetPr>${this.tabColor ? `<tabColor rgb="FF${this.tabColor}"/>` : ''}</sheetPr>` +
       `<dimension ref="A1:${ref(Math.max(maxCol, 0), lastRow)}"/>${views}<sheetFormatPr defaultRowHeight="15"/>${cols}` +
-      `<sheetData>${body}</sheetData>${this.autoFilter ? `<autoFilter ref="${this.autoFilter}"/>` : ''}${merges}${cf}${dv}` +
+      `<sheetData>${body}</sheetData>${this.protect ? '<sheetProtection sheet="1" objects="1" scenarios="1"/>' : ''}${this.autoFilter ? `<autoFilter ref="${this.autoFilter}"/>` : ''}${merges}${cf}${dv}` +
       `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>` +
-      `${drawingRelId ? `<drawing r:id="${drawingRelId}"/>` : ''}</worksheet>`;
+      `${drawingRelId ? `<drawing r:id="${drawingRelId}"/>` : ''}${legacyRelId ? `<legacyDrawing r:id="${legacyRelId}"/>` : ''}</worksheet>`;
   }
+}
+
+export interface Validation {
+  sqref: string;
+  type?: 'list' | 'decimal' | 'whole' | 'date';
+  /** For a list: the source range or a quoted, comma-separated list. */
+  list?: string;
+  operator?: 'between' | 'greaterThanOrEqual' | 'lessThanOrEqual';
+  f1?: string;
+  f2?: string;
+  promptTitle?: string;
+  prompt?: string;
+  errorTitle?: string;
+  error?: string;
+  errorStyle?: 'stop' | 'warning' | 'information';
+}
+
+function commentsXml(notes: { col: number; row: number; title?: string; text: string }[]): string {
+  const run = (t: string, bold: boolean) =>
+    `<r><rPr>${bold ? '<b/>' : ''}<sz val="9"/><color rgb="FF1F2937"/><rFont val="Calibri"/><family val="2"/></rPr><t xml:space="preserve">${esc(t)}</t></r>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Budget</author></authors><commentList>` +
+    notes.map(n => `<comment ref="${ref(n.col, n.row)}" authorId="0"><text>${n.title ? run(n.title + '\n', true) : ''}${run(n.text, false)}</text></comment>`).join('') +
+    `</commentList></comments>`;
+}
+
+function vmlXml(notes: { col: number; row: number; text: string }[], sheetNo: number): string {
+  const shapes = notes.map((n, i) => {
+    const lines = Math.min(14, Math.max(3, Math.ceil(n.text.length / 38) + 1));
+    return `<v:shape id="_x0000_s${sheetNo * 1024 + i + 1}" type="#_x0000_t202" style="position:absolute;margin-left:80pt;margin-top:2pt;width:220pt;height:${lines * 13}pt;z-index:${i + 1};visibility:hidden" fillcolor="#FFFBEB" strokecolor="#F59E0B" o:insetmode="auto">` +
+      `<v:fill color2="#FFFBEB"/><v:shadow on="t" color="black" obscured="t"/><v:path o:connecttype="none"/>` +
+      `<v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox>` +
+      `<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/>` +
+      `<x:Anchor>${n.col + 1}, 15, ${Math.max(0, n.row - 1)}, 2, ${n.col + 5}, 15, ${n.row + lines}, 4</x:Anchor>` +
+      `<x:AutoFill>False</x:AutoFill><x:Row>${n.row}</x:Row><x:Column>${n.col}</x:Column></x:ClientData></v:shape>`;
+  }).join('');
+  return `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">` +
+    `<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${sheetNo}"/></o:shapelayout>` +
+    `<v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>` +
+    `${shapes}</xml>`;
 }
 
 const AX_CAT = 50010;
@@ -355,9 +411,11 @@ export class Workbook {
     this.sheets.forEach((sheet, i) => {
       const n = i + 1;
       let drawingRel: string | undefined;
+      let legacyRel: string | undefined;
+      const sheetRels: string[] = [];
       if (sheet.charts.length) {
         drawingRel = 'rId1';
-        put(`xl/worksheets/_rels/sheet${n}.xml.rels`, rels([rel('rId1', 'drawing', `../drawings/drawing${n}.xml`)]));
+        sheetRels.push(rel('rId1', 'drawing', `../drawings/drawing${n}.xml`));
         put(`xl/drawings/drawing${n}.xml`, drawingXml(sheet.charts, chartNo + 1));
         overrides.push(`<Override PartName="/xl/drawings/drawing${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
         const chartRels: string[] = [];
@@ -369,7 +427,16 @@ export class Workbook {
         });
         put(`xl/drawings/_rels/drawing${n}.xml.rels`, rels(chartRels));
       }
-      put(`xl/worksheets/sheet${n}.xml`, sheet.xml(drawingRel));
+      if (sheet.notes.size) {
+        const notes = [...sheet.notes.values()];
+        put(`xl/comments${n}.xml`, commentsXml(notes));
+        put(`xl/drawings/vmlDrawing${n}.vml`, vmlXml(notes, n));
+        overrides.push(`<Override PartName="/xl/comments${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>`);
+        legacyRel = 'rId3';
+        sheetRels.push(rel('rId2', 'comments', `../comments${n}.xml`), rel('rId3', 'vmlDrawing', `../drawings/vmlDrawing${n}.vml`));
+      }
+      if (sheetRels.length) put(`xl/worksheets/_rels/sheet${n}.xml.rels`, rels(sheetRels));
+      put(`xl/worksheets/sheet${n}.xml`, sheet.xml(drawingRel, legacyRel));
       overrides.push(`<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
     });
 
@@ -392,6 +459,7 @@ export class Workbook {
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
       `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
       `<Default Extension="xml" ContentType="application/xml"/>` +
+      `<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>` +
       `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
       `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
       `${overrides.join('')}</Types>`);

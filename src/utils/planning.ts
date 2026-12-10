@@ -1,3 +1,4 @@
+import { budgetLimit } from './budgetPlan';
 import { toMain } from './currency';
 import { Account, AppSettings, Budget, Transaction } from '../types';
 import { getCategoryById, isIncomeCategory } from '../data/categories';
@@ -95,7 +96,7 @@ export function upcomingMandatory(budgets: Budget[], transactions: Transaction[]
       }
       if (date >= until) continue;
       const paid = Math.max(0, categorySpent(transactions, b.categoryId, monthStart, monthEnd));
-      const amount = b.limit - paid;
+      const amount = budgetLimit(b, monthStart) - paid;
       if (amount <= 0.5) continue;
       out.push({ budget: b, name: getCategoryById(b.categoryId)?.name ?? tr('Платёж'), date, amount, overdue });
     }
@@ -105,10 +106,10 @@ export function upcomingMandatory(budgets: Budget[], transactions: Transaction[]
 }
 
 /** The month's total limit: the one set by hand, otherwise the budgets added up. */
-export function monthlyLimit(settings: AppSettings, budgets: Budget[]): number {
+export function monthlyLimit(settings: AppSettings, budgets: Budget[], date = new Date()): number {
   if (settings.monthlyLimit && settings.monthlyLimit > 0) return settings.monthlyLimit;
   // Only spending budgets make up the limit; income budgets are a plan of what comes in.
-  return budgets.filter(b => !isIncomeCategory(b.categoryId)).reduce((s, b) => s + (b.period === 'monthly' ? b.limit : b.period === 'weekly' ? b.limit * 4.35 : b.limit / 12), 0);
+  return budgets.filter(b => !isIncomeCategory(b.categoryId)).reduce((s, b) => s + (b.period === 'yearly' ? b.limit / 12 : budgetLimit(b, date)), 0);
 }
 
 /** Categories (and their subcategories) of the mandatory payments. */
@@ -178,7 +179,7 @@ export function monthOverview(
     return t.type === 'expense' && d >= monthStart && d <= monthEnd;
   });
   const spent = monthTx.reduce((s, t) => s + signedAmount(t), 0);
-  const limit = monthlyLimit(settings, budgets);
+  const limit = monthlyLimit(settings, budgets, today);
 
   const nextIncome = nextIncomeDate(settings.incomeDays, today);
   const until = nextIncome ?? nextMonth;

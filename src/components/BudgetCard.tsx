@@ -13,10 +13,12 @@ import { useSettingsStore } from '../store/useSettingsStore';
 interface Props {
   budget: Budget;
   spent: number;
+  /** The month's limit (a plan by months may differ from budget.limit). */
+  limit?: number;
   onPress?: () => void;
 }
 
-export function BudgetCard({ budget, spent, onPress }: Props) {
+export function BudgetCard({ budget, spent, limit: monthLimit, onPress }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const settings = useSettingsStore(s => s.settings);
@@ -24,8 +26,9 @@ export function BudgetCard({ budget, spent, onPress }: Props) {
 
   // An income budget is a plan: getting more than planned is good, so its colours run the other way.
   const income = category?.type === 'income';
-  const percent = budget.limit > 0 ? Math.min(spent / budget.limit, 1) : 0;
-  const remaining = budget.limit - spent;
+  const limit = monthLimit ?? budget.limit;
+  const percent = limit > 0 ? Math.min(spent / limit, 1) : 0;
+  const remaining = limit - spent;
   const isOver = !income && remaining < 0;
 
   const barColor = income
@@ -34,7 +37,8 @@ export function BudgetCard({ budget, spent, onPress }: Props) {
 
   const periodLabel = budget.mandatory
     ? tr('Обязательный платёж{v0}', { v0: budget.dueDay ? tr(' · до {dueDay}-го', { dueDay: budget.dueDay }) : '' })
-    : { weekly: tr('Нед.'), monthly: tr('Мес.'), yearly: tr('Год') }[budget.period];
+    : budget.months && Object.keys(budget.months).length ? tr('Мес. · план по месяцам')
+    : { weekly: tr('Мес.'), monthly: tr('Мес.'), yearly: tr('Год') }[budget.period];
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.8}>
@@ -52,7 +56,7 @@ export function BudgetCard({ budget, spent, onPress }: Props) {
           <Text style={[styles.spent, { color: isOver ? colors.expense : income ? colors.income : colors.text }]}>
             {formatAmount(spent, settings)}
           </Text>
-          <Text style={styles.limit}>/ {formatAmount(budget.limit, settings)}</Text>
+          <Text style={styles.limit}>/ {formatAmount(limit, settings)}</Text>
         </View>
       </View>
 

@@ -1,5 +1,5 @@
 ﻿import React, { useMemo, useState } from 'react';
-import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet, Modal } from 'react-native';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
@@ -13,7 +13,11 @@ import { ActivityIndicator } from 'react-native';
 import { pickExcelFile } from '../utils/files';
 import { readSheet } from '../utils/xlsx/reader';
 import { parseBudgetRows } from '../utils/report/budgetTemplate';
-import { downloadBudgetTemplate, applyBudgetRows } from '../utils/report/appReport';
+import { downloadBudgetPlan, applyBudgetRows, previewBudgetPlan, applyBudgetPlan, PlanPreview, PlanApplyMode } from '../utils/report/appReport';
+import { isBudgetPlan, parseBudgetPlan, ParsedPlan } from '../utils/report/budgetPlan';
+import { formatMonthYear } from '../utils/dateUtils';
+import { formatAmount } from '../utils/formatters';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { Account } from '../types';
 import { pickTextFile } from '../utils/files';
@@ -27,6 +31,23 @@ export function ImportScreen() {
   const [preview, setPreview] = useState<any>(null);
   const [error, setError] = useState('');
   const [budgetBusy, setBudgetBusy] = useState<'template' | 'import' | null>(null);
+  const [plan, setPlan] = useState<{ parsed: ParsedPlan; preview: PlanPreview } | null>(null);
+  const [planMode, setPlanMode] = useState<PlanApplyMode>('replace');
+  const settings = useSettingsStore(s => s.settings);
+  const money = (v: number) => formatAmount(Math.round(v), settings);
+  const monthTitle = (key: string) => formatMonthYear(new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1));
+
+  const applyPlan = () => {
+    if (!plan) return;
+    const r = applyBudgetPlan(plan.parsed, planMode);
+    setPlan(null);
+    Alert.alert(tr('Бюджет загружен'), [
+      tr('Новых бюджетов: {v0}', { v0: r.added }),
+      tr('Обновлено бюджетов: {v0}', { v0: r.updated }),
+      r.created ? tr('Создано категорий: {v0}', { v0: r.created }) : '',
+      r.skipped ? tr('Пропущено строк: {v0}', { v0: r.skipped }) : '',
+    ].filter(Boolean).join(String.fromCharCode(10)));
+  };
 
   const addTransaction = useTransactionsStore(s => s.add);
   const transactions = useTransactionsStore(s => s.transactions);
@@ -159,7 +180,7 @@ export function ImportScreen() {
 
   const handleTemplate = async () => {
     setBudgetBusy('template');
-    try { await downloadBudgetTemplate(); }
+    try { await downloadBudgetPlan(); }
     catch (e: any) { Alert.alert(tr('Не удалось создать шаблон'), e?.message ?? String(e)); }
     finally { setBudgetBusy(null); }
   };
@@ -169,6 +190,12 @@ export function ImportScreen() {
     try {
       const file = await pickExcelFile();
       if (!file) return;
+      if (isBudgetPlan(file.bytes)) {
+        const parsed = parseBudgetPlan(file.bytes);
+        setPlanMode('replace');
+        setPlan({ parsed, preview: previewBudgetPlan(parsed) });
+        return;
+      }
       const rows = parseBudgetRows(readSheet(file.bytes, 'Бюджет'));
       const r = applyBudgetRows(rows);
       const lines = [
@@ -198,16 +225,15 @@ export function ImportScreen() {
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <MaterialIcons name="table-chart" size={22} color={colors.success} />
-            <Text style={styles.cardTitle}>{tr('Бюджет из Excel')}</Text>
+            <Text style={styles.cardTitle}>{tr('Конструктор бюджета в Excel')}</Text>
           </View>
           <Text style={styles.cardText}>
-            {tr('Скачайте шаблон — в нём уже есть ваши категории и текущие бюджеты. Впишите лимиты (месяц, неделя или год,')}
-            {tr('можно и для подкатегорий), сохраните файл и загрузите его сюда. Существующие бюджеты обновятся, лимит 0 удаляет бюджет.')}
+            {tr('Скачайте файл: в нём ваши категории, текущие бюджеты и история за 24 месяца. Составьте план доходов и расходов по месяцам (до года вперёд) — средние и прошлый год подскажут суммы. Сохраните файл и загрузите его сюда: перед применением покажем, что изменится.')}
           </Text>
           <View style={styles.btnRow}>
             <TouchableOpacity style={[styles.btn, styles.btnOutline]} onPress={handleTemplate} disabled={!!budgetBusy}>
               {budgetBusy === 'template' ? <ActivityIndicator color={colors.primary} /> : (
-                <Text style={styles.btnOutlineText} numberOfLines={1} adjustsFontSizeToFit>{tr('Скачать шаблон')}</Text>
+                <Text style={styles.btnOutlineText} numberOfLines={1} adjustsFontSizeToFit>{tr('Скачать файл')}</Text>
               )}
             </TouchableOpacity>
             <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={handleBudgetImport} disabled={!!budgetBusy}>
@@ -268,6 +294,59 @@ export function ImportScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <Modal visible={!!plan} transparent animationType="fade" onRequestClose={() => setPlan(null)}>
+        <View style={styles.overlay}>
+          {plan && (() => {
+            const p = plan.preview;
+            const inc = p.income.reduce((s, v) => s + v, 0);
+            const exp = p.expense.reduce((s, v) => s + v, 0);
+            const n = p.months.length || 1;
+            return (
+              <View style={styles.sheet}>
+                <Text style={styles.sheetTitle}>{tr('Загрузить бюджет?')}</Text>
+                <Text style={styles.cardText}>
+                  {p.months.length > 1 ? `${monthTitle(p.months[0])} — ${monthTitle(p.months[p.months.length - 1])}` : monthTitle(p.months[0])}
+                  {' · '}{tr('{v0} мес.', { v0: p.months.length })}
+                </Text>
+                <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: spacing.sm }}>
+                  <View style={styles.planRow}><Text style={styles.planLabel}>{tr('Доходы в месяц')}</Text><Text style={[styles.planValue, { color: colors.income }]}>{money(inc / n)}</Text></View>
+                  <View style={styles.planRow}><Text style={styles.planLabel}>{tr('Расходы в месяц')}</Text><Text style={[styles.planValue, { color: colors.expense }]}>{money(exp / n)}</Text></View>
+                  {p.mandatory > 0 && <View style={styles.planRow}><Text style={styles.planLabel}>{tr('в т. ч. обязательные')}</Text><Text style={styles.planValue}>{money(p.mandatory / n)}</Text></View>}
+                  <View style={styles.planRow}><Text style={styles.planLabel}>{tr('Остаётся в месяц')}</Text><Text style={[styles.planValue, { color: inc - exp >= 0 ? colors.success : colors.expense }]}>{money((inc - exp) / n)}</Text></View>
+                  <View style={styles.planDivider} />
+                  <Text style={styles.cardText}>{tr('Категорий с планом: {v0}, из них уже с бюджетом: {v1}', { v0: p.lines, v1: p.updates })}</Text>
+                  {p.newCategories.length > 0 && (
+                    <Text style={styles.cardText}>{tr('Будут созданы категории: {v0}', { v0: p.newCategories.join(', ') })}</Text>
+                  )}
+                  {p.problems.map((t, i) => <Text key={i} style={[styles.cardText, { color: colors.warning }]}>{t}</Text>)}
+                  <View style={styles.planDivider} />
+                  {([
+                    ['replace', tr('Заменить план на эти месяцы'), tr('Бюджеты категорий из файла получат суммы по месяцам; другие месяцы не меняются.')],
+                    ['onlyNew', tr('Только категории без бюджета'), tr('Существующие бюджеты останутся как есть.')],
+                  ] as [PlanApplyMode, string, string][]).map(([m, title, sub]) => (
+                    <TouchableOpacity key={m} style={styles.modeRow} onPress={() => setPlanMode(m)} activeOpacity={0.7}>
+                      <MaterialIcons name={planMode === m ? 'radio-button-checked' : 'radio-button-unchecked'} size={22} color={planMode === m ? colors.primary : colors.textTertiary} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.modeTitle}>{title}</Text>
+                        <Text style={styles.modeSub}>{sub}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <View style={styles.btnRow}>
+                  <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={() => setPlan(null)}>
+                    <Text style={styles.btnSecondaryText}>{tr('Отмена')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.btn, styles.btnPrimary, !p.lines && styles.btnDisabled]} onPress={applyPlan} disabled={!p.lines}>
+                    <Text style={styles.btnPrimaryText}>{tr('Применить')}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })()}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -302,5 +381,15 @@ function makeStyles(colors: ColorPalette) {
   cardTitle: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
   cardText: { fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: 20 },
   subTitle: { ...T.sectionHeader, color: colors.textSecondary, marginTop: spacing.md },
+  overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', padding: spacing.lg },
+  sheet: { backgroundColor: colors.bg, borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
+  sheetTitle: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
+  planRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  planLabel: { fontSize: fontSize.md, color: colors.textSecondary },
+  planValue: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
+  planDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.xs },
+  modeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingVertical: spacing.xs },
+  modeTitle: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  modeSub: { fontSize: fontSize.sm, color: colors.textSecondary, marginTop: 2 },
 });
 }

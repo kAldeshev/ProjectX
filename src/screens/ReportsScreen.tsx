@@ -456,6 +456,25 @@ export function ReportsScreen() {
 
       <Modal visible={drill !== null} transparent animationType="slide" onRequestClose={() => setDrill(null)}>
         <TouchableOpacity style={styles.catModalOverlay} onPress={() => setDrill(null)} activeOpacity={1}>
+            {/* Right above the sheet: the period can be changed without closing the list. */}
+            <View style={[styles.drillPeriod, sheetWidth]} onStartShouldSetResponder={() => true}>
+              <TouchableOpacity hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: subMonths(drill.month, 1) }) : navigate(-1)}>
+                <MaterialIcons name="chevron-left" size={32} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.titleBtn} onPress={() => drill?.month ? setDrillMonthPicker(true) : openTitle()}>
+                <Text style={styles.drillTitle}>{drill?.month ? formatMonthYearShort(drill.month) : periodTitle}</Text>
+                <MaterialIcons name="arrow-drop-down" size={22} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: addMonths(drill.month, 1) }) : navigate(1)}>
+                <MaterialIcons name="chevron-right" size={32} color="#fff" />
+              </TouchableOpacity>
+              {!drill?.month && (
+                <TouchableOpacity style={styles.drillChip} onPress={() => setPeriodModalVisible(true)}>
+                  <Text style={styles.drillChipText}>{tr(PERIOD_LABELS[period])}</Text>
+                  <MaterialIcons name="arrow-drop-down" size={22} color="#fff" />
+                </TouchableOpacity>
+              )}
+            </View>
           <View style={styles.catModal} onStartShouldSetResponder={() => true}>
             <View style={styles.catModalHeader}>
               <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: drill?.color }} />
@@ -466,25 +485,6 @@ export function ReportsScreen() {
               <TouchableOpacity onPress={() => setDrill(null)}>
                 <MaterialIcons name="close" size={20} color={colors.textSecondary} />
               </TouchableOpacity>
-            </View>
-            {/* The period can be changed here without closing the list. */}
-            <View style={styles.drillPeriod}>
-              <TouchableOpacity hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: subMonths(drill.month, 1) }) : navigate(-1)}>
-                <MaterialIcons name="chevron-left" size={26} color={colors.text} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.titleBtn} onPress={() => drill?.month ? setDrillMonthPicker(true) : openTitle()}>
-                <Text style={styles.drillTitle}>{drill?.month ? formatMonthYearShort(drill.month) : periodTitle}</Text>
-                <MaterialIcons name="arrow-drop-down" size={18} color={colors.textSecondary} />
-              </TouchableOpacity>
-              <TouchableOpacity hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: addMonths(drill.month, 1) }) : navigate(1)}>
-                <MaterialIcons name="chevron-right" size={26} color={colors.text} />
-              </TouchableOpacity>
-              {!drill?.month && (
-                <TouchableOpacity style={styles.periodSelector} onPress={() => setPeriodModalVisible(true)}>
-                  <Text style={styles.periodText}>{tr(PERIOD_LABELS[period])}</Text>
-                  <MaterialIcons name="arrow-drop-down" size={18} color={colors.textSecondary} />
-                </TouchableOpacity>
-              )}
             </View>
             <FlatList
               data={drillTxs}
@@ -621,8 +621,10 @@ function makeStyles(colors: ColorPalette) {
   catAmount: { ...T.subhead, fontWeight: '600', fontVariant: ['tabular-nums'] },
   catModalOverlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
   catModal: { ...sheetWidth, backgroundColor: colors.surface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, maxHeight: '65%' },
-  drillPeriod: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingBottom: spacing.sm },
-  drillTitle: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  drillPeriod: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  drillTitle: { fontSize: fontSize.lg, fontWeight: '700', color: '#fff', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  drillChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.round, borderWidth: 1.5, borderColor: '#fff' },
+  drillChipText: { fontSize: fontSize.md, fontWeight: '600', color: '#fff' },
   catModalHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   catModalTitle: { flex: 1, ...T.headline, color: colors.text },
   catModalAmt: { fontSize: fontSize.md, fontWeight: '700' },
