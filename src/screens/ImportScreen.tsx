@@ -21,7 +21,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { Account } from '../types';
 import { pickTextFile } from '../utils/files';
-import { tr } from '../i18n';
+import { tr, getLang, LANGUAGES } from '../i18n';
 
 export function ImportScreen() {
   const colors = useColors();
@@ -33,6 +33,7 @@ export function ImportScreen() {
   const [budgetBusy, setBudgetBusy] = useState<'template' | 'import' | null>(null);
   const [plan, setPlan] = useState<{ parsed: ParsedPlan; preview: PlanPreview } | null>(null);
   const [planMode, setPlanMode] = useState<PlanApplyMode>('replace');
+  const [langPick, setLangPick] = useState<string | null>(null);
   const settings = useSettingsStore(s => s.settings);
   const money = (v: number) => formatAmount(Math.round(v), settings);
   const monthTitle = (key: string) => formatMonthYear(new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1));
@@ -178,9 +179,10 @@ export function ImportScreen() {
     }
   };
 
-  const handleTemplate = async () => {
+  const handleTemplate = async (lang: string) => {
+    setLangPick(null);
     setBudgetBusy('template');
-    try { await downloadBudgetPlan(); }
+    try { await downloadBudgetPlan(lang); }
     catch (e: any) { Alert.alert(tr('Не удалось создать шаблон'), e?.message ?? String(e)); }
     finally { setBudgetBusy(null); }
   };
@@ -231,7 +233,7 @@ export function ImportScreen() {
             {tr('Скачайте файл: в нём ваши категории, текущие бюджеты и история за 24 месяца. Составьте план доходов и расходов по месяцам (до года вперёд) — средние и прошлый год подскажут суммы. Сохраните файл и загрузите его сюда: перед применением покажем, что изменится.')}
           </Text>
           <View style={styles.btnRow}>
-            <TouchableOpacity style={[styles.btn, styles.btnOutline]} onPress={handleTemplate} disabled={!!budgetBusy}>
+            <TouchableOpacity style={[styles.btn, styles.btnOutline]} onPress={() => setLangPick(getLang())} disabled={!!budgetBusy}>
               {budgetBusy === 'template' ? <ActivityIndicator color={colors.primary} /> : (
                 <Text style={styles.btnOutlineText} numberOfLines={1} adjustsFontSizeToFit>{tr('Скачать файл')}</Text>
               )}
@@ -295,6 +297,29 @@ export function ImportScreen() {
         </View>
       </ScrollView>
 
+      <Modal visible={!!langPick} transparent animationType="fade" onRequestClose={() => setLangPick(null)}>
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>{tr('Язык файла')}</Text>
+            <Text style={styles.cardText}>{tr('На этом языке будут листы, подсказки и гайд. Загрузить обратно можно файл на любом языке.')}</Text>
+            {LANGUAGES.map(l => (
+              <TouchableOpacity key={l.value} style={styles.modeRow} onPress={() => setLangPick(l.value)} activeOpacity={0.7}>
+                <MaterialIcons name={langPick === l.value ? 'radio-button-checked' : 'radio-button-unchecked'} size={22} color={langPick === l.value ? colors.primary : colors.textTertiary} />
+                <Text style={styles.modeTitle}>{l.label}</Text>
+              </TouchableOpacity>
+            ))}
+            <View style={styles.btnRow}>
+              <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={() => setLangPick(null)}>
+                <Text style={styles.btnSecondaryText}>{tr('Отмена')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={() => langPick && handleTemplate(langPick)}>
+                <Text style={styles.btnPrimaryText}>{tr('Скачать')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={!!plan} transparent animationType="fade" onRequestClose={() => setPlan(null)}>
         <View style={styles.overlay}>
           {plan && (() => {
@@ -316,6 +341,9 @@ export function ImportScreen() {
                   <View style={styles.planRow}><Text style={styles.planLabel}>{tr('Остаётся в месяц')}</Text><Text style={[styles.planValue, { color: inc - exp >= 0 ? colors.success : colors.expense }]}>{money((inc - exp) / n)}</Text></View>
                   <View style={styles.planDivider} />
                   <Text style={styles.cardText}>{tr('Категорий с планом: {v0}, из них уже с бюджетом: {v1}', { v0: p.lines, v1: p.updates })}</Text>
+                  {!!plan.parsed.currency && (
+                    <Text style={styles.cardText}>{tr('План составлен в {v0}: суммы пересчитаны в {v1} по курсу из файла.', { v0: plan.parsed.currency, v1: settings.currency })}</Text>
+                  )}
                   {p.newCategories.length > 0 && (
                     <Text style={styles.cardText}>{tr('Будут созданы категории: {v0}', { v0: p.newCategories.join(', ') })}</Text>
                   )}

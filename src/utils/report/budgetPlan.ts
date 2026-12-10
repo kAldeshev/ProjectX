@@ -8,7 +8,7 @@ import { tr } from '../../i18n';
 
 export const SERVICE_SHEET = '_service';
 const MARK = 'MC_BUDGET_PLAN';
-const VERSION = 1;
+const VERSION = 2;
 
 export type PlanMethod = 'manual' | 'avg3' | 'avg6' | 'avg12' | 'lastYear' | 'fixed';
 const METHODS: PlanMethod[] = ['manual', 'avg3', 'avg6', 'avg12', 'lastYear', 'fixed'];
@@ -40,6 +40,9 @@ export interface PlanInput {
   rounding: number;
   /** 24 months 'YYYY-MM', oldest first; the last one is the current, incomplete month. */
   factMonths: string[];
+  /** Currencies offered for the plan, the main one first: label «KZT — Kazakhstani tenge» and
+   *  how many main-currency units one unit is worth. */
+  currencies: { code: string; label: string; factor: number }[];
   expense: PlanSection;
   income: PlanSection;
   generatedAt: string;
@@ -61,10 +64,13 @@ const MONEY = '#,##0;-#,##0;"–"';
 const MONTH_FMT = 'mmm yyyy';
 const MONTHS_COUNT = 12;
 // Budget sheet columns.
-const COL = { cat: 0, must: 1, sum12: 2, avg3: 3, avg6: 4, avg12: 5, method: 6, pct: 7, amount: 8, m0: 9, total: 21, perMonth: 22, vsAvg: 23, inTotal: 24, parent: 25 };
-const HDR = 3;          // header row of the budget, summary and facts sheets
-const CAT0 = 11;        // first category row on the parameters sheet
-const P_START = 3, P_COUNT = 4, P_END = 5, P_ROUND = 6, P_CUR = 7;
+const COL = { cat: 0, must: 1, sum12: 2, avg3: 3, avg6: 4, avg12: 5, method: 6, pct: 7, amount: 8, m0: 9, total: 21, perMonth: 22, vsAvg: 23, inTotal: 24, parent: 25, rank: 26 };
+const HDR = 3;          // header row of the facts sheet
+const BH = 2;           // header row of the budget sheet
+const CAT0 = 10;        // first category row on the parameters sheet
+const P_START = 2, P_COUNT = 3, P_END = 4, P_ROUND = 5, P_CUR = 6;
+/** Where things are in files made by version 1 (1.7.0). */
+const LAYOUT_V1 = { start: 3, count: 4, cat0: 11, bh: 3, cur: -1 };
 
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
 const dateOf = (key: string) => ({ date: `${key}-01` });
@@ -163,6 +169,16 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
   svc.set(14, 2, N.budget);
   svc.set(12, 0, 'sections');
   LABELS.forEach((l, i) => svc.set(12, i + 1, l));
+  // Layout, so later versions of the app can read this file.
+  svc.set(16, 0, 'layout');
+  [['start', P_START], ['count', P_COUNT], ['cat0', CAT0], ['bh', BH], ['cur', P_CUR]].forEach(([k, v], i) => { svc.set(16, i + 1, k); svc.set(17, i + 1, v); });
+  // Currencies: label and worth in the main currency. The chosen one's factor converts the history.
+  svc.set(18, 0, 'currencies'); svc.set(19, 0, 'factor');
+  inp.currencies.forEach((c, i) => { svc.set(18, i + 1, c.label); svc.set(19, i + 1, c.factor); });
+  const curList = SV(range(18, 1, 18, Math.max(inp.currencies.length, 1)));
+  svc.set(20, 0, 'chosen factor');
+  svc.formula(20, 1, `IFERROR(INDEX(${SV(range(19, 1, 19, Math.max(inp.currencies.length, 1)))},MATCH(${sheetRef(N.params, ref(2, P_CUR, true))},${curList},0)),1)`);
+  const curK = SV(ref(20, 1, true));
   const methodList = SV(range(8, 1, 8, METHODS.length));
   const manualRef = SV(ref(8, 1, true));
   const yesRef = SV(ref(9, 1, true));
@@ -173,30 +189,29 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
   params.tabColor = '0EA5E9';
   params.rowHeights[0] = 30;
   params.set(0, 0, tr('Параметры бюджета'), S.title);
-  params.set(0, 1, tr('Жёлтые ячейки заполняете вы, серые считаются сами. Наведите курсор на ячейку с красным уголком — там подсказка.'), S.subtitle);
-  const paramRow = (row: number, label: string, hint: string) => {
-    params.set(0, row, label, S.label).merge(0, row, 1, row);
-    params.set(3, row, hint, S.hint);
-    params.rowHeights[row] = 20;
-  };
-  paramRow(P_START, tr('Первый месяц бюджета'), tr('Можно указать любой день месяца — берётся весь месяц.'));
+  const paramRow = (row: number, label: string) => params.set(0, row, label, S.label).merge(0, row, 1, row);
+  paramRow(P_START, tr('Первый месяц бюджета'));
   params.set(2, P_START, dateOf(inp.start), S.inputDate);
   params.note(2, P_START, tr('С какого месяца начинается бюджет. Впишите дату, например 01.01.2027.'), tr('Первый месяц'));
-  paramRow(P_COUNT, tr('Сколько месяцев планируем'), tr('От 1 до 12: бюджет составляется максимум на год.'));
+  paramRow(P_COUNT, tr('Сколько месяцев планируем'));
   params.set(2, P_COUNT, inp.count, S.inputCenter);
   params.note(2, P_COUNT, tr('Число от 1 до 12. На листе «Бюджет» появится столько же колонок с месяцами.'), tr('Длительность'));
-  paramRow(P_END, tr('Последний месяц'), tr('Считается автоматически.'));
+  paramRow(P_END, tr('Последний месяц'));
   params.formula(2, P_END, `DATE(YEAR(${ref(2, P_START)}),MONTH(${ref(2, P_START)})+${ref(2, P_COUNT)}-1,1)`, S.calcDate);
-  paramRow(P_ROUND, tr('Округлять расчёт до'), tr('Расчётные суммы округляются до 1, 10, 100 или 1000.'));
+  paramRow(P_ROUND, tr('Округлять расчёт до'));
   params.set(2, P_ROUND, inp.rounding, S.inputCenter);
   params.note(2, P_ROUND, tr('Суммы, которые файл считает сам (средние, «как год назад»), округляются до этого шага. Вписанные вручную не меняются.'), tr('Округление'));
-  paramRow(P_CUR, tr('Валюта'), tr('Основная валюта приложения: все суммы в файле — в ней.'));
-  params.set(2, P_CUR, inp.currency, S.calcCenter);
-  params.colWidths = { 0: 26, 1: 22, 2: 30, 3: 18, 4: 12, 5: 24, 6: 3, 7: 24, 8: 22, 9: 30, 10: 24 };
+  paramRow(P_CUR, tr('Валюта плана'));
+  params.set(2, P_CUR, inp.currencies[0]?.label ?? '', S.inputCenter);
+  params.merge(2, P_CUR, 3, P_CUR);
+  params.style(3, P_CUR, 3, P_CUR, S.inputCenter);
+  params.note(2, P_CUR, tr('В какой валюте составляете бюджет. История из приложения пересчитается по курсу, а при загрузке суммы переведутся в основную валюту приложения. Начните вводить код или название, чтобы быстро найти валюту.'), tr('Валюта плана'));
+  params.colWidths = { 0: 21.6, 1: 17.1, 2: 20.9, 3: 13.9, 4: 9, 5: 15.5, 6: 3, 7: 17.5, 8: 16, 9: 21.2, 10: 15.5 };
   params.validations.push(
     { sqref: ref(2, P_START), type: 'date', operator: 'between', f1: '36526', f2: '73051', promptTitle: tr('Первый месяц'), prompt: tr('Дата начала бюджета, например 01.01.2027'), errorTitle: tr('Нужна дата'), error: tr('Впишите дату, например 01.01.2027') },
     { sqref: ref(2, P_COUNT), type: 'whole', operator: 'between', f1: '1', f2: '12', promptTitle: tr('Месяцев'), prompt: tr('От 1 до 12'), errorTitle: tr('От 1 до 12'), error: tr('Бюджет составляется на 1–12 месяцев') },
     { sqref: ref(2, P_ROUND), list: '"1,10,100,1000"', promptTitle: tr('Округление'), prompt: tr('Выберите шаг округления') },
+    { sqref: ref(2, P_CUR), list: curList, errorTitle: tr('Валюта плана'), error: tr('Выберите валюту из списка') },
   );
 
   // Category tables: expenses on the left, income on the right.
@@ -207,7 +222,6 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
   const expHead = [tr('Категория'), tr('Подкатегория'), tr('Название в бюджете'), tr('Обязательный платёж'), tr('День оплаты'), tr('Статус')];
   expHead.forEach((h, i) => params.set(i, CAT0 - 1, h, i >= 3 ? S.head : S.headLeft));
   [tr('Категория'), tr('Подкатегория'), tr('Название в бюджете'), tr('Статус')].forEach((h, i) => params.set(7 + i, CAT0 - 1, h, i === 3 ? S.head : S.headLeft));
-  params.rowHeights[CAT0 - 1] = 32;
   params.note(0, CAT0 - 1, tr('Категория верхнего уровня. Чтобы добавить новую, впишите название в пустую строку внизу таблицы — приложение создаст её при загрузке.'), tr('Категория'));
   params.note(1, CAT0 - 1, tr('Необязательно. Впишите подкатегорию, чтобы планировать её отдельно. Категория в этой строке — её родитель.'), tr('Подкатегория'));
   params.note(2, CAT0 - 1, tr('Так категория называется в списке на листе «Бюджет». Считается сама.'), tr('Название в бюджете'));
@@ -255,14 +269,13 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
   budget.tabColor = '10B981';
   budget.rowHeights[0] = 30;
   budget.set(0, 0, tr('Бюджет по месяцам'), S.title);
-  budget.set(0, 1, tr('Суммы в {v0}. Выберите способ в колонке «Как заполнить» — месяцы посчитаются сами. Любую сумму можно перезаписать вручную.', { v0: inp.currency }), S.subtitle);
   const groups: [number, number, string][] = [
     [COL.sum12, COL.avg12, tr('ИСТОРИЯ ИЗ ПРИЛОЖЕНИЯ')],
     [COL.method, COL.amount, tr('РАСЧЁТ')],
     [COL.m0, COL.m0 + MONTHS_COUNT - 1, tr('ПЛАН ПО МЕСЯЦАМ')],
     [COL.total, COL.vsAvg, tr('ИТОГ')],
   ];
-  for (const [c1, c2, t] of groups) { budget.set(c1, 2, t, S.group); budget.style(c1 + 1, 2, c2, 2, S.group); budget.merge(c1, 2, c2, 2); }
+  for (const [c1, c2, t] of groups) { budget.set(c1, BH - 1, t, S.group); budget.style(c1 + 1, BH - 1, c2, BH - 1, S.group); budget.merge(c1, BH - 1, c2, BH - 1); }
   const head: [number, string, string][] = [
     [COL.cat, tr('Категория'), tr('Выберите категорию из списка. Список берётся с листа «Параметры»: чтобы добавить новую, впишите её туда.')],
     [COL.must, tr('Обяз.'), tr('● — обязательный платёж (отмечается на листе «Параметры»).')],
@@ -277,23 +290,24 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
     [COL.perMonth, tr('В среднем в месяц'), tr('Итог, делённый на число месяцев.')],
     [COL.vsAvg, tr('К среднему 12 мес'), tr('На сколько план в среднем больше (+) или меньше (−) вашего среднего за 12 месяцев.')],
   ];
-  for (const [c, t, n] of head) { budget.set(c, HDR, t, c === COL.cat ? S.headLeft : S.head); budget.note(c, HDR, n, t); }
-  budget.rowHeights[HDR] = 34;
+  for (const [c, t, n] of head) { budget.set(c, BH, t, c === COL.cat ? S.headLeft : S.head); budget.note(c, BH, n, t); }
+  budget.rowHeights[BH] = 34;
   const startRef = P(ref(2, P_START, true));
   const countRef = P(ref(2, P_COUNT, true));
   for (let i = 0; i < MONTHS_COUNT; i++) {
-    budget.formula(COL.m0 + i, HDR, `IF(${i}<N(${countRef}),DATE(YEAR(${startRef}),MONTH(${startRef})+${i},1),"")`, S.headDate);
+    budget.formula(COL.m0 + i, BH, `IF(${i}<N(${countRef}),DATE(YEAR(${startRef}),MONTH(${startRef})+${i},1),"")`, S.headDate);
   }
-  budget.note(COL.m0, HDR, tr('Месяцы плана. Жёлтые ячейки считаются по способу из колонки «Как заполнить»; впишите своё число — оно заменит расчёт. Пусто или 0 — бюджета на месяц нет.'), tr('План по месяцам'));
-  budget.freeze = { col: 1, row: HDR + 1 };
-  budget.colWidths = { [COL.cat]: 32, [COL.must]: 6, [COL.sum12]: 13, [COL.avg3]: 12, [COL.avg6]: 12, [COL.avg12]: 12, [COL.method]: 24, [COL.pct]: 10, [COL.amount]: 13, [COL.total]: 15, [COL.perMonth]: 14, [COL.vsAvg]: 12 };
-  for (let i = 0; i < MONTHS_COUNT; i++) budget.colWidths[COL.m0 + i] = 11.5;
-  budget.hiddenCols.add(COL.inTotal).add(COL.parent);
-  const hdrRef = (c: number) => `${ref(c, HDR).replace(/(\d+)$/, '$$$1')}`;   // e.g. J$4
+  budget.note(COL.m0, BH, tr('Месяцы плана. Жёлтые ячейки считаются по способу из колонки «Как заполнить»; впишите своё число — оно заменит расчёт. Пусто или 0 — бюджета на месяц нет.'), tr('План по месяцам'));
+  budget.freeze = { col: 1, row: BH + 1 };
+  budget.colWidths = { [COL.cat]: 22.7, [COL.must]: 6, [COL.sum12]: 10.5, [COL.avg3]: 9.9, [COL.avg6]: 9.9, [COL.avg12]: 10.9, [COL.method]: 24, [COL.pct]: 10, [COL.amount]: 10.6, [COL.total]: 11.6, [COL.perMonth]: 11.6, [COL.vsAvg]: 12 };
+  for (let i = 0; i < MONTHS_COUNT; i++) budget.colWidths[COL.m0 + i] = 10.5;
+  budget.hiddenCols.add(COL.inTotal).add(COL.parent).add(COL.rank);
+  const hdrRef = (c: number) => `${ref(c, BH).replace(/(\d+)$/, '$$$1')}`;   // e.g. J$4
 
+  const FH = HDR;   // facts header row
   const factRows = { expense: { first: 0, last: 0, total: 0 }, income: { first: 0, last: 0, total: 0 } };
   // Facts layout is fixed before the budget formulas refer to it.
-  const F0 = HDR + 1;
+  const F0 = FH + 1;
   factRows.expense.first = F0;
   factRows.expense.last = F0 + Math.max(inp.expense.facts.length, 1) - 1;
   factRows.expense.total = factRows.expense.last + 1;
@@ -314,7 +328,7 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
     const fKey = F(range(0, fr.first, 0, fr.last));
     const fStat = (c: number) => F(range(c, fr.first, c, fr.last));
     const fMonths = F(range(FM0, fr.first, FMN, fr.last));
-    const fHdr = F(range(FM0, HDR, FMN, HDR));
+    const fHdr = F(range(FM0, FH, FMN, FH));
     const namesCol = kind === 'income' ? 9 : 2;
     const parentCol = kind === 'income' ? 15 : 14;
     const pNames = kind === 'income' ? incCatRange(namesCol) : expCatRange(namesCol);
@@ -329,7 +343,7 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
         budget.formula(COL.must, r, `IF(${A}="","",IF(IFERROR(INDEX(${expCatRange(3)},MATCH(${A},${pNames},0)),"")=${yesRef},"●",""))`, S.calcCenter);
       } else budget.set(COL.must, r, '', S.calcCenter);
       ([[COL.sum12, 2], [COL.avg3, 3], [COL.avg6, 4], [COL.avg12, 5]] as const).forEach(([c, fc]) =>
-        budget.formula(c, r, `IF(${A}="","",IFERROR(INDEX(${fStat(fc)},MATCH(${A},${fKey},0)),0))`, S.calcMoney));
+        budget.formula(c, r, `IF(${A}="","",IFERROR(INDEX(${fStat(fc)},MATCH(${A},${fKey},0))/${curK},0))`, S.calcMoney));
       budget.set(COL.method, r, line ? methodLabel(line.method) : '', S.input);
       budget.set(COL.pct, r, line?.pct ?? '', S.inputCenter);
       budget.set(COL.amount, r, line?.amount ?? '', S.inputMoney);
@@ -340,7 +354,7 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
         const M = hdrRef(c);
         const preset = line?.values?.[m];
         if (preset !== undefined && preset !== null && m < inp.count) { budget.set(c, r, preset, S.planMoney); continue; }
-        const lastYear = `IFERROR(INDEX(${fMonths},MATCH(${A},${fKey},0),MATCH(DATE(YEAR(${M}),MONTH(${M})-12,1),${fHdr},0)),0)`;
+        const lastYear = `IFERROR(INDEX(${fMonths},MATCH(${A},${fKey},0),MATCH(DATE(YEAR(${M}),MONTH(${M})-12,1),${fHdr},0))/${curK},0)`;
         budget.formula(c, r,
           `IFERROR(IF(OR(${A}="",${M}="",$G${R}=${manualRef}),"",` +
           `ROUND(CHOOSE(MATCH($G${R},${methodList},0),0,$D${R}*${k},$E${R}*${k},$F${R}*${k},${lastYear}*${k},N($I${R}))/${rnd},0)*${rnd}),"")`,
@@ -351,6 +365,8 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
       budget.formula(COL.vsAvg, r, `IF(OR(${A}="",N($F${R})=0),"",${ref(COL.perMonth, r)}/$F${R}-1)`, S.calcPct);
       budget.formula(COL.parent, r, `IF(${A}="","",IFERROR(INDEX(${pParents},MATCH(${A},${pNames},0)),""))`);
       budget.formula(COL.inTotal, r, `IF(${A}="",0,IF($Z${R}="",1,IF(COUNTIF(${range(0, first, 0, last)},$Z${R})>0,0,1)))`);
+      // For the summary's largest spending: the total, made unique by the row number.
+      if (kind === 'expense') budget.formula(COL.rank, r, `IF(AND(${A}<>"",$Y${R}=1,N($V${R})>0),N($V${R})+ROW()/1000000,0)`);
     }
     budget.validations.push(
       { sqref: range(COL.cat, first, COL.cat, last, false), list: kind === 'income' ? incCatRange(9) : expCatRange(2), promptTitle: tr('Категория'), prompt: tr('Выберите из списка. Новые категории добавляются на листе «Параметры».') },
@@ -381,7 +397,7 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
     budget.formula(COL.vsAvg, total, `IF(N(${ref(COL.avg12, total)})=0,"",${ref(COL.perMonth, total)}/${ref(COL.avg12, total)}-1)`, S.totalSigned);
     return { first, last, total };
   };
-  const inc = section('income', HDR + 1);
+  const inc = section('income', BH + 1);
   const exp = section('expense', inc.total + 2);
   const mustRow = exp.total + 1;
   const balRow = mustRow + 2;
@@ -406,20 +422,20 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
   }
   budget.whenFormula(range(COL.m0, balRow, COL.total, balRow, false), `AND(ISNUMBER(${ref(COL.m0, balRow)}),${ref(COL.m0, balRow)}<0)`, negFill);
   // Months past the chosen period are greyed out.
-  budget.whenFormula(range(COL.m0, HDR + 1, COL.m0 + MONTHS_COUNT - 1, rateRow, false), `${ref(COL.m0, HDR).replace(/(\d+)$/, '$$$1')}=""`, offFill);
+  budget.whenFormula(range(COL.m0, BH + 1, COL.m0 + MONTHS_COUNT - 1, rateRow, false), `${ref(COL.m0, BH).replace(/(\d+)$/, '$$$1')}=""`, offFill);
 
   // ── Facts ─────────────────────────────────────────────────────────────────────────────────
   facts.gridLines = false;
   facts.tabColor = '94A3B8';
   facts.rowHeights[0] = 30;
   facts.set(0, 0, tr('Факт за 24 месяца'), S.title);
-  facts.set(0, 1, tr('Суммы в {v0} по операциям из приложения. Последний месяц — текущий, он ещё не закончился; средние считаются по полным месяцам.', { v0: inp.currency }), S.subtitle);
+  facts.set(0, 1, tr('По операциям из приложения, в {v0}. Последний месяц — текущий, он ещё не закончился; средние считаются по полным месяцам.', { v0: inp.currency }), S.subtitle);
   [tr('Категория'), tr('Тип'), tr('Сумма за 12 мес'), tr('Среднее 3 мес'), tr('Среднее 6 мес'), tr('Среднее 12 мес')]
     .forEach((h, i) => facts.set(i, HDR, h, i === 0 ? S.headLeft : S.head));
   inp.factMonths.forEach((m, i) => facts.set(FM0 + i, HDR, dateOf(m), S.headDate));
   facts.rowHeights[HDR] = 32;
-  facts.freeze = { col: 1, row: HDR + 1 };
-  facts.colWidths = { 0: 32, 1: 9, 2: 14, 3: 12, 4: 12, 5: 12 };
+  facts.freeze = { col: 2, row: HDR + 1 };
+  facts.colWidths = { 0: 22.7, 1: 9, 2: 12.7, 3: 12, 4: 12, 5: 12 };
   for (let i = 0; i < inp.factMonths.length; i++) facts.colWidths[FM0 + i] = 11;
   const done = inp.factMonths.length - 1;   // the current month is not complete
   const avg = (v: number[], n: number) => v.slice(Math.max(0, done - n), done).reduce((s, x) => s + x, 0) / n;
@@ -454,81 +470,203 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
   facts.colorScale(range(FM0, factRows.expense.first, FMN - 1, factRows.expense.last, false), 'FFFFFF', 'FCA5A5');
   facts.colorScale(range(FM0, factRows.income.first, FMN - 1, factRows.income.last, false), 'FFFFFF', '86EFAC');
 
-  // ── Summary ───────────────────────────────────────────────────────────────────────────────
+  // ── Summary: a dark dashboard ─────────────────────────────────────────────────────────────
+  // Grid: margin A, four cards of 4 columns with narrow gaps (F, K, P), margin U.
+  // Big panels: left B–J, right L–T. Hidden helper columns from W on feed the charts.
   summary.gridLines = false;
-  summary.tabColor = '8B5CF6';
-  summary.rowHeights[0] = 30;
-  summary.set(1, 0, tr('Сводка бюджета'), S.title);
-  summary.set(1, 1, tr('Считается сама по листу «Бюджет». Суммы в {v0}.', { v0: inp.currency }), S.subtitle);
-  const T0 = 7;                       // first month row of the table
-  const TT = T0 + MONTHS_COUNT;       // totals row
-  const kpis: [number, string, string, number][] = [
-    [1, tr('Доходы за период'), ref(2, TT), S.kpiInc],
-    [3, tr('Расходы за период'), ref(3, TT), S.kpiExp],
-    [5, tr('Остаток'), ref(5, TT), S.kpiAcc],
-    [7, tr('Обязательные платежи'), ref(4, TT), S.kpiValue],
-  ];
-  for (const [c, label, src, style] of kpis) {
-    summary.set(c, 3, label, S.kpiLabel).style(c + 1, 3, c + 1, 3, S.kpiLabel).merge(c, 3, c + 1, 3);
-    summary.formula(c, 4, src, style).style(c + 1, 4, c + 1, 4, style).merge(c, 4, c + 1, 4);
-  }
-  summary.rowHeights[3] = 20;
-  summary.rowHeights[4] = 30;
-  const sHead = [tr('Месяц'), tr('Доходы'), tr('Расходы'), tr('в т. ч. обязательные'), tr('Остаток'), tr('Норма сбережений'), tr('Расходы год назад'), tr('К прошлому году')];
-  sHead.forEach((h, i) => summary.set(1 + i, T0 - 1, h, i === 0 ? S.headLeft : S.head));
-  summary.rowHeights[T0 - 1] = 32;
-  summary.note(7, T0 - 1, tr('Расходы в том же месяце год назад — по данным приложения.'), tr('Год назад'));
-  summary.note(8, T0 - 1, tr('На сколько план расходов больше (+) или меньше (−), чем год назад.'), tr('К прошлому году'));
+  summary.tabColor = '1E3A8A';
+  const D = { bg: '0B1E3D', panel: '112A52', head: '1B3A6B', line: '1F3B66', ink: 'E6EEFF', muted: '8FA3C7',
+    inc: '34D399', exp: 'F87171', acc: '38BDF8', must: 'FBBF24', violet: 'A78BFA' };
+  const ds = (spec: Parameters<typeof st.add>[0]) => st.add({ fill: D.panel, color: D.ink, ...spec });
+  const DS = {
+    bg: st.add({ fill: D.bg }),
+    panel: st.add({ fill: D.panel }),
+    title: st.add({ fill: D.bg, color: 'FFFFFF', bold: true, size: 20, v: 'center' }),
+    period: st.add({ fill: D.bg, color: D.muted, h: 'right', v: 'center', size: 11 }),
+    panelTitle: ds({ bold: true, size: 12, v: 'center' }),
+    kpiLabel: ds({ color: D.muted, size: 10, v: 'bottom' }),
+    kpi: (color: string) => ds({ color, bold: true, size: 20, numFmt: MONEY, h: 'left', v: 'center' }),
+    kpiSub: ds({ color: D.muted, size: 9, v: 'top' }),
+    gauge: (color: string) => ds({ color, bold: true, size: 18, numFmt: '0%', h: 'center', v: 'center' }),
+    gaugeCap: ds({ color: D.muted, size: 9, h: 'center', v: 'top', wrap: true }),
+    rankName: ds({ color: D.ink, v: 'center' }),
+    rankBar: ds({ numFmt: ';;;', v: 'center', size: 6 }),
+    rankSum: ds({ color: D.ink, bold: true, numFmt: MONEY, h: 'right', v: 'center' }),
+    rankPct: ds({ color: D.muted, numFmt: '0%', h: 'right', v: 'center' }),
+    th: st.add({ fill: D.head, color: 'C9D6F0', bold: true, size: 9, h: 'center', v: 'center', wrap: true }),
+    thLeft: st.add({ fill: D.head, color: 'C9D6F0', bold: true, size: 9, h: 'left', v: 'center' }),
+    td: ds({ border: 'bottom', borderColor: D.line, v: 'center', bold: true }),
+    tdMoney: ds({ border: 'bottom', borderColor: D.line, numFmt: MONEY, v: 'center' }),
+    tdMuted: ds({ border: 'bottom', borderColor: D.line, numFmt: MONEY, color: D.muted, v: 'center' }),
+    tdPct: ds({ border: 'bottom', borderColor: D.line, numFmt: '0%', h: 'center', v: 'center' }),
+    tdSigned: ds({ border: 'bottom', borderColor: D.line, numFmt: '+0%;-0%;0%', h: 'center', v: 'center' }),
+    tt: ds({ bold: true, border: 'top', borderColor: '3B5B8F', v: 'center' }),
+    ttMoney: ds({ bold: true, border: 'top', borderColor: '3B5B8F', numFmt: MONEY, v: 'center' }),
+    ttPct: ds({ bold: true, border: 'top', borderColor: '3B5B8F', numFmt: '0%', h: 'center', v: 'center' }),
+    ttSigned: ds({ bold: true, border: 'top', borderColor: '3B5B8F', numFmt: '+0%;-0%;0%', h: 'center', v: 'center' }),
+    helper: st.add({}),
+  };
+  const dGreen = st.dxf({ color: D.inc });
+  const dRed = st.dxf({ color: D.exp });
+  const W = 20;                                            // last visible column (U)
+  summary.colWidths = { 0: 2, [W]: 2 };
+  for (let c = 1; c < W; c++) summary.colWidths[c] = [5, 10, 15].includes(c) ? 1.5 : 10.5;
+  const H = { dates: 22, incLY: 23, g1: 24, g2: 25, g3: 26, g4: 27, topName: 28, topSum: 29 };   // hidden helpers (W…)
+  // Bars of the largest spending sit on every other row: one sqref with several ranges.
+  const sheetRefLocal = (c: number, r0: number, n: number) => Array.from({ length: n }, (_, k) => ref(c, r0 + k * 2)).join(' ');
+  for (const c of Object.values(H)) summary.hiddenCols.add(c);
+  const LAST_ROW = 52;
+  summary.style(0, 0, W, LAST_ROW, DS.bg);
+  const panel = (c1: number, r1: number, c2: number, r2: number, title?: string) => {
+    summary.style(c1, r1, c2, r2, DS.panel);
+    if (title) { summary.set(c1, r1, title, DS.panelTitle); summary.rowHeights[r1] = 24; }
+  };
+  const SR = (c: number, r1: number, r2: number) => sheetRef(N.summary, range(c, r1, c, r2));
+
+  // Month table (left, rows 36–50): the data for everything above. Its columns skip the narrow gap column F.
+  const T0 = 38;
+  const TT = T0 + MONTHS_COUNT;
+  const TR = TT + 1;
+  const TC = { month: 1, inc: 2, exp: 3, must: 4, bal: 6, rate: 7, ly: 8, vsLy: 9 };
+  const L = (c: number) => ref(c, 0).replace(/\d+$/, '');   // column letter
   const shortMonths = [tr('янв'), tr('фев'), tr('мар'), tr('апр'), tr('май'), tr('июн'), tr('июл'), tr('авг'), tr('сен'), tr('окт'), tr('ноя'), tr('дек')];
   const fExpTotal = F(range(FM0, factRows.expense.total, FMN, factRows.expense.total));
+  const fIncTotal = F(range(FM0, factRows.income.total, FMN, factRows.income.total));
   const fHdrAll = F(range(FM0, HDR, FMN, HDR));
   const bRow = (row: number) => B(range(COL.m0, row, COL.m0 + MONTHS_COUNT - 1, row));
+  const ly = (src: string, R: number) => `IFERROR(INDEX(${src},MATCH(DATE(YEAR($W${R}),MONTH($W${R})-12,1),${fHdrAll},0))/${curK},"")`;
+  panel(1, T0 - 2, 9, TR, tr('По месяцам'));
+  const sHead: [number, string][] = [[TC.month, tr('Месяц')], [TC.inc, tr('Доходы')], [TC.exp, tr('Расходы')], [TC.must, tr('в т. ч. обязательные')],
+    [TC.bal, tr('Остаток')], [TC.rate, tr('Норма сбережений')], [TC.ly, tr('Расходы год назад')], [TC.vsLy, tr('К прошлому году')]];
+  summary.style(1, T0 - 1, 9, T0 - 1, DS.th);
+  for (const [c, h] of sHead) summary.set(c, T0 - 1, h, c === TC.month ? DS.thLeft : DS.th);
+  summary.rowHeights[T0 - 1] = 40;
+  summary.note(TC.ly, T0 - 1, tr('Расходы в том же месяце год назад — по данным приложения.'), tr('Год назад'));
+  summary.note(TC.vsLy, T0 - 1, tr('На сколько план расходов больше (+) или меньше (−), чем год назад.'), tr('К прошлому году'));
+  const X = (c: number, R: number) => `${L(c)}${R}`;
   for (let i = 0; i < MONTHS_COUNT; i++) {
     const r = T0 + i;
     const R = r + 1;
-    summary.formula(0, r, `INDEX(${bRow(HDR)},${i + 1})`);
-    summary.formula(1, r, `IF($A${R}="","",CHOOSE(MONTH($A${R}),${shortMonths.map(q).join(',')})&" "&YEAR($A${R}))`, S.label);
-    summary.formula(2, r, `IF($A${R}="","",N(INDEX(${bRow(inc.total)},${i + 1})))`, S.sumMoney);
-    summary.formula(3, r, `IF($A${R}="","",N(INDEX(${bRow(exp.total)},${i + 1})))`, S.sumMoney);
-    summary.formula(4, r, `IF($A${R}="","",N(INDEX(${bRow(mustRow)},${i + 1})))`, S.calcMoney);
-    summary.formula(5, r, `IF($A${R}="","",C${R}-D${R})`, S.sumMoney);
-    summary.formula(6, r, `IF(OR($A${R}="",N(C${R})=0),"",F${R}/C${R})`, S.calcShare);
-    summary.formula(7, r, `IF($A${R}="","",IFERROR(INDEX(${fExpTotal},MATCH(DATE(YEAR($A${R}),MONTH($A${R})-12,1),${fHdrAll},0)),""))`, S.calcMoney);
-    summary.formula(8, r, `IF(OR($A${R}="",N(H${R})=0),"",D${R}/H${R}-1)`, S.calcPct);
+    summary.style(1, r, 9, r, DS.tdMoney);
+    summary.formula(H.dates, r, `INDEX(${bRow(BH)},${i + 1})`);
+    summary.formula(TC.month, r, `IF($W${R}="","",CHOOSE(MONTH($W${R}),${shortMonths.map(q).join(',')})&" "&YEAR($W${R}))`, DS.td);
+    summary.formula(TC.inc, r, `IF($W${R}="","",N(INDEX(${bRow(inc.total)},${i + 1})))`, DS.tdMoney);
+    summary.formula(TC.exp, r, `IF($W${R}="","",N(INDEX(${bRow(exp.total)},${i + 1})))`, DS.tdMoney);
+    summary.formula(TC.must, r, `IF($W${R}="","",N(INDEX(${bRow(mustRow)},${i + 1})))`, DS.tdMuted);
+    summary.formula(TC.bal, r, `IF($W${R}="","",${X(TC.inc, R)}-${X(TC.exp, R)})`, DS.tdMoney);
+    summary.formula(TC.rate, r, `IF(OR($W${R}="",N(${X(TC.inc, R)})=0),"",${X(TC.bal, R)}/${X(TC.inc, R)})`, DS.tdPct);
+    summary.formula(TC.ly, r, `IF($W${R}="","",${ly(fExpTotal, R)})`, DS.tdMuted);
+    summary.formula(TC.vsLy, r, `IF(OR($W${R}="",N(${X(TC.ly, R)})=0),"",${X(TC.exp, R)}/${X(TC.ly, R)}-1)`, DS.tdSigned);
+    summary.formula(H.incLY, r, `IF($W${R}="","",${ly(fIncTotal, R)})`);
   }
-  const TR = TT + 1;
-  summary.set(1, TT, tr('Итого'), S.totalLabel);
-  for (const c of [2, 3, 4, 5, 7]) summary.formula(c, TT, `SUM(${range(c, T0, c, TT - 1, false)})`, S.totalMoney);
-  summary.formula(6, TT, `IF(N(C${TR})=0,"",F${TR}/C${TR})`, S.totalPct);
-  summary.formula(8, TT, `IF(N(H${TR})=0,"",D${TR}/H${TR}-1)`, S.totalSigned);
-  summary.whenFormula(range(5, T0, 5, TT, false), `AND(ISNUMBER(F${T0 + 1}),F${T0 + 1}<0)`, negFill);
-  summary.whenFormula(range(8, T0, 8, TT, false), `AND(ISNUMBER(I${T0 + 1}),I${T0 + 1}>0.1)`, red);
-  summary.dataBar(range(4, T0, 4, TT - 1, false), 'F59E0B', 0);
-  summary.hiddenCols.add(0);
-  summary.colWidths = { 0: 4, 1: 14, 2: 15, 3: 15, 4: 15, 5: 15, 6: 13, 7: 15, 8: 14 };
-  summary.freeze = { col: 0, row: 2 };
-  const cats = sheetRef(N.summary, range(1, T0, 1, TT - 1));
-  const col = (c: number) => sheetRef(N.summary, range(c, T0, c, TT - 1));
-  summary.charts.push(
-    { type: 'col', title: tr('Доходы и расходы по месяцам'), from: [1, TT + 2], to: [6, TT + 20], categories: cats,
-      series: [{ name: tr('Доходы'), ref: col(2), color: '22C55E' }, { name: tr('Расходы'), ref: col(3), color: 'EF4444' }] },
-    { type: 'line', title: tr('Остаток по месяцам'), from: [6, TT + 2], to: [11, TT + 20], categories: cats,
-      series: [{ name: tr('Остаток'), ref: col(5), color: '0F766E' }, { name: tr('Обязательные платежи'), ref: col(4), color: 'F59E0B' }] },
-  );
+  summary.style(1, TT, 9, TT, DS.tt);
+  summary.set(TC.month, TT, tr('Итого'), DS.tt);
+  for (const c of [TC.inc, TC.exp, TC.must, TC.bal, TC.ly]) summary.formula(c, TT, `SUM(${range(c, T0, c, TT - 1, false)})`, DS.ttMoney);
+  summary.formula(TC.rate, TT, `IF(N(${X(TC.inc, TR)})=0,"",${X(TC.bal, TR)}/${X(TC.inc, TR)})`, DS.ttPct);
+  summary.formula(TC.vsLy, TT, `IF(N(${X(TC.ly, TR)})=0,"",${X(TC.exp, TR)}/${X(TC.ly, TR)}-1)`, DS.ttSigned);
+  summary.formula(H.incLY, TT, `SUM(${range(H.incLY, T0, H.incLY, TT - 1, false)})`);
+  summary.whenFormula(range(TC.bal, T0, TC.bal, TT, false), `AND(ISNUMBER(${X(TC.bal, T0 + 1)}),${X(TC.bal, T0 + 1)}<0)`, dRed);
+  summary.whenFormula(range(TC.vsLy, T0, TC.vsLy, TT, false), `AND(ISNUMBER(${X(TC.vsLy, T0 + 1)}),${X(TC.vsLy, T0 + 1)}>0.05)`, dRed);
+  summary.whenFormula(range(TC.vsLy, T0, TC.vsLy, TT, false), `AND(ISNUMBER(${X(TC.vsLy, T0 + 1)}),${X(TC.vsLy, T0 + 1)}<-0.05)`, dGreen);
+  const tot = (c: number) => ref(c, TT, true);
+
+  // Title and period.
+  summary.rowHeights[0] = 38;
+  summary.set(1, 0, tr('Сводка бюджета'), DS.title);
+  summary.formula(11, 0, `${L(TC.month)}${T0 + 1}&" — "&INDEX(${range(TC.month, T0, TC.month, TT - 1)},MAX(1,MIN(12,N(${sheetRef(N.params, ref(2, P_COUNT, true))}))))`, DS.period);
+  summary.merge(11, 0, 19, 0);
+  summary.rowHeights[1] = 8;
+
+  // KPI cards (rows 2–5).
+  const pctText = (v: string) => `TEXT(${v},"+0%;-0%;0%")`;
+  const cards: [number, string, string, string, string][] = [
+    [1, tr('Доходы за период'), tot(TC.inc), D.inc, `IF(N(${tot(H.incLY)})=0,"",${q(tr('к прошлому году') + ' ')}&${pctText(`${tot(TC.inc)}/${tot(H.incLY)}-1`)})`],
+    [6, tr('Расходы за период'), tot(TC.exp), D.exp, `IF(N(${tot(TC.ly)})=0,"",${q(tr('к прошлому году') + ' ')}&${pctText(`${tot(TC.exp)}/${tot(TC.ly)}-1`)})`],
+    [11, tr('Остаток'), tot(TC.bal), D.acc, `IF(N(${tot(TC.inc)})=0,"",${q(tr('норма сбережений') + ' ')}&TEXT(${tot(TC.bal)}/${tot(TC.inc)},"0%"))`],
+    [16, tr('Обязательные платежи'), tot(TC.must), D.must, `IF(N(${tot(TC.exp)})=0,"",${q(tr('доля в расходах') + ' ')}&TEXT(${tot(TC.must)}/${tot(TC.exp)},"0%"))`],
+  ];
+  for (const [c, label, src, color, sub] of cards) {
+    panel(c, 2, c + 3, 5);
+    summary.set(c, 2, label, DS.kpiLabel).merge(c, 2, c + 3, 2);
+    summary.formula(c, 3, src, DS.kpi(color)).merge(c, 3, c + 3, 3);
+    summary.formula(c, 4, sub, DS.kpiSub).merge(c, 4, c + 3, 4);
+  }
+  summary.rowHeights[2] = 22; summary.rowHeights[3] = 32; summary.rowHeights[4] = 16; summary.rowHeights[5] = 6;
+  summary.rowHeights[6] = 10;
+
+  // Income, spending and what is left by month (left) and the structure of spending (right), rows 7–21.
+  const cats = SR(TC.month, T0, TT - 1);
+  const SRT = (c: number) => SR(c, T0, TT - 1);
+  panel(1, 7, 9, 21, tr('Доходы и расходы по месяцам'));
+  summary.charts.push({ type: 'area', title: '', dark: true, from: [1, 8], to: [10, 21], categories: cats,
+    series: [{ name: tr('Доходы'), ref: SRT(TC.inc), color: D.inc }, { name: tr('Расходы'), ref: SRT(TC.exp), color: D.exp }, { name: tr('Остаток'), ref: SRT(TC.bal), color: D.acc }] });
+  const rankRange = B(range(COL.rank, exp.first, COL.rank, exp.last));
+  const catRange = B(range(COL.cat, exp.first, COL.cat, exp.last));
+  const sumRange = B(range(COL.total, exp.first, COL.total, exp.last));
+  const TOP = 6;
+  for (let k = 0; k < TOP; k++) {
+    const v = `LARGE(${rankRange},${k + 1})`;
+    summary.formula(H.topName, k + 1, `IF(${v}<=0,"",INDEX(${catRange},MATCH(${v},${rankRange},0)))`);
+    summary.formula(H.topSum, k + 1, `IF(${v}<=0,0,N(INDEX(${sumRange},MATCH(${v},${rankRange},0))))`);
+  }
+  summary.set(H.topName, TOP + 1, tr('Другое'));
+  summary.formula(H.topSum, TOP + 1, `MAX(0,${tot(TC.exp)}-SUM(${range(H.topSum, 1, H.topSum, TOP)}))`);
+  const palette = [D.acc, D.inc, D.must, D.exp, D.violet, 'F472B6', '64748B'];
+  panel(11, 7, 19, 21, tr('Структура расходов'));
+  summary.charts.push({ type: 'doughnut', title: '', dark: true, labels: false, holeSize: 62, sliceLine: D.panel, hiddenData: true,
+    from: [11, 8], to: [20, 21], categories: SR(H.topName, 1, TOP + 1),
+    series: [{ name: tr('Расходы'), ref: SR(H.topSum, 1, TOP + 1) }], pointColors: palette });
+  summary.rowHeights[22] = 10;
+
+  // Four gauges under the four cards, rows 23–34.
+  panel(1, 23, 19, 34, tr('Показатели'));
+  summary.style(5, 24, 5, 34, DS.panel); summary.style(10, 24, 10, 34, DS.panel); summary.style(15, 24, 15, 34, DS.panel);
+  const topShare = `IF(N(${tot(TC.exp)})=0,0,MIN(1,${ref(H.topSum, 1, true)}/${tot(TC.exp)}))`;
+  const gauges: [number, number, string, string, string][] = [
+    [1, H.g1, `IF(N(${tot(TC.inc)})=0,0,MAX(0,MIN(1,${tot(TC.bal)}/${tot(TC.inc)})))`, D.inc, q(tr('Норма сбережений'))],
+    [6, H.g2, `IF(N(${tot(TC.exp)})=0,0,MIN(1,${tot(TC.must)}/${tot(TC.exp)}))`, D.must, q(tr('Обязательные в расходах'))],
+    [11, H.g3, `IF(N(${tot(TC.inc)})=0,0,MIN(1,${tot(TC.exp)}/${tot(TC.inc)}))`, D.exp, q(tr('Расходы от доходов'))],
+    [16, H.g4, topShare, D.violet, `${q(tr('Доля в расходах') + ': ')}&${ref(H.topName, 1, true)}`],
+  ];
+  for (const [c, hc, f, color, caption] of gauges) {
+    summary.formula(hc, 1, f);
+    summary.formula(hc, 2, `1-${ref(hc, 1)}`);
+    summary.set(hc, 3, 'a'); summary.set(hc, 4, 'b');
+    summary.formula(c, 24, ref(hc, 1, true), DS.gauge(color)).merge(c, 24, c + 3, 31);
+    summary.formula(c, 32, caption, DS.gaugeCap).merge(c, 32, c + 3, 33);
+    summary.charts.push({ type: 'doughnut', title: '', dark: true, labels: false, legend: false, holeSize: 74, sliceLine: D.panel, hiddenData: true,
+      from: [c, 24], to: [c + 4, 32], categories: SR(hc, 3, 4), series: [{ name: tr('Показатели'), ref: SR(hc, 1, 2) }], pointColors: [color, D.line] });
+  }
+  summary.rowHeights[35] = 10;
+
+  // The largest spending, next to the table.
+  panel(11, T0 - 2, 19, TR, tr('Крупнейшие расходы'));
+  for (let k = 0; k < TOP; k++) {
+    const r = T0 + k * 2;
+    const name = ref(H.topName, k + 1, true);
+    const sum = ref(H.topSum, k + 1, true);
+    summary.formula(11, r, name, DS.rankName).merge(11, r, 14, r);
+    summary.formula(18, r, `IF(${sum}=0,"",${sum})`, DS.rankSum).merge(18, r, 19, r);
+    summary.formula(11, r + 1, `IF(N(${tot(TC.exp)})=0,0,${sum}/${tot(TC.exp)})`, DS.rankBar).merge(11, r + 1, 19, r + 1);
+    summary.formula(15, r, `IF(N(${tot(TC.exp)})=0,"",${sum}/${tot(TC.exp)})`, DS.rankPct).merge(15, r, 17, r);
+  }
+  summary.dataBar(sheetRefLocal(11, T0 + 1, TOP), D.acc, 0);
+  for (let r = TR + 1; r <= LAST_ROW; r++) summary.style(0, r, W, r, DS.bg);
 
   // ── Guide ─────────────────────────────────────────────────────────────────────────────────
+  // Row heights are left to the spreadsheet: it fits them to the wrapped text.
   guide.gridLines = false;
   guide.tabColor = 'F59E0B';
   guide.colWidths = { 0: 3, 1: 5, 2: 26, 3: 80 };
-  guide.rowHeights[0] = 12;
-  guide.set(1, 1, tr('Конструктор бюджета'), S.title);
-  guide.rowHeights[1] = 32;
-  guide.set(1, 2, tr('Файл создан приложением {v0}. Заполните его на компьютере или телефоне и загрузите обратно в приложение.', { v0: inp.generatedAt }), S.subtitle);
-  let g = 4;
-  const h2 = (t: string) => { guide.set(1, g, t, S.h2); guide.rowHeights[g] = 22; g++; };
-  const para = (c: number, t: string, s = S.text, h = 0) => {
-    guide.set(c, g, t, s).merge(c, g, 3, g);
-    guide.rowHeights[g] = h || Math.max(18, Math.ceil(t.length / 125) * 15 + 4);
+  guide.rowHeights[0] = 32;
+  guide.set(1, 0, tr('Конструктор бюджета'), S.title);
+  guide.set(1, 1, tr('Файл создан приложением {v0}. Заполните его на компьютере и загрузите обратно в приложение.', { v0: inp.generatedAt }), S.subtitle);
+  let g = 3;
+  const h2 = (t: string) => { guide.set(1, g, t, S.h2); g++; };
+  const item = (label: string, textValue: string, marker?: [number, string | number]) => {
+    if (marker) guide.set(1, g, marker[1], marker[0]);
+    guide.set(2, g, label, S.label);
+    guide.set(3, g, textValue, S.text);
     g++;
   };
   h2(tr('Как составить бюджет — 5 шагов'));
@@ -539,13 +677,7 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
     [tr('Проверка'), tr('На листе «Сводка» видно, сколько вы планируете получить и потратить, сколько уйдёт на обязательные платежи и сколько останется каждый месяц.')],
     [tr('Загрузка'), tr('Сохраните файл в формате .xlsx. В приложении откройте Настройки → Экспорт и импорт → Импорт и нажмите «Загрузить файл» в карточке конструктора. Приложение покажет, что изменится, и применит план после подтверждения.')],
   ];
-  steps.forEach(([t, d], i) => {
-    guide.set(1, g, i + 1, S.step);
-    guide.set(2, g, t, S.label);
-    guide.set(3, g, d, S.text);
-    guide.rowHeights[g] = Math.max(32, Math.ceil(d.length / 85) * 15 + 4);
-    g++;
-  });
+  steps.forEach(([t, d], i) => item(t, d, [S.step, i + 1]));
   g++;
   h2(tr('Цвета ячеек'));
   const legend: [number, string, string][] = [
@@ -554,13 +686,7 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
     [S.totalMoney, tr('Итог'), tr('Суммы по разделу; подкатегории, чей родитель тоже в плане, в итог не добавляются второй раз.')],
     [S.resultMoney, tr('Остаток'), tr('Доходы минус расходы. Если месяц уходит в минус, ячейка краснеет.')],
   ];
-  for (const [s, t, d] of legend) {
-    guide.set(1, g, '', s);
-    guide.set(2, g, t, S.label);
-    guide.set(3, g, d, S.text);
-    guide.rowHeights[g] = Math.max(20, Math.ceil(d.length / 85) * 15 + 4);
-    g++;
-  }
+  for (const [st0, t, d] of legend) item(t, d, [st0, '']);
   g++;
   h2(tr('Способы расчёта'));
   const methodHelp: [PlanMethod, string][] = [
@@ -571,24 +697,20 @@ export function buildBudgetPlan(inp: PlanInput): Uint8Array {
     ['fixed', tr('Одна сумма во все месяцы — впишите её в колонку «Сумма в месяц». Удобно для аренды, кредита, подписок.')],
     ['manual', tr('Ничего не считается: впишите суммы по месяцам сами.')],
   ];
-  for (const [m, d] of methodHelp) {
-    guide.set(2, g, methodLabel(m), S.label);
-    guide.set(3, g, d, S.text);
-    guide.rowHeights[g] = Math.max(18, Math.ceil(d.length / 85) * 15 + 3);
-    g++;
-  }
+  for (const [m, d] of methodHelp) item(methodLabel(m), d);
   g++;
   h2(tr('Полезно знать'));
-  [
-    tr('• Бюджет категории включает её подкатегории. Если вы планируете и категорию, и её подкатегорию, сумма подкатегории — это лимит внутри родителя.'),
-    tr('• Пустая ячейка или 0 — на этот месяц бюджета по категории нет.'),
-    tr('• В приложении бюджет, созданный вручную, один на все месяцы. Загруженный план задаёт сумму на каждый месяц; если потом изменить бюджет в приложении, сумма снова станет одинаковой.'),
-    tr('• Обязательные платежи (аренда, кредит, связь) попадают в план обязательных платежей приложения с днём оплаты.'),
-    tr('• Лист «Факт» — ваши доходы и расходы за 24 месяца из приложения. Он только для справки, загружать его не нужно.'),
-    tr('• Ячейки с красным уголком содержат подсказку: наведите на них курсор (на телефоне — нажмите на ячейку).'),
-    tr('• Не переименовывайте листы и не удаляйте скрытый служебный лист — по ним приложение читает файл.'),
-  ].forEach(t => para(2, t));
-  guide.freeze = undefined;
+  const bullet = (t: string) => t.replace(/^•\s*/, '');
+  ([
+    [tr('Подкатегории'), tr('• Бюджет категории включает её подкатегории. Если вы планируете и категорию, и её подкатегорию, сумма подкатегории — это лимит внутри родителя.')],
+    [tr('Пустая ячейка'), tr('• Пустая ячейка или 0 — на этот месяц бюджета по категории нет.')],
+    [tr('Валюта плана'), tr('Бюджет можно составить в любой валюте: выберите её на листе «Параметры». История пересчитается по курсу на день создания файла, а при загрузке суммы переведутся в основную валюту приложения.')],
+    [tr('Бюджет в приложении'), tr('• В приложении бюджет, созданный вручную, один на все месяцы. Загруженный план задаёт сумму на каждый месяц; если потом изменить бюджет в приложении, сумма снова станет одинаковой.')],
+    [tr('Обязательные'), tr('• Обязательные платежи (аренда, кредит, связь) попадают в план обязательных платежей приложения с днём оплаты.')],
+    [tr('Лист «Факт»'), tr('• Лист «Факт» — ваши доходы и расходы за 24 месяца из приложения. Он только для справки, загружать его не нужно.')],
+    [tr('Подсказки'), tr('• Ячейки с красным уголком содержат подсказку: наведите на них курсор (на телефоне — нажмите на ячейку).')],
+    [tr('Листы'), tr('• Не переименовывайте листы и не удаляйте скрытый служебный лист — по ним приложение читает файл.')],
+  ] as [string, string][]).forEach(([l, t]) => item(l, bullet(t)));
 
   wb.activeSheet = 0;
   return wb.toBytes();
@@ -610,7 +732,8 @@ export interface ParsedPlan {
   months: string[];        // 'YYYY-MM'
   income: ParsedLine[];
   expense: ParsedLine[];
-  /** Categories listed on the parameters sheet (with mandatory flags), for new ones. */
+  /** The currency the plan was made in, when not the app's main one (amounts are already converted). */
+  currency?: string;
   problems: string[];
 }
 
@@ -658,10 +781,28 @@ export function parseBudgetPlan(bytes: Uint8Array): ParsedPlan {
   col(3).forEach((n, i) => n && ids.expense.set(n.toLowerCase(), col(4)[i]));
   col(5).forEach((n, i) => n && ids.income.set(n.toLowerCase(), col(6)[i]));
   const yes = text(svc[1]?.[9]).toLowerCase();
+  // Layout: stored in the file since version 2; files from 1.7.0 use the old one.
+  const L = { ...LAYOUT_V1 };
+  svc.slice(1, 8).forEach(r => {
+    const k = text(r?.[16]) as keyof typeof L;
+    if (k in L && typeof r?.[17] === 'number') L[k] = r[17] as number;
+  });
 
-  const start = monthFrom(params[P_START]?.[2]);
+  // The plan's currency: amounts are converted into the main one by the rate stored in the file.
+  let factor = 1;
+  let currency: string | undefined;
+  if (L.cur >= 0) {
+    const chosen = text(params[L.cur]?.[2]);
+    const labels = col(18);
+    const i = labels.findIndex(l => l && (l === chosen || l.slice(0, 3) === chosen.slice(0, 3).toUpperCase()));
+    const f = i >= 0 ? Number(svc[i + 1]?.[19]) : NaN;
+    if (i > 0 && f > 0) { factor = f; currency = labels[i].slice(0, 3); }
+    else if (i < 0 && chosen) problems.push(tr('Валюта «{v0}» не найдена в списке — суммы взяты в основной валюте.', { v0: chosen }));
+  }
+
+  const start = monthFrom(params[L.start]?.[2]);
   if (!start) throw new Error(tr('На листе «Параметры» не указан первый месяц бюджета.'));
-  const count = Math.min(12, Math.max(1, Math.round(num(params[P_COUNT]?.[2]) || 12)));
+  const count = Math.min(12, Math.max(1, Math.round(num(params[L.count]?.[2]) || 12)));
   const months = Array.from({ length: count }, (_, i) => {
     const d = new Date(start.y, start.m - 1 + i, 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -669,7 +810,7 @@ export function parseBudgetPlan(bytes: Uint8Array): ParsedPlan {
 
   // Categories from the parameters sheet.
   const cats = { expense: new Map<string, { parent: string; sub: string; mandatory?: boolean; dueDay?: number }>(), income: new Map<string, { parent: string; sub: string }>() };
-  for (let r = CAT0; r < params.length; r++) {
+  for (let r = L.cat0; r < params.length; r++) {
     const row: Row = params[r] ?? [];
     const e = fullName(text(row[0]), text(row[1]));
     if (e) {
@@ -685,7 +826,7 @@ export function parseBudgetPlan(bytes: Uint8Array): ParsedPlan {
   const [incBand, expBand, incTotal, expTotal] = svc.slice(1, 5).map(r => text(r?.[12]));
   const out: { income: ParsedLine[]; expense: ParsedLine[] } = { income: [], expense: [] };
   let kind: 'income' | 'expense' | null = null;
-  for (let r = HDR + 1; r < budget.length; r++) {
+  for (let r = L.bh + 1; r < budget.length; r++) {
     const row: Row = budget[r] ?? [];
     const name = text(row[COL.cat]);
     if (name === incBand) { kind = 'income'; continue; }
@@ -694,7 +835,7 @@ export function parseBudgetPlan(bytes: Uint8Array): ParsedPlan {
     if (!kind || !name) continue;
     const info = (kind === 'income' ? cats.income : cats.expense).get(name.toLowerCase());
     const [parent, sub] = info ? [info.parent, info.sub] : name.split(' › ').map(s => s.trim()).concat('').slice(0, 2);
-    const values = Array.from({ length: count }, (_, i) => Math.max(0, num(row[COL.m0 + i])));
+    const values = Array.from({ length: count }, (_, i) => Math.round(Math.max(0, num(row[COL.m0 + i])) * factor * 100) / 100);
     const list = out[kind];
     if (list.some(l => l.name.toLowerCase() === name.toLowerCase())) {
       problems.push(tr('«{v0}» указана в бюджете дважды — взята первая строка.', { v0: name }));
@@ -704,6 +845,6 @@ export function parseBudgetPlan(bytes: Uint8Array): ParsedPlan {
     list.push({ name, parent, sub, id: ids[kind].get(name.toLowerCase()), values, mandatory: e?.mandatory, dueDay: e?.dueDay });
   }
   if (!out.income.length && !out.expense.length) problems.push(tr('В файле не нашлось строк бюджета.'));
-  return { months, ...out, problems };
+  return { months, ...out, currency, problems };
 }
 

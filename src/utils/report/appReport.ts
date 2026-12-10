@@ -13,7 +13,9 @@ import { useSettingsStore } from '../../store/useSettingsStore';
 import { buildReport, ReportBudget, ReportTransaction } from './buildReport';
 import { BudgetRow } from './budgetTemplate';
 import { saveBinary } from '../files';
-import { tr } from '../../i18n';
+import { tr, withLang, getLang } from '../../i18n';
+import { WORLD_CURRENCIES } from '../../data/currencyList';
+import { currencyName, rateToMain, userCurrencies } from '../currency';
 import { signedAmount } from '../amounts';
 
 const PERIOD_LABEL = { weekly: 'Неделя', monthly: 'Месяц', yearly: 'Год' } as const;
@@ -72,9 +74,42 @@ export async function exportTransactionsReport(transactions: Transaction[], scop
 // Currencies whose amounts run into thousands: plan sums are rounded to hundreds.
 const BIG_UNIT = new Set(['KZT', 'RUB', 'UZS', 'KGS', 'TJS', 'AMD', 'JPY', 'KRW', 'IDR', 'VND', 'HUF', 'CLP', 'COP', 'IRR', 'PKR', 'NGN', 'MNT', 'BYR', 'LKR', 'ISK']);
 
-/** The Excel budget builder: categories, current budgets and 24 months of history, ready to fill in. */
-export async function downloadBudgetPlan(): Promise<void> {
+/** Today's rates for every currency (per US dollar), or null when offline. */
+async function worldRates(): Promise<Record<string, number> | null> {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch('https://open.er-api.com/v6/latest/USD', { signal: ctl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.rates ?? null;
+  } catch { return null; }
+}
+
+/** The Excel budget builder: categories, current budgets and 24 months of history, ready to fill in.
+ *  The file is made in `lang` (the app's language by default). */
+export async function downloadBudgetPlan(lang: string = getLang()): Promise<void> {
   const settings = useSettingsStore.getState().settings;
+  // Currencies the plan can be made in, with their worth in the main currency: today's rates when
+  // online, otherwise the rates the app knows. The main one first, then the user's, then the rest.
+  const perUsd = await worldRates();
+  const main = settings.currency;
+  const factorOf = (code: string): number | null => {
+    if (code === main) return 1;
+    if (perUsd?.[code] && perUsd?.[main]) return perUsd[main] / perUsd[code];
+    return rateToMain(code, settings);
+  };
+  const own = userCurrencies(settings);
+  const codes = [main, ...own.filter(c => c !== main), ...WORLD_CURRENCIES.map(c => c.code).filter(c => c !== main && !own.includes(c)).sort()];
+  // Everything up to the save runs synchronously, so all texts come out in `lang`.
+  await withLang(lang, () => buildAndSave(settings, codes.flatMap(code => {
+    const factor = factorOf(code);
+    return factor && factor > 0 ? [{ code, label: `${code} — ${currencyName(code)}`, factor: Math.round(factor * 1e8) / 1e8 }] : [];
+  })));
+}
+
+async function buildAndSave(settings: ReturnType<typeof useSettingsStore.getState>['settings'], currencies: { code: string; label: string; factor: number }[]): Promise<void> {
   const now = new Date();
   const factMonths = Array.from({ length: 24 }, (_, i) => monthKey(new Date(now.getFullYear(), now.getMonth() - 23 + i, 1)));
   const startDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -128,6 +163,7 @@ export async function downloadBudgetPlan(): Promise<void> {
     count: 12,
     rounding: BIG_UNIT.has(settings.currency) ? 100 : 10,
     factMonths,
+    currencies,
     expense: section(getExpenseCategories()),
     income: section(getIncomeCategories()),
     generatedAt: format(now, 'dd.MM.yyyy HH:mm'),

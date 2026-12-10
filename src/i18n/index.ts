@@ -39,6 +39,13 @@ export function setLang(l: string | undefined) {
 }
 
 export const getLang = () => current;
+
+/** Runs `fn` with texts in another language (e.g. a file made in a language the user picked), without switching the app. */
+export function withLang<T>(l: string, fn: () => T): T {
+  const prev = current;
+  current = isLang(l) ? l : prev;
+  try { return fn(); } finally { current = prev; }
+}
 export function onLangChange(fn: (l: Lang) => void) {
   listeners.add(fn);
   return () => { listeners.delete(fn); };
