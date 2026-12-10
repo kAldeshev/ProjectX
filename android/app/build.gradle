@@ -100,7 +100,8 @@ android {
         }
     }
     defaultConfig {
-        applicationId 'com.moneymanager.app'
+        // The Kotlin/Java code stays under com.moneymanager.app (namespace); the installed app is com.moneycontrol.app.
+        applicationId 'com.moneycontrol.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 3

@@ -55,49 +55,49 @@
     <receiver android:name=".widget.QuickAdd" android:exported="false" android:label="Быстрый ввод">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-        <action android:name="com.moneymanager.app.WIDGET_CLICK"/>
+        <action android:name="${applicationId}.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_quickadd"/>
     </receiver>
     <receiver android:name=".widget.FreeMoney" android:exported="false" android:label="Свободно до дохода">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-        <action android:name="com.moneymanager.app.WIDGET_CLICK"/>
+        <action android:name="${applicationId}.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_freemoney"/>
     </receiver>
     <receiver android:name=".widget.AddPlus" android:exported="false" android:label="Добавить операцию">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-        <action android:name="com.moneymanager.app.WIDGET_CLICK"/>
+        <action android:name="${applicationId}.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_addplus"/>
     </receiver>
     <receiver android:name=".widget.AddVoice" android:exported="false" android:label="Голосовой ввод">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-        <action android:name="com.moneymanager.app.WIDGET_CLICK"/>
+        <action android:name="${applicationId}.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_addvoice"/>
     </receiver>
     <receiver android:name=".widget.AddLine" android:exported="false" android:label="Ввод строкой">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-        <action android:name="com.moneymanager.app.WIDGET_CLICK"/>
+        <action android:name="${applicationId}.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_addline"/>
     </receiver>
     <receiver android:name=".widget.AddReceipt" android:exported="false" android:label="Чек по фото">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-        <action android:name="com.moneymanager.app.WIDGET_CLICK"/>
+        <action android:name="${applicationId}.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_addreceipt"/>
     </receiver>
     <receiver android:name=".widget.AddStep" android:exported="false" android:label="Пошаговый ввод">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-        <action android:name="com.moneymanager.app.WIDGET_CLICK"/>
+        <action android:name="${applicationId}.WIDGET_CLICK"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widgetprovider_addstep"/>
     </receiver>
