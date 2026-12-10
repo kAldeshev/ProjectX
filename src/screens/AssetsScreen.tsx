@@ -6,8 +6,10 @@ import {
   TouchableOpacity,
   Modal,
   StyleSheet,
+  Platform,
 } from 'react-native';
 import { Alert } from '../components/AppAlert';
+import { SharedBadge } from '../components/SharedBadge';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -142,7 +144,10 @@ export function AssetsScreen() {
               onPress={() => navigation.navigate('AccountTransactions', { accountId: item.id })}
               onLongPress={() => { haptic.medium(); setMenuAccount(item); }}
             >
-              <Text style={styles.accountName} numberOfLines={1}>{item.name}</Text>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={[styles.accountName, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>{item.name}</Text>
+                <SharedBadge account={item} />
+              </View>
               <Text style={[
                 styles.accountBalance,
                 { color: item.assetType === 'liability' || item.balance < 0 ? colors.liability : colors.asset },
@@ -204,6 +209,18 @@ export function AssetsScreen() {
         <TouchableOpacity style={styles.overlay} onPress={() => setMenuAccount(null)} activeOpacity={1}>
           <View style={styles.menu}>
             <Text style={styles.menuTitle}>{menuAccount?.name}</Text>
+            {Platform.OS === 'android' && (
+              <>
+                <TouchableOpacity
+                  style={styles.menuItem}
+                  onPress={() => { const id = menuAccount?.id; setMenuAccount(null); navigation.navigate('SharedAccounts', { accountId: id }); }}
+                >
+                  <MaterialIcons name="group" size={20} color={colors.text} />
+                  <Text style={styles.menuItemText}>{menuAccount?.shared ? tr('Совместный доступ') : tr('Сделать совместным')}</Text>
+                </TouchableOpacity>
+                <View style={styles.menuSep} />
+              </>
+            )}
             <TouchableOpacity
               style={styles.menuItem}
               onPress={() => { setMenuAccount(null); navigation.navigate('AddAccount'); }}

@@ -13,6 +13,7 @@ import { loadTombstones } from './src/store/syncMeta';
 import { ThemeProvider } from './src/theme/ThemeContext';
 import { AlertHost } from './src/components/AppAlert';
 import { startSync } from './src/sync/syncClient';
+import { startShared } from './src/sync/shared';
 import { LockScreen, lockOnStart } from './src/components/LockScreen';
 import { UndoBar } from './src/components/UndoBar';
 import { applyReminders } from './src/utils/reminders';
@@ -42,6 +43,7 @@ export default function App() {
       lockOnStart();
       runAutoOperations();
       runAutoBackup();
+      startShared();
       // Every launch looks for a new version at once; returns to the app are throttled.
       checkForUpdate(true);
       // Widgets show the data: redraw them when it changes, and once now.

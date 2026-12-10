@@ -15,15 +15,9 @@ export const driveSupported = Platform.OS === 'android';
 
 export interface DriveFile { id: string; name: string; size: number; createdTime: string }
 
-let configured = false;
-function lib() {
-  const m = require('@react-native-google-signin/google-signin');
-  if (!configured) {
-    m.GoogleSignin.configure({ scopes: [DRIVE_SCOPE] });
-    configured = true;
-  }
-  return m;
-}
+import { googleLib } from './google';
+
+const lib = () => googleLib([DRIVE_SCOPE]);
 
 /** Explains a sign-in or Drive error in plain words. */
 export function driveErrorText(e: any): string {

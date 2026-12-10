@@ -31,6 +31,8 @@ export interface Account {
   sortOrder: number;
   createdAt: string;
   updatedAt?: number;
+  /** A shared account (see src/sync/shared.ts): its id in the cloud and this person's role. */
+  shared?: { id: string; role: 'owner' | 'member' };
 }
 
 export interface Category {
@@ -187,6 +189,8 @@ export type RootStackParamList = {
   Reminders: undefined;
   Security: undefined;
   Backup: undefined;
+  Faq: undefined;
+  SharedAccounts: { accountId?: string } | undefined;
   AskAI: undefined;
   Receipt: { accountId?: string } | undefined;
   PersonDebts: { person: string };

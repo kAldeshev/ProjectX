@@ -212,10 +212,21 @@ export function CategoriesScreen() {
         )}
       </ScrollView>
 
-      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setModalVisible(false)} />
-        <ScrollView style={styles.sheet} keyboardShouldPersistTaps="handled">
-          <Text style={styles.sheetTitle}>{editCat ? tr('Редактировать') : tr('Новая категория')}</Text>
+      <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
+        {/* At the top of the screen with the buttons first: the keyboard opens below and never covers them. */}
+        <View style={styles.topWrap}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setModalVisible(false)} />
+          <View style={styles.topSheet}>
+          <View style={styles.sheetHeader}>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalVisible(false)}>
+              <Text style={styles.cancelBtnText}>{tr('Отмена')}</Text>
+            </TouchableOpacity>
+            <Text style={styles.sheetHeaderTitle} numberOfLines={1}>{editCat ? tr('Редактировать') : tr('Новая категория')}</Text>
+            <TouchableOpacity style={[styles.createBtn, !name.trim() && { backgroundColor: colors.cardAlt }]} onPress={handleSave} disabled={!name.trim()}>
+              <Text style={[styles.createBtnText, !name.trim() && { color: colors.textTertiary }]}>{editCat ? tr('Сохранить') : tr('Создать')}</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
           <TextInput
             style={styles.nameInput}
@@ -265,11 +276,10 @@ export function CategoriesScreen() {
             ))}
           </View>
 
-          <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-            <Text style={styles.saveBtnText}>{tr('Сохранить')}</Text>
-          </TouchableOpacity>
-          <View style={{ height: 40 }} />
-        </ScrollView>
+          <View style={{ height: spacing.md }} />
+          </ScrollView>
+          </View>
+        </View>
       </Modal>
     </SafeAreaView>
   );
@@ -294,6 +304,14 @@ function makeStyles(colors: ColorPalette) {
   restoreBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: spacing.xs },
   restoreText: { fontSize: fontSize.sm, color: colors.primary, fontWeight: '600' },
   overlay: { flex: 1, backgroundColor: colors.scrim },
+  topWrap: { flex: 1, backgroundColor: colors.scrim, alignItems: 'center', padding: spacing.md, paddingTop: spacing.xxl },
+  topSheet: { width: '100%', maxWidth: 520, maxHeight: '88%', backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  sheetHeaderTitle: { flex: 1, textAlign: 'center', fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
+  cancelBtn: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.round, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  cancelBtnText: { color: colors.textSecondary, fontSize: fontSize.md },
+  createBtn: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.round, backgroundColor: colors.primary },
+  createBtnText: { color: colors.white, fontSize: fontSize.md, fontWeight: '700' },
   sheet: { ...sheetWidth, backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, maxHeight: '85%' },
   sheetTitle: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
   nameInput: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md, color: colors.text, fontSize: fontSize.md, marginBottom: spacing.md },

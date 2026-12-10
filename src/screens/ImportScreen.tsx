@@ -81,11 +81,13 @@ export function ImportScreen() {
       return id;
     };
     const idFor = (tx: any, field: 'accountId' | 'toAccountId'): string | undefined => {
-      const rawId = tx[field];
-      const rawName = field === 'accountId' ? (tx.accountName ?? tx.account) : (tx.toAccountName ?? tx.toAccount);
+      // The account may come as an id, a name, or an object { id, name } under «account».
+      const obj = field === 'accountId' ? tx.account : tx.toAccount;
+      const rawId = tx[field] ?? (obj && typeof obj === 'object' ? obj.id : undefined);
+      const rawName = field === 'accountId' ? (tx.accountName ?? (typeof obj === 'object' ? obj?.name : obj)) : (tx.toAccountName ?? (typeof obj === 'object' ? obj?.name : obj));
       if (rawId && byId.has(rawId)) return rawId;
       if (rawId) {
-        const src = fileAccounts.find(a => a.id === rawId);
+        const src = fileAccounts.find(a => a.id === rawId) ?? (obj && typeof obj === 'object' ? obj : undefined);
         const name = String(src?.name ?? rawName ?? '').trim();
         if (name && byName.has(name.toLowerCase())) return byName.get(name.toLowerCase());
         return make(rawId, src, name || tr('Импорт {v0}', { v0: ++n > 1 ? n : '' }).trim());

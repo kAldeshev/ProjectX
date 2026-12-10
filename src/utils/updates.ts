@@ -32,15 +32,23 @@ interface Persisted {
   dismissedAt?: number;
 }
 
+export type DownloadState = 'idle' | 'downloading' | 'installing' | 'error';
+
 interface UpdateState {
   latest: UpdateInfo | null;
   /** Whether the banner should show now. */
   banner: boolean;
   checking: boolean;
   error: string | null;
+  /** The new APK being downloaded inside the app: 0…1. */
+  download: DownloadState;
+  progress: number;
+  downloadError: string | null;
 }
 
-export const useUpdateStore = create<UpdateState>(() => ({ latest: null, banner: false, checking: false, error: null }));
+export const useUpdateStore = create<UpdateState>(() => ({
+  latest: null, banner: false, checking: false, error: null, download: 'idle', progress: 0, downloadError: null,
+}));
 
 export const updatesConfigured = Platform.OS === 'android' && !!UPDATE_URL;
 
@@ -119,7 +127,52 @@ export async function dismissUpdate() {
   useUpdateStore.setState({ banner: false });
 }
 
-/** Opens the APK link: the browser downloads it and Android offers to install it. */
-export function installUpdate(info: UpdateInfo) {
-  Linking.openURL(info.url).catch(() => {});
+let task: any = null;
+
+/** Downloads the new APK inside the app, showing progress, then hands it to the Android installer.
+ *  Android always asks the user to confirm the install (and, the first time, to allow installs from this app). */
+export async function installUpdate(info: UpdateInfo) {
+  if (Platform.OS !== 'android' || !/\.apk(\?|$)/i.test(info.url)) {
+    Linking.openURL(info.url).catch(() => {});
+    return;
+  }
+  if (useUpdateStore.getState().download === 'downloading') return;
+  const FS = require('expo-file-system/legacy');
+  const IntentLauncher = require('expo-intent-launcher');
+  const file = `${FS.cacheDirectory}update-${info.version}.apk`;
+  useUpdateStore.setState({ download: 'downloading', progress: 0, downloadError: null, banner: false });
+  try {
+    // Old downloads are not needed any more.
+    const names: string[] = await FS.readDirectoryAsync(FS.cacheDirectory).catch(() => []);
+    await Promise.all(names.filter(n => /^update-.*\.apk$/.test(n) && n !== `update-${info.version}.apk`)
+      .map(n => FS.deleteAsync(FS.cacheDirectory + n, { idempotent: true })));
+    await FS.deleteAsync(file, { idempotent: true });
+    task = FS.createDownloadResumable(info.url, file, {}, (p: any) => {
+      if (p.totalBytesExpectedToWrite > 0) useUpdateStore.setState({ progress: p.totalBytesWritten / p.totalBytesExpectedToWrite });
+    });
+    const res = await task.downloadAsync();
+    task = null;
+    if (!res) { useUpdateStore.setState({ download: 'idle', progress: 0 }); return; } // cancelled
+    if (res.status < 200 || res.status >= 300) throw new Error(tr('Сервер ответил {status}', { status: res.status }));
+    useUpdateStore.setState({ download: 'installing', progress: 1 });
+    const uri = await FS.getContentUriAsync(res.uri);
+    await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
+      data: uri, type: 'application/vnd.android.package-archive', flags: 1, // FLAG_GRANT_READ_URI_PERMISSION
+    });
+    useUpdateStore.setState({ download: 'idle', progress: 0 });
+  } catch (e: any) {
+    task = null;
+    useUpdateStore.setState({ download: 'error', downloadError: String(e?.message ?? e) });
+  }
+}
+
+export async function cancelUpdateDownload() {
+  const t = task;
+  task = null;
+  try { await t?.cancelAsync(); } catch {}
+  useUpdateStore.setState({ download: 'idle', progress: 0 });
+}
+
+export function clearUpdateError() {
+  useUpdateStore.setState({ download: 'idle', downloadError: null });
 }

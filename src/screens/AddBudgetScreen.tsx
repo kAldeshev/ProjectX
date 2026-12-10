@@ -237,7 +237,7 @@ export function AddBudgetScreen() {
 
         {/* Rollover */}
         <TouchableOpacity style={styles.toggleRow} onPress={() => setRollover(v => !v)}>
-          <View>
+          <View style={{ flex: 1, paddingRight: spacing.md }}>
             <Text style={styles.toggleLabel}>{tr('Переносить остаток')}</Text>
             <Text style={styles.toggleDesc}>{tr('Неизрасходованный бюджет переходит на следующий период')}</Text>
           </View>

@@ -20,6 +20,12 @@ import { RootStackParamList } from '../types';
 import { APP_VERSION, checkForUpdate, installUpdate, updatesConfigured, useUpdateStore } from '../utils/updates';
 import { tr, LANGUAGES } from '../i18n';
 
+const UI_SCALES = [
+  { value: 0.9, label: 'Мелкий' },
+  { value: 1.0, label: 'Обычный' },
+  { value: 1.1, label: 'Крупный' },
+  { value: 1.3, label: 'Очень крупный' },
+];
 const VOICE_LANG_LABEL = { ru: 'Русский', en: 'Английский', auto: 'Автоматически (рус + англ)' } as const;
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -44,7 +50,7 @@ export function MoreScreen() {
   const accounts = useAccountsStore(s => s.accounts);
   const [styleModalVisible, setStyleModalVisible] = useState(false);
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
-  const [langPick, setLangPick] = useState<null | 'ui' | 'voice'>(null);
+  const [langPick, setLangPick] = useState<null | 'ui' | 'voice' | 'scale'>(null);
   const [ratesModalVisible, setRatesModalVisible] = useState(false);
   const [dataModalVisible, setDataModalVisible] = useState(false);
   const settingsRef = useTourTarget('more-settings');
@@ -83,7 +89,7 @@ export function MoreScreen() {
     : tr('Выкл.');
 
   const themeLabel = settings.theme === 'light' ? tr('Светлая') : settings.theme === 'dark' ? tr('Тёмная') : tr('Системная');
-  const scaleLabel = (settings.uiScale ?? 1) < 0.95 ? tr('Мелкий') : (settings.uiScale ?? 1) > 1.05 ? tr('Крупный') : tr('Обычный');
+  const scaleLabel = tr((UI_SCALES.find(s => s.value === (settings.uiScale ?? 1)) ?? UI_SCALES[1]).label);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -97,7 +103,8 @@ export function MoreScreen() {
 
         <Group title={tr('Учёт')} colors={colors}>
           <Row tourId="more-budgets" icon="account-balance" tint="#30D158" label={tr('Бюджеты')} onPress={() => handleItemPress('budgets')} colors={colors} />
-          <Row tourId="more-categories" icon="category" tint="#FF9F0A" label={tr('Категории')} onPress={() => handleItemPress('categories')} colors={colors} last />
+          <Row tourId="more-categories" icon="category" tint="#FF9F0A" label={tr('Категории')} onPress={() => handleItemPress('categories')} colors={colors} last={isWeb} />
+          {!isWeb && <Row icon="group" tint="#0A84FF" label={tr('Совместные счета')} onPress={() => navigation.navigate('SharedAccounts')} colors={colors} last />}
         </Group>
 
         <View ref={settingsRef} collapsable={false}>
@@ -129,11 +136,7 @@ export function MoreScreen() {
             <Row tourId="more-style" icon="palette" tint="#BF5AF2" label={tr('Тема')} value={themeLabel} onPress={() => setStyleModalVisible(true)} colors={colors} />
             <Row
               icon="format-size" tint="#8E8E93" label={tr('Масштаб текста')} value={scaleLabel}
-              onPress={() => {
-                const scales = [0.9, 1.0, 1.1, 1.3];
-                const cur = scales.indexOf(settings.uiScale ?? 1.0);
-                updateSettings({ uiScale: scales[(cur + 1) % scales.length] });
-              }}
+              onPress={() => setLangPick('scale')}
               colors={colors} last
             />
           </Group>
@@ -149,7 +152,8 @@ export function MoreScreen() {
         </Group>
 
         <Group colors={colors}>
-          <Row tourId="more-onboarding" icon="school" tint="#FF9F0A" label={tr('Обучение')} onPress={() => handleItemPress('onboarding')} colors={colors} last={!updatesConfigured} />
+          <Row tourId="more-onboarding" icon="school" tint="#FF9F0A" label={tr('Обучение')} onPress={() => handleItemPress('onboarding')} colors={colors} />
+          <Row icon="help-outline" tint="#30B0C7" label={tr('Вопросы и ответы')} onPress={() => navigation.navigate('Faq')} colors={colors} last={!updatesConfigured} />
           {updatesConfigured && (
             <Row icon="system-update" tint="#0A84FF" label={tr('Обновления')}
               value={updateChecking ? tr('Проверка…') : latestUpdate ? tr('Есть {version}', { version: latestUpdate.version }) : tr('Версия {APP_VERSION}', { APP_VERSION })}
@@ -159,7 +163,7 @@ export function MoreScreen() {
                 if (latest) {
                   Alert.alert(tr('Версия {version}', { version: latest.version }), latest.notes || tr('Исправления и улучшения.'), [
                     { text: tr('Позже'), style: 'cancel' },
-                    { text: tr('Скачать'), onPress: () => installUpdate(latest) },
+                    { text: tr('Обновить'), onPress: () => installUpdate(latest) },
                   ]);
                 } else {
                   Alert.alert(err ? tr('Не удалось проверить') : tr('Обновлений нет'), err ?? tr('У вас последняя версия {APP_VERSION}.', { APP_VERSION }));
@@ -205,18 +209,23 @@ export function MoreScreen() {
       <Modal visible={langPick !== null} transparent animationType="fade" onRequestClose={() => setLangPick(null)}>
         <TouchableOpacity style={styles.overlay} onPress={() => setLangPick(null)} activeOpacity={1}>
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>{langPick === 'voice' ? tr('Язык голосового ввода') : tr('Язык')}</Text>
+            <Text style={styles.modalTitle}>{langPick === 'voice' ? tr('Язык голосового ввода') : langPick === 'scale' ? tr('Масштаб текста') : tr('Язык')}</Text>
             {(langPick === 'voice'
-              ? (['ru', 'en', 'auto'] as const).map(v => ({ value: v, label: tr(VOICE_LANG_LABEL[v]) }))
-              : LANGUAGES
+              ? (['ru', 'en', 'auto'] as const).map(v => ({ value: v as string, label: tr(VOICE_LANG_LABEL[v]) }))
+              : langPick === 'scale'
+                ? UI_SCALES.map(s => ({ value: String(s.value), label: tr(s.label) }))
+                : LANGUAGES
             ).map(o => {
-              const cur = langPick === 'voice' ? (settings.voiceLanguage ?? (settings.language === 'en' ? 'en' : 'ru')) : (settings.language === 'en' ? 'en' : 'ru');
+              const cur = langPick === 'voice' ? (settings.voiceLanguage ?? (settings.language === 'en' ? 'en' : 'ru'))
+                : langPick === 'scale' ? String(settings.uiScale ?? 1)
+                : (settings.language === 'en' ? 'en' : 'ru');
               const isActive = cur === o.value;
               return (
                 <TouchableOpacity key={o.value} style={[styles.themeOption, isActive && styles.themeOptionActive]}
                   onPress={() => {
                     if (langPick === 'voice') updateSettings({ voiceLanguage: o.value as 'ru' | 'en' | 'auto' });
-                    else updateSettings({ language: o.value });
+                    else if (langPick === 'scale') updateSettings({ uiScale: Number(o.value) });
+                    else updateSettings({ language: o.value as any });
                     setLangPick(null);
                   }}>
                   <Text style={[styles.themeLabel, isActive && styles.themeLabelActive]}>{o.label}</Text>

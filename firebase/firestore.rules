@@ -1,0 +1,53 @@
+// Firestore rules for shared accounts (src/sync/shared.ts).
+// Firebase console → Firestore Database → Rules: paste this file and press «Publish».
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function changes() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /sharedAccounts/{sid} {
+      // The person creating a shared account is its owner and only member.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.invites.size() == 0;
+
+      // Members see it; invited people see it to accept or decline.
+      allow read: if signedIn()
+        && (request.auth.uid in resource.data.members || myEmail() in resource.data.invites);
+
+      allow update: if signedIn() && (
+        // The owner changes anything but the owner.
+        (request.auth.uid == resource.data.ownerUid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.auth.uid in request.resource.data.members)
+        // An invited person accepts: adds themselves, takes their invitation away.
+        || (myEmail() in resource.data.invites
+          && changes().hasOnly(['members', 'invites', 'people'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().union([request.auth.uid].toSet())
+          && !(myEmail() in request.resource.data.invites)
+          && request.resource.data.people.diff(resource.data.people).affectedKeys().hasOnly([request.auth.uid]))
+        // An invited person declines.
+        || (myEmail() in resource.data.invites
+          && changes().hasOnly(['invites'])
+          && request.resource.data.invites.toSet() == resource.data.invites.toSet().difference([myEmail()].toSet()))
+        // A member leaves.
+        || (request.auth.uid in resource.data.members
+          && request.auth.uid != resource.data.ownerUid
+          && changes().hasOnly(['members', 'people'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().difference([request.auth.uid].toSet())
+          && request.resource.data.people.diff(resource.data.people).affectedKeys().hasOnly([request.auth.uid]))
+      );
+
+      allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
+
+      // Operations: every member reads and writes them.
+      match /ops/{opId} {
+        allow read, write: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/sharedAccounts/$(sid)).data.members;
+      }
+    }
+  }
+}

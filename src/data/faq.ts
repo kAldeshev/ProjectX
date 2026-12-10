@@ -1,0 +1,230 @@
+// Questions and answers for Settings → «Вопросы и ответы». Each text in Russian and English.
+export interface FaqItem { q: [string, string]; a: [string, string] }
+export interface FaqSection { title: [string, string]; icon: string; items: FaqItem[] }
+
+export const FAQ: FaqSection[] = [
+  {
+    title: ['Операции', 'Operations'], icon: 'receipt-long',
+    items: [
+      {
+        q: ['Как добавить операцию?', 'How do I add an operation?'],
+        a: ['На вкладке «Операции» есть кнопки внизу экрана: «+» — обычная форма со всеми полями, микрофон — голосовой ввод, строка — ввод одной фразой, шаги — пошаговый ввод, камера — чек по фото. Лишние кнопки можно скрыть: Настройки → «Способы заполнения операций».',
+          'The buttons at the bottom of the «Operations» tab: «+» is the regular form with all fields, the microphone is voice input, the line is one-phrase input, steps is step-by-step input, the camera is a receipt photo. Hide the ones you don\'t need in Settings → «Operation input methods».'],
+      },
+      {
+        q: ['Как работает голосовой ввод?', 'How does voice input work?'],
+        a: ['Нажмите микрофон и скажите, например: «кофе 1500 с карты» или «зарплата 300000 вчера». Приложение найдёт сумму, категорию, счёт и дату. Если что-то неясно, оно переспросит — ответить можно голосом или выбрать из списка. Фраза «добавь в заметку …» записывает текст в заметку. С подключённым ИИ распознавание точнее. Язык голоса выбирается в Настройках: русский, английский или автоматически.',
+          'Tap the microphone and say, for example, «coffee 1500 from card» or «salary 300000 yesterday». The app finds the amount, category, account and date. If something is unclear it asks again — answer by voice or pick from the list. With AI connected recognition is more accurate. The voice language is set in Settings: Russian, English or automatic. Without AI, English phrases are understood only partly.'],
+      },
+      {
+        q: ['Что такое ввод строкой и пошаговый ввод?', 'What are one-line and step-by-step input?'],
+        a: ['Ввод строкой — напишите «кофе 1500 каспи», и поля заполнятся сами. Пошаговый ввод ведёт по шагам: тип → дата → категория → счёт → сумма → заметка; частые категории, суммы и заметки показаны сразу.',
+          'One-line input: type «coffee 1500 kaspi» and the fields fill in by themselves. Step-by-step input walks you through type → date → category → account → amount → note, with frequent categories, amounts and notes shown right away.'],
+      },
+      {
+        q: ['Как добавить чек по фото?', 'How do I add a receipt photo?'],
+        a: ['Нажмите камеру, сфотографируйте чек целиком. ИИ разложит покупки по категориям, вы проверите позиции и сохраните одной операцией или по категориям. Нужен ключ ИИ с моделью, которая понимает изображения.',
+          'Tap the camera and photograph the whole receipt. AI sorts the purchases into categories; you check the items and save them as one operation or by category. Needs an AI key with a model that understands images.'],
+      },
+      {
+        q: ['Что такое избранное и автоповтор?', 'What are favorites and repeat?'],
+        a: ['Звёздочка в шапке операции сохраняет её в избранное — потом её можно внести одним касанием (★ на вкладке «Операции»). Значок повтора включает автоповтор: каждый день, неделю, месяц или год операция будет записываться сама — удобно для зарплаты, аренды, подписок.',
+          'The star at the top of an operation saves it to favorites, so you can enter it again in one tap (★ on the «Operations» tab). The repeat icon turns on auto-repeat: the operation is recorded by itself every day, week, month or year — handy for salary, rent and subscriptions.'],
+      },
+      {
+        q: ['Как записать перевод между счетами?', 'How do I record a transfer between accounts?'],
+        a: ['В форме операции выберите тип «Перевод», укажите счёт списания и счёт зачисления. Перевод не считается ни доходом, ни расходом. Можно указать комиссию.',
+          'In the operation form choose the «Transfer» type and pick the from and to accounts. A transfer counts as neither income nor expense. You can add a fee.'],
+      },
+      {
+        q: ['Как оформить возврат?', 'How do I record a refund?'],
+        a: ['Откройте расход и нажмите «Возврат». Деньги вернутся на тот же счёт, а расходы по категории уменьшатся. Дату можно взять как у исходной операции или сегодняшнюю.',
+          'Open an expense and tap «Refund». The money returns to the same account and the category\'s spending goes down. The date can be the original one or today.'],
+      },
+      {
+        q: ['Как вести общий счёт с другим человеком?', 'How do I keep an account together with someone?'],
+        a: ['Настройки → «Совместные счета»: войдите через Google, выберите счёт и пригласите человека по его почте Google. Он войдёт в своём приложении под этой почтой и примет приглашение. Операции по счёту появляются у всех участников, значок облака рядом со счётом показывает, синхронизирован ли он. В облако попадают только совместные счета, остальные данные остаются на телефоне.',
+          'Settings → «Shared accounts»: sign in with Google, choose an account and invite the person by their Google email. They sign in with that email in their app and accept. The account\'s operations appear for every member; the cloud icon next to the account shows whether it is synced. Only shared accounts go to the cloud; other data stays on the phone.'],
+      },
+      {
+        q: ['Как вести долги?', 'How do I track debts?'],
+        a: ['Выберите счёт-долг (группа «Долги») и укажите человека в поле «Человек». На вкладке «Счета» → «Долги по людям» видно, кто сколько должен вам и кому должны вы. Поиск находит операции по имени человека.',
+          'Choose a debt account (the «Debts» group) and enter the person in the «Person» field. «Accounts» → «Debts by person» shows who owes you and whom you owe. Search finds operations by the person\'s name.'],
+      },
+      {
+        q: ['Можно ли отменить изменение или удаление?', 'Can I undo an edit or deletion?'],
+        a: ['Да. После изменения или удаления внизу появляется кнопка «Отменить» на несколько секунд. Её можно выключить в Настройках.',
+          'Yes. After an edit or deletion an «Undo» button appears at the bottom for a few seconds. It can be turned off in Settings.'],
+      },
+      {
+        q: ['Как изменить дату и время операции?', 'How do I change an operation\'s date and time?'],
+        a: ['В форме операции нажмите на дату, чтобы выбрать день в календаре, и на время, чтобы выбрать часы и минуты.',
+          'In the operation form tap the date to pick a day in the calendar, and the time to pick hours and minutes.'],
+      },
+    ],
+  },
+  {
+    title: ['Просмотр и поиск', 'Viewing and search'], icon: 'calendar-month',
+    items: [
+      {
+        q: ['Что показывают вкладки День, Календарь, Месяц, Итог?', 'What do the Day, Calendar, Month and Summary tabs show?'],
+        a: ['День — список операций по дням. Календарь — суммы доходов и расходов на каждый день. Месяц — итоги по неделям. Итог — бюджет месяца, свободные деньги, прогноз и выгрузка в Excel. Стрелки ‹ › листают месяцы.',
+          'Day is a list of operations by day. Calendar shows income and spending for each day. Month shows totals by week. Summary has the month\'s budget, free money, forecast and Excel export. The ‹ › arrows flip months.'],
+      },
+      {
+        q: ['Как найти операцию?', 'How do I find an operation?'],
+        a: ['Нажмите лупу на вкладке «Операции». Поиск ищет по категории, заметке, счёту, сумме и человеку. Ползунки (фильтр) показывают только доходы, расходы или переводы.',
+          'Tap the magnifier on the «Operations» tab. Search looks through category, note, account, amount and person. The sliders (filter) show only income, expenses or transfers.'],
+      },
+      {
+        q: ['Где посмотреть аналитику?', 'Where is the analytics?'],
+        a: ['Вкладка «Аналитика»: диаграмма по категориям за неделю, месяц, год или свой период, список категорий (нажмите, чтобы увидеть операции) и динамика за полгода.',
+          'The «Analytics» tab: a chart by category for a week, month, year or custom period, a list of categories (tap to see the operations) and the six-month trend.'],
+      },
+    ],
+  },
+  {
+    title: ['Счета', 'Accounts'], icon: 'account-balance-wallet',
+    items: [
+      {
+        q: ['Чем актив отличается от пассива?', 'What\'s the difference between an asset and a liability?'],
+        a: ['Актив — ваши деньги: наличные, карты, вклады (синий цвет). Пассив — то, что вы должны: кредиты, долги (красный цвет). Пассивы показываются без минуса, а Баланс = Активы − Пассивы.',
+          'An asset is your money: cash, cards, deposits (blue). A liability is what you owe: loans and debts (red). Liabilities are shown without a minus, and Balance = Assets − Liabilities.'],
+      },
+      {
+        q: ['Как исправить остаток на счёте?', 'How do I correct an account balance?'],
+        a: ['Откройте счёт → ✏️ и введите текущий остаток. Приложение предложит записать разницу операцией «Корректировка» или просто сохранить новый остаток.',
+          'Open the account → ✏️ and enter the current balance. The app offers to record the difference as an «Adjustment» operation or just save the new balance.'],
+      },
+      {
+        q: ['Что значит «Учитывать в общем балансе»?', 'What does «Include in total balance» mean?'],
+        a: ['Если выключить, счёт не попадёт в общий баланс на вкладке «Счета» — удобно для накоплений или чужих денег.',
+          'When off, the account is left out of the total balance on the «Accounts» tab — handy for savings or someone else\'s money.'],
+      },
+    ],
+  },
+  {
+    title: ['Бюджеты', 'Budgets'], icon: 'pie-chart',
+    items: [
+      {
+        q: ['Как создать бюджет?', 'How do I create a budget?'],
+        a: ['Настройки → «Бюджеты» → «+». Выберите «Расход» (лимит трат) или «Доход» (план поступлений), категорию или подкатегорию, сумму и период — неделя, месяц или год. Бюджет на категорию учитывает и её подкатегории.',
+          'Settings → «Budgets» → «+». Choose «Expense» (a spending limit) or «Income» (an income plan), a category or subcategory, the amount and the period — week, month or year. A category budget also counts its subcategories.'],
+      },
+      {
+        q: ['Что такое обязательный платёж?', 'What is a mandatory payment?'],
+        a: ['Аренда, кредит, связь — то, что нужно заплатить обязательно. Укажите день платежа, и приложение будет учитывать его в «Свободно до дохода» и прогнозе на конец месяца.',
+          'Rent, a loan, a phone bill — things you must pay. Set the payment day and the app counts it in «Free until income» and the end-of-month forecast.'],
+      },
+      {
+        q: ['Что такое «Переносить остаток»?', 'What is «Carry over the remainder»?'],
+        a: ['Если в бюджете осталась неизрасходованная сумма, она добавится к лимиту следующего периода.',
+          'If part of a budget is left unspent, it is added to the next period\'s limit.'],
+      },
+      {
+        q: ['Как считается «Свободно до дохода»?', 'How is «Free until income» calculated?'],
+        a: ['Деньги на счетах минус оставшиеся обязательные платежи до даты дохода, а также сколько можно тратить в день. Укажите дни получения дохода и общий лимит в разделе «Бюджеты» → «Доход и общий лимит». Этот же расчёт показывает виджет «Свободно до дохода».',
+          'Money on your accounts minus the mandatory payments left before your income date, plus how much you can spend per day. Set your income days and the total limit in «Budgets» → «Income and total limit». The «Free until income» widget shows the same figure.'],
+      },
+    ],
+  },
+  {
+    title: ['Категории', 'Categories'], icon: 'category',
+    items: [
+      {
+        q: ['Как добавить или изменить категорию?', 'How do I add or change a category?'],
+        a: ['Настройки → «Категории». Можно добавить категорию или подкатегорию (выберите родительскую), сменить название, цвет и иконку, удалить даже стандартные категории и вернуть их обратно. Новую категорию можно создать и прямо из формы операции.',
+          'Settings → «Categories». Add a category or subcategory (pick a parent), change the name, color and icon, delete even built-in categories and bring them back. You can also create a category right from the operation form.'],
+      },
+      {
+        q: ['Почему приложение само подставляет категорию?', 'Why does the app pick the category by itself?'],
+        a: ['Оно запоминает, какую категорию вы выбираете для слов из заметки, и подставляет её в следующий раз. Выученное можно забыть: Настройки → «Способы заполнения операций» → «Забыть выученные категории».',
+          'It remembers which category you choose for words in the note and fills it in next time. You can reset this: Settings → «Operation input methods» → «Forget learned categories».'],
+      },
+    ],
+  },
+  {
+    title: ['Данные и резервные копии', 'Data and backups'], icon: 'backup',
+    items: [
+      {
+        q: ['Где хранятся мои данные?', 'Where is my data stored?'],
+        a: ['Только на вашем телефоне. Приложение не отправляет данные на свои серверы. Наружу они уходят, только если вы сами включите Google Диск, синхронизацию с ПК или ИИ.',
+          'Only on your phone. The app doesn\'t send data to any servers of its own. Data leaves the phone only if you turn on Google Drive, PC sync or AI yourself.'],
+      },
+      {
+        q: ['Как работают резервные копии?', 'How do backups work?'],
+        a: ['При открытии приложения делается автоматическая копия — ежедневно, еженедельно или ежемесячно, хранится заданное число копий. Копию можно сохранять в дополнительную папку и на Google Диск. Нажмите на копию, чтобы отправить её как .json или .txt.',
+          'When the app opens it makes an automatic copy — daily, weekly or monthly — and keeps the number of copies you set. Copies can also go to an extra folder and to Google Drive. Tap a copy to send it as .json or .txt.'],
+      },
+      {
+        q: ['Как перенести данные на новый телефон?', 'How do I move my data to a new phone?'],
+        a: ['На старом телефоне сделайте копию (или включите Google Диск). На новом: Настройки → «Резервные копии» → «Восстановить из файла» или «Восстановить с Google Диска». Перед восстановлением текущие данные сохраняются отдельной копией, так что его можно отменить.',
+          'On the old phone make a copy (or turn on Google Drive). On the new one: Settings → «Backups» → «Restore from file» or «Restore from Google Drive». Before a restore the current data is saved as a separate copy, so it can be undone.'],
+      },
+      {
+        q: ['Как подключить Google Диск?', 'How do I connect Google Drive?'],
+        a: ['Настройки → «Резервные копии» → «Подключить Google Диск» и войдите в свой аккаунт Google. Копии будут сами загружаться в папку «MoneyControl backups» на вашем Диске. Приложение видит только свои файлы.',
+          'Settings → «Backups» → «Connect Google Drive» and sign in with your Google account. Copies are uploaded automatically to the «MoneyControl backups» folder on your Drive. The app sees only its own files.'],
+      },
+      {
+        q: ['Как выгрузить операции в Excel?', 'How do I export operations to Excel?'],
+        a: ['Настройки → «Экспорт и импорт» → «Выгрузить в Excel». Выберите период, счета, категории и тип операций. В файле — дашборд факт/бюджет, динамика по месяцам, графики и таблица операций.',
+          'Settings → «Export and import» → «Export to Excel». Choose the period, accounts, categories and operation type. The file has an actual/budget dashboard, monthly trend, charts and the operations table.'],
+      },
+      {
+        q: ['Как загрузить данные из файла?', 'How do I import data from a file?'],
+        a: ['Настройки → «Экспорт и импорт» → «Импорт». Операции — из файла .json или .txt (если счёта из файла нет, он будет создан). Бюджет — из Excel-шаблона: скачайте шаблон, впишите лимиты и загрузите.',
+          'Settings → «Export and import» → «Import». Operations come from a .json or .txt file (accounts missing in the app are created). The budget comes from an Excel template: download it, enter the limits and upload it.'],
+      },
+    ],
+  },
+  {
+    title: ['Компьютер, ИИ и виджеты', 'Computer, AI and widgets'], icon: 'devices',
+    items: [
+      {
+        q: ['Как синхронизировать с компьютером?', 'How do I sync with a computer?'],
+        a: ['Установите программу для компьютера, откройте в ней «Файл → Подключить телефон…» и отсканируйте QR-код в Настройки → «Связь с ПК». Телефон и компьютер должны быть в одной сети Wi-Fi. Данные идут напрямую, без облака.',
+          'Install the desktop program, open «File → Connect phone…» in it and scan the QR code in Settings → «PC connection». The phone and computer must be on the same Wi-Fi. Data goes directly, with no cloud.'],
+      },
+      {
+        q: ['Зачем нужен ключ ИИ?', 'Why do I need an AI key?'],
+        a: ['С ключом своего провайдера (OpenAI, Anthropic, OpenRouter или любой OpenAI-совместимый) точнее работает голосовой ввод, появляется чек по фото и можно задавать вопросы о своих финансах в «Спросить ИИ». Ключ хранится только на телефоне. Без ключа всё остальное работает.',
+          'With a key from your provider (OpenAI, Anthropic, OpenRouter or any OpenAI-compatible one) voice input is more accurate, receipt photos become available, and you can ask questions about your finances in «Ask AI». The key is stored only on the phone. Everything else works without it.'],
+      },
+      {
+        q: ['Как добавить виджет?', 'How do I add a widget?'],
+        a: ['Долгое нажатие на пустом месте главного экрана → «Виджеты» → найдите приложение. Есть быстрый ввод, отдельные кнопки для каждого способа и «Свободно до дохода». Размер виджета можно менять: долгое нажатие на виджет и потяните за края.',
+          'Long-press an empty spot on the home screen → «Widgets» → find the app. There\'s quick input, separate buttons for each method and «Free until income». Widgets can be resized: long-press the widget and drag its edges.'],
+      },
+      {
+        q: ['Как настроить напоминания?', 'How do I set up reminders?'],
+        a: ['Настройки → «Напоминания»: время и дни недели. Уведомление напомнит внести траты за день. Работает без интернета.',
+          'Settings → «Reminders»: the time and weekdays. A notification reminds you to enter the day\'s spending. Works offline.'],
+      },
+    ],
+  },
+  {
+    title: ['Настройки и обновления', 'Settings and updates'], icon: 'settings',
+    items: [
+      {
+        q: ['Как защитить приложение?', 'How do I protect the app?'],
+        a: ['Настройки → «Защита» → PIN-код. Он спрашивается при запуске и после минуты в фоне. Можно входить по отпечатку или лицу. PIN хранится только на телефоне.',
+          'Settings → «Security» → PIN. It\'s asked at launch and after a minute in the background. You can also unlock with fingerprint or face. The PIN is stored only on the phone.'],
+      },
+      {
+        q: ['Как сменить язык, тему, валюту, размер текста?', 'How do I change the language, theme, currency or text size?'],
+        a: ['Всё в Настройках: «Язык», «Тема» (светлая, тёмная, системная), «Валюта» и «Курс валют», «Масштаб текста», «Начало недели», «Показывать копейки».',
+          'All in Settings: «Language», «Theme» (light, dark, system), «Currency» and «Exchange rates», «Text size», «Week starts on», «Show cents».'],
+      },
+      {
+        q: ['Как обновить приложение?', 'How do I update the app?'],
+        a: ['Когда выходит новая версия, вверху появляется плашка. Нажмите «Обновить» — новая версия скачается внутри приложения (видна полоска загрузки), затем Android попросит подтвердить установку. В первый раз Android попросит разрешить установку из этого приложения. Данные при обновлении сохраняются. Проверить вручную: Настройки → «Обновления».',
+          'When a new version is out, a banner appears at the top. Tap «Update» — the new version downloads inside the app (with a progress bar), then Android asks you to confirm the install. The first time, Android asks to allow installs from this app. Your data is kept. To check by hand: Settings → «Updates».'],
+      },
+      {
+        q: ['Как пройти обучение снова?', 'How do I take the tour again?'],
+        a: ['Настройки → «Обучение».', 'Settings → «Tour».'],
+      },
+    ],
+  },
+];
