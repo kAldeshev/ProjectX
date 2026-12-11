@@ -25,6 +25,6 @@ gradle.properties.projectx-template
 
 # Not published
 docs/
-desktop/
+/desktop/
 изображения_приложения/
 .claude/
