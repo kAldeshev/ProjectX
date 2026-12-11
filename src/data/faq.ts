@@ -14,7 +14,7 @@ export const FAQ: FaqSection[] = [
       {
         q: ['Как работает голосовой ввод?', 'How does voice input work?'],
         a: ['Нажмите микрофон и скажите, например: «кофе 1500 с карты» или «зарплата 300000 вчера». Приложение найдёт сумму, категорию, счёт и дату. Если категория или счёт неясны, приложение спросит — выберите из списка. Фраза «добавь в заметку …» записывает текст в заметку. С подключённым ИИ распознавание точнее. Язык голоса выбирается в Настройках: доступны все языки распознавания речи на телефоне. Без ИИ операции понимаются по-русски и по-английски.',
-          'Tap the microphone and say, for example, «coffee 1500 from card» or «salary 300000 yesterday». The app finds the amount, category, account and date. If the category or account is unclear, the app asks — pick it from the list. With AI connected recognition is more accurate. The voice language is set in Settings: every language of the phone's speech recognition is available. Without AI, operations are understood in Russian and English. Without AI, English phrases are understood only partly.'],
+          'Tap the microphone and say, for example, «coffee 1500 from card» or «salary 300000 yesterday». The app finds the amount, category, account and date. If the category or account is unclear, the app asks — pick it from the list. With AI connected recognition is more accurate. The voice language is set in Settings: every language of the phone\'s speech recognition is available. Without AI, operations are understood in Russian and English. Without AI, English phrases are understood only partly.'],
       },
       {
         q: ['Что такое ввод строкой и пошаговый ввод?', 'What are one-line and step-by-step input?'],
