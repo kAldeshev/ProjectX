@@ -1,28 +1,40 @@
 // Interface language. Russian is the source: every text in the code is written in Russian and is
 // itself the key, so t('Сохранить') shows «Сохранить» in Russian and «Save» in English. A text
 // missing from the dictionary stays Russian. Parameters go in braces: t('Осталось {n}', { n }).
-import { enUS, ru, zhCN, es, kk } from 'date-fns/locale';
+import { enUS, ru, zhCN, es, kk, it, de, tr as trLocale, ja } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
 import { EN } from './en';
 import { ZH } from './zh';
 import { ES } from './es';
 import { KK } from './kk';
+import { IT } from './it';
+import { DE } from './de';
+import { TR } from './tr';
+import { JA } from './ja';
 
-export type Lang = 'ru' | 'en' | 'zh' | 'es' | 'kk';
+export type Lang = 'ru' | 'en' | 'zh' | 'es' | 'kk' | 'it' | 'de' | 'tr' | 'ja';
 export const LANGUAGES: { value: Lang; label: string }[] = [
   { value: 'ru', label: 'Русский' },
   { value: 'en', label: 'English' },
   { value: 'kk', label: 'Қазақша' },
   { value: 'zh', label: '中文' },
   { value: 'es', label: 'Español' },
+  { value: 'de', label: 'Deutsch' },
+  { value: 'it', label: 'Italiano' },
+  { value: 'tr', label: 'Türkçe' },
+  { value: 'ja', label: '日本語' },
 ];
-const DICTS: Partial<Record<Lang, Record<string, string>>> = { en: EN, zh: ZH, es: ES, kk: KK };
+const DICTS: Partial<Record<Lang, Record<string, string>>> = { en: EN, zh: ZH, es: ES, kk: KK, it: IT, de: DE, tr: TR, ja: JA };
 const LOCALES: Record<Lang, { date: Locale; tag: string; speech: string }> = {
   ru: { date: ru, tag: 'ru-RU', speech: 'ru-RU' },
   en: { date: enUS, tag: 'en-US', speech: 'en-US' },
   zh: { date: zhCN, tag: 'zh-CN', speech: 'zh-CN' },
   es: { date: es, tag: 'es-ES', speech: 'es-ES' },
   kk: { date: kk, tag: 'kk-KZ', speech: 'kk-KZ' },
+  it: { date: it, tag: 'it-IT', speech: 'it-IT' },
+  de: { date: de, tag: 'de-DE', speech: 'de-DE' },
+  tr: { date: trLocale, tag: 'tr-TR', speech: 'tr-TR' },
+  ja: { date: ja, tag: 'ja-JP', speech: 'ja-JP' },
 };
 export const isLang = (l: unknown): l is Lang => typeof l === 'string' && l in LOCALES;
 /** Speech-recognition tag for a language. */
@@ -65,8 +77,8 @@ export const localeTag = () => LOCALES[current].tag;
 
 /** Russian plural forms; English uses the second of the three («one» / «many»). */
 export function plural(n: number, one: string, few: string, many: string): string {
-  if (current === 'en' || current === 'es') return Math.abs(n) === 1 ? t(one) : t(many);
-  // Chinese and Kazakh nouns do not change after a number.
+  if (current === 'en' || current === 'es' || current === 'it' || current === 'de') return Math.abs(n) === 1 ? t(one) : t(many);
+  // Chinese, Kazakh, Turkish and Japanese nouns do not change after a number.
   if (current !== 'ru') return t(one);
   const a = Math.abs(n) % 100;
   const b = a % 10;
