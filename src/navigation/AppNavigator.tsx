@@ -40,13 +40,15 @@ import { ReceiptScreen } from '../screens/ReceiptScreen';
 import { TourOverlay, navigationRef, startTour } from '../components/Tour';
 import { OnboardingScreen, ONBOARDING_KEY } from '../screens/OnboardingScreen';
 import { tr } from '../i18n';
-import { useIsDesktop, DesktopSidebar, DesktopTransactions } from '../desktop';
+import { useIsDesktop, DesktopSidebar, DesktopTransactions, DesktopReports, DesktopOverview } from '../desktop';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
 // Main lays out its own sidebar and columns; onboarding pages are sized to the whole window.
 const FULL_WIDTH_ROUTES = new Set(['Main']);
+// Desktop pages that lay out their own columns across the window.
+const FULL_WIDTH_TABS = new Set(['Overview', 'Transactions', 'Reports']);
 
 const styles = StyleSheet.create({
   columnOuter: { flex: 1, alignItems: 'center' },
@@ -106,7 +108,7 @@ function MainTabs() {
       tabBar={desktop ? props => <DesktopSidebar {...props} /> : undefined}
       screenLayout={({ route, children }) => (
         <RouteScale route={route.name}>
-          {desktop && route.name === 'Transactions' ? children : <CenteredColumn maxWidth={CONTENT_MAX_WIDTH}>{children}</CenteredColumn>}
+          {desktop && FULL_WIDTH_TABS.has(route.name) ? children : <CenteredColumn maxWidth={CONTENT_MAX_WIDTH}>{children}</CenteredColumn>}
         </RouteScale>
       )}
       screenListeners={{ tabPress: () => haptic.selection() }}
@@ -127,8 +129,9 @@ function MainTabs() {
         },
       })}
     >
+      {desktop && <Tab.Screen name="Overview" component={DesktopOverview} options={{ title: tr('Обзор') }} />}
       <Tab.Screen name="Transactions" component={desktop ? DesktopTransactions : TransactionsScreen} options={{ title: tr('Операции') }} />
-      <Tab.Screen name="Reports" component={ReportsScreen} options={{ title: tr('Аналитика') }} />
+      <Tab.Screen name="Reports" component={desktop ? DesktopReports : ReportsScreen} options={{ title: tr('Аналитика') }} />
       {desktop && <Tab.Screen name="Budgets" component={BudgetsScreen} options={{ title: tr('Бюджет / Лимит') }} />}
       <Tab.Screen name="Assets" component={AssetsScreen} options={{ title: tr('Счета') }} />
       <Tab.Screen name="More" component={MoreScreen} options={{ title: tr('Настройки') }} />
