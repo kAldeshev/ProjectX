@@ -56,6 +56,9 @@ function joinText(before: string, heard: string): string {
   return [before, heard.trim()].filter(Boolean).join(' ');
 }
 
+/** Whether a missing category or account can be answered by voice. Off: the user picks it from the list. */
+const ASK_BY_VOICE = false;
+
 export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly = false }: Props) {
   const navigation = useNavigation<Nav>();
   const colors = useColors();
@@ -157,9 +160,10 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   };
 
   // Ask out loud only when the operation came from the voice and something is still unknown.
+  // Switched off for now (ASK_BY_VOICE): the answer is chosen from the list.
   const askNextIfNeeded = (result: Parsed | null) => {
     const field = missingField(result);
-    if (!SPEECH_SUPPORTED || !field) return;
+    if (!ASK_BY_VOICE || !SPEECH_SUPPORTED || !field) return;
     setTimeout(() => {
       if (visibleRef.current && missingField(parsedRef.current) === field) startAnswerListening(field);
     }, 400);
@@ -439,7 +443,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
                   <Text style={styles.askTitle}>
                     {asking === 'category' ? tr('К какой категории отнести?') : tr('С какого счёта?')}
                   </Text>
-                  {SPEECH_SUPPORTED && (
+                  {ASK_BY_VOICE && SPEECH_SUPPORTED && (
                     <TouchableOpacity
                       style={[styles.askMic, listeningForAnswer && { backgroundColor: colors.primary }]}
                       onPress={listeningForAnswer ? stopListening : () => startAnswerListening(asking)}
@@ -451,7 +455,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
                 <Text style={styles.askHint}>
                   {askBusy ? tr('Подбираю…')
                     : listeningForAnswer ? (askHeard || (asking === 'category' ? tr('Слушаю… назовите категорию') : tr('Слушаю… назовите счёт')))
-                    : SPEECH_SUPPORTED ? tr('Скажите ответ (нажмите на микрофон) или выберите:') : tr('Выберите:')}
+                    : ASK_BY_VOICE && SPEECH_SUPPORTED ? tr('Скажите ответ (нажмите на микрофон) или выберите:') : tr('Выберите:')}
                 </Text>
                 {askBusy && <ActivityIndicator size="small" color={colors.primary} style={{ alignSelf: 'flex-start' }} />}
                 {askError ? <Text style={styles.aiError}>{askError}</Text> : null}

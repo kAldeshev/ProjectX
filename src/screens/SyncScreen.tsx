@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, Share, Linking } from 'react-native';
+import { View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Platform, Share } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,6 +37,7 @@ export function SyncScreen() {
   const theme = useSettingsStore(s => s.settings.theme);
   const { pair, status, error, lastSyncAt, activeUrl } = useSyncStore();
   const [scanning, setScanning] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -150,11 +152,15 @@ export function SyncScreen() {
             {canScan ? (
               <>
                 <View style={styles.card}>
-                  <Text style={styles.introText}>{tr('Ещё нет программы на компьютере? Откройте эту ссылку на компьютере и скачайте установщик для Windows:')}</Text>
-                  <TouchableOpacity onPress={() => Linking.openURL(DESKTOP_URL)}>
-                    <Text style={[styles.introText, { color: colors.primary, marginTop: spacing.xs }]} selectable>{DESKTOP_URL}</Text>
+                  <Text style={styles.introText}>{tr('Ещё нет программы на компьютере? Скопируйте ссылку или отправьте её на компьютер, откройте там и скачайте установщик для Windows.')}</Text>
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, { marginTop: spacing.md }]}
+                    onPress={() => Clipboard.setStringAsync(DESKTOP_URL).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {})}
+                  >
+                    <MaterialIcons name={copied ? 'check' : 'content-copy'} size={20} color="#fff" />
+                    <Text style={styles.primaryBtnText}>{copied ? tr('Ссылка скопирована') : tr('Копировать ссылку')}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.primaryBtn, { marginTop: spacing.md }]} onPress={() => Share.share({ message: DESKTOP_URL }).catch(() => {})}>
+                  <TouchableOpacity style={[styles.primaryBtn, { marginTop: spacing.sm }]} onPress={() => Share.share({ message: DESKTOP_URL }).catch(() => {})}>
                     <MaterialIcons name="share" size={20} color="#fff" />
                     <Text style={styles.primaryBtnText}>{tr('Отправить ссылку на компьютер')}</Text>
                   </TouchableOpacity>

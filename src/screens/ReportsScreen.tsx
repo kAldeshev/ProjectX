@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Modal, FlatList } from 'react-native';
 import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import Svg, { Path, G, Circle, Text as SvgText, Rect } from 'react-native-svg';
+import Svg, { Path, G, Text as SvgText, Rect } from 'react-native-svg';
 import { useTransactionsStore } from '../store/useTransactionsStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { fontSize, spacing, radius, type as T, shadow } from '../theme';
@@ -41,16 +41,18 @@ function polarToCartesian(cx: number, cy: number, r: number, deg: number) {
   return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
 }
 
-function pieSlice(cx: number, cy: number, r: number, startDeg: number, endDeg: number): string {
+/** One slice of a ring (no hole to paint over), so a slice can move out on its own. */
+function ringSlice(cx: number, cy: number, outer: number, inner: number, startDeg: number, endDeg: number): string {
   if (endDeg - startDeg >= 359.9) {
-    const top = polarToCartesian(cx, cy, r, 0);
-    const bot = polarToCartesian(cx, cy, r, 180);
-    return `M ${top.x} ${top.y} A ${r} ${r} 0 1 1 ${bot.x} ${bot.y} A ${r} ${r} 0 1 1 ${top.x} ${top.y} Z`;
+    const o1 = polarToCartesian(cx, cy, outer, 0), o2 = polarToCartesian(cx, cy, outer, 180);
+    const i1 = polarToCartesian(cx, cy, inner, 0), i2 = polarToCartesian(cx, cy, inner, 180);
+    return `M ${o1.x} ${o1.y} A ${outer} ${outer} 0 1 1 ${o2.x} ${o2.y} A ${outer} ${outer} 0 1 1 ${o1.x} ${o1.y} Z ` +
+      `M ${i1.x} ${i1.y} A ${inner} ${inner} 0 1 0 ${i2.x} ${i2.y} A ${inner} ${inner} 0 1 0 ${i1.x} ${i1.y} Z`;
   }
-  const start = polarToCartesian(cx, cy, r, startDeg);
-  const end = polarToCartesian(cx, cy, r, endDeg);
-  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-  return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
+  const large = endDeg - startDeg > 180 ? 1 : 0;
+  const a1 = polarToCartesian(cx, cy, outer, startDeg), a2 = polarToCartesian(cx, cy, outer, endDeg);
+  const b1 = polarToCartesian(cx, cy, inner, endDeg), b2 = polarToCartesian(cx, cy, inner, startDeg);
+  return `M ${a1.x} ${a1.y} A ${outer} ${outer} 0 ${large} 1 ${a2.x} ${a2.y} L ${b1.x} ${b1.y} A ${inner} ${inner} 0 ${large} 0 ${b2.x} ${b2.y} Z`;
 }
 
 const shortDay = (d: Date) => d.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' });
@@ -89,6 +91,9 @@ export function ReportsScreen() {
   const [draft, setDraft] = useState(range);
   const [picking, setPicking] = useState<'start' | 'end' | null>(null);
   const [layer, setLayer] = useState<'all' | 'mandatory' | 'variable'>('all');
+  // The category picked on the ring or in the list: its slice moves out; a second tap opens its operations.
+  const [selId, setSelId] = useState<string | null>(null);
+  useEffect(() => setSelId(null), [mode, period, currentDate, layer]);
   const [trendMonths, setTrendMonths] = useState(6);
   // The operations behind a tapped chart part. «month» fixes them to one month (bars by month);
   // otherwise they follow the period chosen at the top, which can be changed with the sheet open.
@@ -224,7 +229,8 @@ export function ReportsScreen() {
   }, [transactions, trendMonths, layer, mandatoryIds]);
   const dailyMax = Math.max(...dailyTrend.map(m => m.value), 1);
 
-  const cx = 130, cy = 130, r = 110;
+  const cx = 140, cy = 140, r = 110;
+  const POP = 9;   // how far the picked slice moves out
   let currentDeg = 0;
   const slices = catData.map(d => {
     const pct = total > 0 ? d.amount / total : 0;
@@ -243,6 +249,8 @@ export function ReportsScreen() {
     const m = mode, l = layer;
     setDrill({ name: cat?.name ?? '—', color: cat?.color ?? colors.textTertiary, filter: t => t.type === m && t.categoryId === id && (m !== 'expense' || layerOk(t, l)) });
   };
+  const pick = (id: string) => { if (id === selId) openCategory(id); else setSelId(id); };
+  const sel = slices.find(s => s.id === selId);
   const openMonth = (name: string, color: string, month: Date, type: TransactionType, extra: (t: Transaction) => boolean = () => true) =>
     setDrill({ name, color, month, filter: t => t.type === type && extra(t) });
   const monthName = (d: Date) => d.toLocaleString(localeTag(), { month: 'long', year: 'numeric' });
@@ -308,16 +316,18 @@ export function ReportsScreen() {
         ) : (
           <>
             <View style={styles.pieWrap} ref={chartRef} collapsable={false}>
-              <Svg width={260} height={260}>
-                <G>
-                  {slices.map((s, i) => (
-                    <Path key={i} d={pieSlice(cx, cy, r, s.start, s.end)} fill={s.cat?.color ?? colors.textTertiary} onPress={() => openCategory(s.id)} />
-                  ))}
-                </G>
-                <Circle cx={cx} cy={cy} r={68} fill={colors.bg} />
+              <Svg width={280} height={280}>
+                {slices.map((s, i) => {
+                  const picked = s.id === selId;
+                  const off = picked && s.pct < 0.999 ? polarToCartesian(0, 0, POP, s.start + (s.end - s.start) / 2) : { x: 0, y: 0 };
+                  return (
+                    <Path key={i} d={ringSlice(cx + off.x, cy + off.y, r, 68, s.start, s.end)} fill={s.cat?.color ?? colors.textTertiary}
+                      fillRule="evenodd" opacity={selId && !picked ? 0.45 : 1} onPress={() => pick(s.id)} />
+                  );
+                })}
                 {labelSlices.map((s, i) => {
                   const midDeg = s.start + (s.end - s.start) / 2;
-                  const pos = polarToCartesian(cx, cy, r + 14, midDeg);
+                  const pos = polarToCartesian(cx, cy, r + 14 + (s.id === selId ? POP : 0), midDeg);
                   return (
                     <SvgText key={i} x={pos.x} y={pos.y} fontSize={9} fill={colors.text} textAnchor="middle" alignmentBaseline="middle">
                       {Math.round(s.pct * 100)}%
@@ -325,7 +335,15 @@ export function ReportsScreen() {
                   );
                 })}
               </Svg>
-              <Text style={styles.pieTotal}>{formatAmount(total, settings)}</Text>
+              {sel ? (
+                <View style={styles.pieCenter} pointerEvents="none">
+                  <Text style={styles.pieSelName} numberOfLines={1}>{sel.cat?.name ?? '—'}</Text>
+                  <Text style={[styles.pieSelAmount, { color: mode === 'expense' ? colors.expense : colors.income }]} numberOfLines={1}>{formatAmount(sel.amount, settings)}</Text>
+                  <Text style={styles.pieSelPct}>{tr('{v0}% · нажмите ещё раз', { v0: Math.round(sel.pct * 100) })}</Text>
+                </View>
+              ) : (
+                <Text style={styles.pieTotal}>{formatAmount(total, settings)}</Text>
+              )}
             </View>
 
             <View style={styles.catList}>
@@ -334,8 +352,8 @@ export function ReportsScreen() {
                 return (
                   <TouchableOpacity
                     key={d.id}
-                    style={styles.catRow}
-                    onPress={() => openCategory(d.id)}
+                    style={[styles.catRow, d.id === selId && { backgroundColor: colors.primaryBg }]}
+                    onPress={() => pick(d.id)}
                   >
                     <View style={[styles.catColorBadge, { backgroundColor: d.cat?.color ?? colors.textTertiary }]}>
                       <Text style={styles.catPctText}>{pct}%</Text>
@@ -606,6 +624,10 @@ function makeStyles(colors: ColorPalette) {
   emptyChart: { alignItems: 'center', paddingTop: 80, gap: spacing.md },
   emptyText: { ...T.title3, color: colors.textSecondary },
   pieWrap: { alignItems: 'center', marginVertical: spacing.lg, position: 'relative' },
+  pieCenter: { position: 'absolute', top: 0, bottom: 0, left: 80, right: 80, alignItems: 'center', justifyContent: 'center' },
+  pieSelName: { fontSize: fontSize.sm, color: colors.textSecondary, textAlign: 'center' },
+  pieSelAmount: { fontSize: fontSize.lg, fontWeight: '700', textAlign: 'center' },
+  pieSelPct: { fontSize: fontSize.xs, color: colors.textTertiary, textAlign: 'center' },
   pieTotal: { position: 'absolute', top: '50%', left: 0, right: 0, textAlign: 'center', fontSize: fontSize.sm, color: colors.textSecondary, transform: [{ translateY: -8 }] },
   barSection: { marginHorizontal: spacing.md, marginTop: spacing.lg, backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md },
   barTitle: { ...T.headline, color: colors.text, marginBottom: spacing.md },

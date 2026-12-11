@@ -112,7 +112,8 @@ export interface AppSettings {
   currencyPosition: 'before' | 'after';
   language: string;
   /** Speech recognition: Russian, English, or both at once (switching mid-sentence). */
-  voiceLanguage?: 'ru' | 'en' | 'kk' | 'zh' | 'es' | 'auto';
+  /** A speech tag such as 'ru-RU' (older versions kept 'ru', 'en'… or 'auto': read as the interface language). */
+  voiceLanguage?: string;
   theme: 'dark' | 'light' | 'system';
   startOfWeek: 0 | 1;
   defaultAccountId?: string;
@@ -130,6 +131,8 @@ export interface AppSettings {
   /** Extra currencies the user added besides the main one. */
   currencies?: string[];
   ratesUpdatedAt?: string;
+  /** The «+» button with the full form on the Операции tab (on unless turned off; one way of input always stays on). */
+  formInputEnabled?: boolean;
   /** The step-by-step add button on the Операции tab (on unless turned off). */
   stepInputEnabled?: boolean;
   /** The voice input button on the Операции tab (on unless turned off). */
@@ -209,6 +212,7 @@ export type RootStackParamList = {
   Backup: undefined;
   Faq: undefined;
   TextScale: undefined;
+  Updates: undefined;
   SharedAccounts: { accountId?: string } | undefined;
   AskAI: undefined;
   Receipt: { accountId?: string } | undefined;

@@ -119,6 +119,33 @@ export async function checkForUpdate(force = false): Promise<UpdateInfo | null> 
   }
 }
 
+export interface ReleaseEntry { version: string; date: string; notes: string }
+
+/** Every published version with what changed in it, newest first (from the GitHub releases list). */
+export async function fetchReleaseHistory(): Promise<ReleaseEntry[]> {
+  const listUrl = UPDATE_URL.replace(/\/releases\/latest\/?$/, '/releases?per_page=50');
+  if (listUrl === UPDATE_URL) {
+    // A plain JSON manifest describes only the latest version.
+    const latest = useUpdateStore.getState().latest ?? (await readState()).latest;
+    return latest ? [{ version: latest.version, date: '', notes: latest.notes }] : [];
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(listUrl, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(tr('Сервер ответил {status}', { status: res.status }));
+    const list: any[] = await res.json();
+    return list
+      .filter(r => !r.draft && !r.prerelease && /^v?\d/.test(String(r.tag_name ?? '')))
+      .map(r => ({ version: String(r.tag_name).replace(/^v/i, ''), date: String(r.published_at ?? ''), notes: String(r.body ?? '').trim() }))
+      .sort((a, b) => (isNewer(a.version, b.version) ? -1 : isNewer(b.version, a.version) ? 1 : 0));
+  } catch (e: any) {
+    throw new Error(e?.name === 'AbortError' ? tr('Нет ответа. Проверьте интернет.') : String(e?.message ?? e));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function dismissUpdate() {
   const s = await readState();
   const latest = useUpdateStore.getState().latest;

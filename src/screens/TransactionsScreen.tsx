@@ -95,6 +95,7 @@ export function TransactionsScreen() {
     [allTransactions, accountId],
   );
   const settings = useSettingsStore(s => s.settings);
+  const formOn = settings.formInputEnabled !== false;
   const stepOn = settings.stepInputEnabled !== false;
   const micOn = settings.voiceInputEnabled !== false;
   const lineOn = settings.lineInputEnabled !== false;
@@ -276,11 +277,6 @@ export function TransactionsScreen() {
               <MaterialIcons name="chevron-right" size={28} color={colors.text} />
             </TouchableOpacity>
             <View style={styles.headerIcons} ref={tourTools} collapsable={false}>
-              {settings.favoritesEnabled !== false && (
-                <TouchableOpacity style={styles.iconBtn} onPress={() => setFavModal(true)}>
-                  <MaterialIcons name="star" size={22} color={favorites.length > 0 ? '#FFCC02' : colors.textSecondary} />
-                </TouchableOpacity>
-              )}
               <TouchableOpacity style={styles.iconBtn} onPress={openSearch}>
                 <MaterialIcons name="search" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
@@ -439,20 +435,24 @@ export function TransactionsScreen() {
         )
       )}
 
-      {/* Add buttons. "+" is always there; the others can be turned off in Настройки → Способы
-          заполнения. One extra button sits next to "+" (the microphone first), the rest stack
-          above "+" so the row stays short. */}
+      {/* Add buttons, each can be turned off in Настройки → Способы заполнения (one way of input
+          always stays on). The big button is "+" or, without it, the first method left; one extra
+          button sits next to it (the microphone first), the rest, favourites last, stack above. */}
       {(() => {
-        const extras: { key: string; icon: string; label: string; onPress: () => void; ref?: any }[] = [];
+        const extras: { key: string; icon: string; label: string; onPress: () => void; ref?: any; color?: string }[] = [];
         if (micOn) extras.push({ key: 'mic', icon: 'mic', label: tr('Голосовой ввод операции'), onPress: () => setVoiceVisible(true), ref: tourMic });
         if (receiptOn) extras.push({ key: 'receipt', icon: 'receipt-long', label: tr('Чек по фото'), onPress: () => navigation.navigate('Receipt', accountId ? { accountId } : undefined) });
         if (lineOn) extras.push({ key: 'line', icon: 'short-text', label: tr('Ввод операции одной строкой'), onPress: () => setLineVisible(true) });
         if (stepOn) extras.push({ key: 'step', icon: 'touch-app', label: tr('Пошаговый ввод операции'), onPress: () => navigation.navigate('StepAdd', accountId ? { accountId } : undefined), ref: tourStep });
+        const main = formOn || extras.length === 0
+          ? { key: 'add', icon: 'add', label: tr('Добавить операцию'), onPress: () => navigation.navigate('AddTransaction', accountId ? { accountId } : undefined) }
+          : extras.shift()!;
+        if (settings.favoritesEnabled !== false) extras.push({ key: 'fav', icon: 'star', label: tr('Избранное'), onPress: () => setFavModal(true), color: favorites.length > 0 ? '#FFCC02' : colors.textSecondary });
         const [beside, ...above] = extras;
         const button = (b: typeof extras[number]) => (
           <PressableScale key={b.key} ref={b.ref} style={styles.fabSecondary} feedback="light" onPress={b.onPress}
             accessibilityRole="button" accessibilityLabel={b.label}>
-            <MaterialIcons name={b.icon as any} size={24} color={colors.primary} />
+            <MaterialIcons name={b.icon as any} size={24} color={b.color ?? colors.primary} />
           </PressableScale>
         );
         return (
@@ -464,11 +464,11 @@ export function TransactionsScreen() {
                 ref={tourAdd}
                 style={styles.fab}
                 feedback="light"
-                onPress={() => navigation.navigate('AddTransaction', accountId ? { accountId } : undefined)}
+                onPress={main.onPress}
                 accessibilityRole="button"
-                accessibilityLabel={tr('Добавить операцию')}
+                accessibilityLabel={main.label}
               >
-                <MaterialIcons name="add" size={30} color={colors.white} />
+                <MaterialIcons name={main.icon as any} size={main.key === 'add' ? 30 : 26} color={colors.white} />
               </PressableScale>
             </View>
           </View>

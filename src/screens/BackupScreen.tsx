@@ -195,12 +195,13 @@ export function BackupScreen() {
                     <Chip key={n} label={tr('{n} копий', { n })} active={b.keep === n} onPress={() => save({ keep: n })} styles={styles} />
                   ))}
                 </View>
+                <Text style={styles.blockHint}>{tr('Сколько последних автоматических копий хранить. Когда появляется новая, самая старая удаляется.')}</Text>
               </View>
             )}
 
             {Platform.OS === 'android' && b.enabled && (
               <Group
-                footer={folderError ?? tr('Каждая копия также сохраняется в выбранную папку: например, Google Диск или «Загрузки». Так данные переживут потерю телефона.')}
+                footer={folderError ?? tr('Каждая копия также сохраняется файлом в выбранную папку телефона: «Загрузки», карта памяти или Google Диск через его приложение. Восстановить такую копию можно через «Восстановить из файла».')}
                 colors={colors}
               >
                 <Row icon="folder" tint="#0A84FF" label={tr('Дополнительная папка')} value={b.folderName ?? tr('Не выбрана')} onPress={chooseFolder} colors={colors} last={!b.folderUri} />
@@ -218,7 +219,7 @@ export function BackupScreen() {
               ?? (driveBusy ? tr('Загружаем копию на Google Диск…')
                 : b.drive
                   ? tr('Каждая копия загружается в папку «MoneyControl backups» на Google Диске, хранится столько же копий, сколько на телефоне.{v0}', { v0: driveAt ? tr(' Последняя загрузка: {v0}.', { v0: fmt(new Date(driveAt)) }) : '' })
-                  : tr('Войдите через Google, и копии будут сами загружаться на ваш Google Диск. Приложение видит только свои файлы на Диске.'))}
+                  : tr('Войдите через Google, и копии будут сами загружаться на ваш Google Диск, даже без его приложения на телефоне. Восстановить их можно прямо отсюда, например на новом телефоне. Приложение видит только свои файлы на Диске.'))}
             colors={colors}
           >
             {b.drive ? (
@@ -310,6 +311,7 @@ function makeStyles(colors: ColorPalette) {
     safe: { flex: 1, backgroundColor: colors.bg },
     block: { marginTop: spacing.lg, marginHorizontal: spacing.md, paddingHorizontal: spacing.md },
     blockTitle: { ...T.sectionHeader, color: colors.textSecondary, marginBottom: spacing.sm },
+    blockHint: { ...T.footnote, color: colors.textSecondary, marginTop: spacing.sm },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.round, backgroundColor: colors.card },
     chipActive: { backgroundColor: colors.primary },

@@ -22,7 +22,6 @@ const DAYS = [
 const PRESETS: { label: string; days: number[] }[] = [
   { label: 'Каждый день', days: [1, 2, 3, 4, 5, 6, 7] },
   { label: 'По будням', days: [1, 2, 3, 4, 5] },
-  { label: 'Раз в неделю', days: [7] },
 ];
 
 const pad = (n: number) => String(n).padStart(2, '0');

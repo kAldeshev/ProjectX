@@ -110,11 +110,10 @@ export function useDictation({ onPartial, onFinal, onError }: Options) {
       liveRef.current = '';
       clearTimers();
       maxTimer.current = setTimeout(() => { if (mine()) ExpoSpeechRecognitionModule.stop(); }, MAX_MS);
-      // Speech language: the user's choice, by default the interface language. «auto» lets the
-      // recogniser switch between Russian and English within one phrase (Android 14+, Google).
+      // Speech language: the user's choice (a tag such as 'de-DE'), by default the interface language.
       const s = useSettingsStore.getState().settings;
-      const voice = s.voiceLanguage ?? (isLang(s.language) ? s.language : 'ru');
-      const lang = voice === 'auto' ? 'ru-RU' : speechTag(voice);
+      const voice = s.voiceLanguage && s.voiceLanguage !== 'auto' ? s.voiceLanguage : (isLang(s.language) ? s.language : 'ru');
+      const lang = voice.includes('-') ? voice : speechTag(voice);
       ExpoSpeechRecognitionModule.start({
         lang,
         interimResults: true,
@@ -124,9 +123,6 @@ export function useDictation({ onPartial, onFinal, onError }: Options) {
         androidIntentOptions: {
           EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: SILENCE_MS,
           EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: SILENCE_MS,
-          ...(voice === 'auto'
-            ? { EXTRA_ENABLE_LANGUAGE_SWITCH: 'balanced' as const, EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES: ['ru-RU', 'en-US'] }
-            : {}),
         },
       });
     } catch {

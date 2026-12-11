@@ -32,6 +32,7 @@ import { PersonDebtsScreen } from '../screens/PersonDebtsScreen';
 import { BackupScreen } from '../screens/BackupScreen';
 import { FaqScreen } from '../screens/FaqScreen';
 import { TextScaleScreen } from '../screens/TextScaleScreen';
+import { UpdatesScreen } from '../screens/UpdatesScreen';
 import { RouteScale } from '../theme/textScale';
 import { SharedAccountsScreen } from '../screens/SharedAccountsScreen';
 import { AskAIScreen } from '../screens/AskAIScreen';
@@ -189,6 +190,7 @@ export function AppNavigator() {
         <Stack.Screen name="Backup" component={BackupScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Faq" component={FaqScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="TextScale" component={TextScaleScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="Updates" component={UpdatesScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="SharedAccounts" component={SharedAccountsScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="AskAI" component={AskAIScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Receipt" component={ReceiptScreen} options={{ animation: 'slide_from_bottom' }} />

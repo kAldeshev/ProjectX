@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { View, TouchableOpacity, TextInput, StyleSheet, Modal, ScrollView, Platform } from 'react-native';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
@@ -17,10 +17,13 @@ import { fontSize, spacing, radius, type as T, shadow } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { RootStackParamList } from '../types';
 import { APP_VERSION, checkForUpdate, installUpdate, updatesConfigured, useUpdateStore } from '../utils/updates';
-import { tr, LANGUAGES, localeTag } from '../i18n';
+import { tr, LANGUAGES, localeTag, speechTag } from '../i18n';
 import { CurrencyPicker } from '../components/CurrencyPicker';
 import { userCurrencies, currencySymbol, refreshRates, rateToMain, setRateToMain, setMainCurrency } from '../utils/currency';
 import { SCALE_STEPS, stepIndex } from '../theme/textScale';
+import { formatAmount } from '../utils/formatters';
+import { voiceLanguageName, voiceLanguageOptions } from '../data/voiceLanguages';
+import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 
 const UI_SCALES = [
   { value: 0.9, label: 'Мелкий' },
@@ -28,10 +31,13 @@ const UI_SCALES = [
   { value: 1.1, label: 'Крупный' },
   { value: 1.3, label: 'Очень крупный' },
 ];
-const VOICE_LANG_LABEL = { ru: 'Русский', en: 'Английский', kk: 'Казахский', zh: 'Китайский', es: 'Испанский', auto: 'Автоматически (рус + англ)' } as const;
-type VoiceLang = keyof typeof VOICE_LANG_LABEL;
+
 /** Speech language by default: the interface language. */
-const defaultVoice = (lang: string): VoiceLang => (lang in VOICE_LANG_LABEL ? lang as VoiceLang : 'ru');
+/** The voice language as a speech tag: the saved choice, or the interface language. */
+const voiceTag = (s: { voiceLanguage?: string; language?: string }) => {
+  const v = s.voiceLanguage && s.voiceLanguage !== 'auto' ? s.voiceLanguage : (s.language ?? 'ru');
+  return v.includes('-') ? v : speechTag(v);
+};
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type ThemeMode = 'dark' | 'light' | 'system';
@@ -49,6 +55,14 @@ export function MoreScreen() {
   const [styleModalVisible, setStyleModalVisible] = useState(false);
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
   const [langPick, setLangPick] = useState<null | 'ui' | 'voice' | 'scale'>(null);
+  // The languages the phone's speech recogniser knows (Android 13+); empty: a built-in list.
+  const [voiceTags, setVoiceTags] = useState<string[]>([]);
+  useEffect(() => {
+    if (langPick !== 'voice' || isWeb || voiceTags.length) return;
+    ExpoSpeechRecognitionModule.getSupportedLocales({})
+      .then(r => setVoiceTags(Array.from(new Set([...(r.installedLocales ?? []), ...(r.locales ?? [])]))))
+      .catch(() => {});
+  }, [langPick]);
   const [ratesModalVisible, setRatesModalVisible] = useState(false);
   const [dataModalVisible, setDataModalVisible] = useState(false);
   const settingsRef = useTourTarget('more-settings');
@@ -110,24 +124,19 @@ export function MoreScreen() {
             onPress={() => { setRatesInput(ratesForInput()); setRatesModalVisible(true); }}
             colors={colors}
           />
-          <Row icon="toll" tint="#AC8E68" label={tr('Показывать копейки')} toggle={settings.showCents} onToggle={v => updateSettings({ showCents: v })} colors={colors} last />
+          <Row icon="toll" tint="#AC8E68" label={tr('Показывать копейки')} hint={tr('Например: {v0}', { v0: formatAmount(1234.56, settings) })}
+            toggle={settings.showCents} onToggle={v => updateSettings({ showCents: v })} colors={colors} last />
         </Group>
 
         <View ref={settingsRef} collapsable={false}>
           <Group title={tr('Параметры')} colors={colors}>
             <Row icon="language" tint="#0A84FF" label={tr('Язык')} value={LANGUAGES.find(l => l.value === settings.language)?.label ?? 'Русский'} onPress={() => setLangPick('ui')} colors={colors} />
-            {!isWeb && <Row icon="record-voice-over" tint="#FF9F0A" label={tr('Язык голосового ввода')} value={tr(VOICE_LANG_LABEL[(settings.voiceLanguage ?? defaultVoice(settings.language)) as VoiceLang] ?? 'Русский')} onPress={() => setLangPick('voice')} colors={colors} />}
+            {!isWeb && <Row icon="record-voice-over" tint="#FF9F0A" label={tr('Язык голосового ввода')} value={voiceLanguageName(voiceTag(settings), voiceTags)} onPress={() => setLangPick('voice')} colors={colors} />}
             <Row icon="edit-note" tint="#5E5CE6" label={tr('Способы заполнения операций')} onPress={() => navigation.navigate('InputMethods')} colors={colors} />
             <Row icon="event" tint="#FF453A" label={tr('Начало недели')} value={settings.startOfWeek === 1 ? tr('Понедельник') : tr('Воскресенье')} onPress={() => updateSettings({ startOfWeek: settings.startOfWeek === 1 ? 0 : 1 })} colors={colors} />
-            <Row icon="undo" tint="#FF9F0A" label={tr('Отмена изменения и удаления')} toggle={!!settings.undoEnabled} onToggle={v => updateSettings({ undoEnabled: v })} colors={colors} last />
+            <Row icon="undo" tint="#FF9F0A" label={tr('Отмена изменения и удаления')} toggle={!!settings.undoEnabled} onToggle={v => updateSettings({ undoEnabled: v })} colors={colors} last={isWeb} />
+            {!isWeb && <Row icon="notifications" tint="#FF453A" label={tr('Напоминания')} value={reminderLabel} onPress={() => navigation.navigate('Reminders')} colors={colors} last />}
           </Group>
-
-          {!isWeb && (
-            <Group colors={colors}>
-              <Row icon="notifications" tint="#FF453A" label={tr('Напоминания')} value={reminderLabel} onPress={() => navigation.navigate('Reminders')} colors={colors} />
-              <Row icon="lock" tint="#30D158" label={tr('Защита')} value={settings.lockEnabled ? tr('PIN-код') : tr('Выкл.')} onPress={() => navigation.navigate('Security')} colors={colors} last />
-            </Group>
-          )}
 
           <Group title={tr('Оформление')} colors={colors}>
             <Row tourId="more-style" icon="palette" tint="#BF5AF2" label={tr('Тема')} value={themeLabel} onPress={() => setStyleModalVisible(true)} colors={colors} />
@@ -150,23 +159,13 @@ export function MoreScreen() {
         </Group>
 
         <Group colors={colors}>
+          {!isWeb && <Row icon="lock" tint="#30D158" label={tr('Защита')} value={settings.lockEnabled ? tr('PIN-код') : tr('Выкл.')} onPress={() => navigation.navigate('Security')} colors={colors} />}
           <Row tourId="more-onboarding" icon="school" tint="#FF9F0A" label={tr('Обучение')} onPress={() => handleItemPress('onboarding')} colors={colors} />
           <Row icon="help-outline" tint="#30B0C7" label={tr('Вопросы и ответы')} onPress={() => navigation.navigate('Faq')} colors={colors} last={!updatesConfigured} />
           {updatesConfigured && (
             <Row icon="system-update" tint="#0A84FF" label={tr('Обновления')}
               value={updateChecking ? tr('Проверка…') : latestUpdate ? tr('Есть {version}', { version: latestUpdate.version }) : tr('Версия {APP_VERSION}', { APP_VERSION })}
-              onPress={async () => {
-                const latest = await checkForUpdate(true);
-                const err = useUpdateStore.getState().error;
-                if (latest) {
-                  Alert.alert(tr('Версия {version}', { version: latest.version }), latest.notes || tr('Исправления и улучшения.'), [
-                    { text: tr('Позже'), style: 'cancel' },
-                    { text: tr('Обновить'), onPress: () => installUpdate(latest) },
-                  ]);
-                } else {
-                  Alert.alert(err ? tr('Не удалось проверить') : tr('Обновлений нет'), err ?? tr('У вас последняя версия {APP_VERSION}.', { APP_VERSION }));
-                }
-              }}
+              onPress={() => navigation.navigate('Updates')}
               colors={colors} last />
           )}
         </Group>
@@ -208,20 +207,21 @@ export function MoreScreen() {
         <TouchableOpacity style={styles.overlay} onPress={() => setLangPick(null)} activeOpacity={1}>
           <View style={styles.modalBox}>
             <Text style={styles.modalTitle}>{langPick === 'voice' ? tr('Язык голосового ввода') : langPick === 'scale' ? tr('Масштаб текста') : tr('Язык')}</Text>
+            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={langPick === 'voice'}>
             {(langPick === 'voice'
-              ? (['ru', 'en', 'kk', 'zh', 'es', 'auto'] as const).map(v => ({ value: v as string, label: tr(VOICE_LANG_LABEL[v]) }))
+              ? voiceLanguageOptions(voiceTags, settings.language ?? 'ru')
               : langPick === 'scale'
                 ? UI_SCALES.map(s => ({ value: String(s.value), label: tr(s.label) }))
                 : LANGUAGES
             ).map(o => {
-              const cur = langPick === 'voice' ? (settings.voiceLanguage ?? defaultVoice(settings.language))
+              const cur = langPick === 'voice' ? voiceTag(settings)
                 : langPick === 'scale' ? String(settings.uiScale ?? 1)
                 : settings.language;
               const isActive = cur === o.value;
               return (
                 <TouchableOpacity key={o.value} style={[styles.themeOption, isActive && styles.themeOptionActive]}
                   onPress={() => {
-                    if (langPick === 'voice') updateSettings({ voiceLanguage: o.value as VoiceLang });
+                    if (langPick === 'voice') updateSettings({ voiceLanguage: o.value });
                     else if (langPick === 'scale') updateSettings({ uiScale: Number(o.value) });
                     else updateSettings({ language: o.value as any });
                     setLangPick(null);
@@ -231,9 +231,10 @@ export function MoreScreen() {
                 </TouchableOpacity>
               );
             })}
+            </ScrollView>
             {langPick === 'voice' && (
               <Text style={{ fontSize: 12, color: colors.textTertiary, marginTop: 8 }}>
-                {tr('«Автоматически»: можно говорить по-русски, по-английски или смешивать. Нужны оба языка в распознавании речи Google на телефоне (Android 14+).')}
+                {tr('Это языки распознавания речи на вашем телефоне. Без подключённого ИИ сумму, категорию и счёт приложение понимает только по-русски и по-английски.')}
               </Text>
             )}
           </View>

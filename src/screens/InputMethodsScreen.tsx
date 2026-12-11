@@ -17,7 +17,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 /**
  * Every way of recording an operation in one place, each of which can be switched off so
- * the Операции screen shows only what the user actually uses. The «+» form is always there.
+ * the Операции screen shows only what the user actually uses. One way of input always stays on.
  */
 export function InputMethodsScreen() {
   const colors = useColors();
@@ -26,6 +26,21 @@ export function InputMethodsScreen() {
   const update = useSettingsStore(s => s.update);
   const learnedCount = useCategoryMemoryStore(s => Object.keys(s.memory).length);
   const hasAi = !!(settings.aiApiKey && settings.aiProvider && settings.aiModel);
+  // The ways of input that can add an operation right now; the last one cannot be turned off.
+  const on = {
+    formInputEnabled: settings.formInputEnabled !== false,
+    voiceInputEnabled: settings.voiceInputEnabled !== false,
+    receiptInputEnabled: settings.receiptInputEnabled !== false && hasAi,
+    lineInputEnabled: settings.lineInputEnabled !== false,
+    stepInputEnabled: settings.stepInputEnabled !== false,
+  };
+  const set = (key: keyof typeof on, v: boolean) => {
+    if (!v && Object.entries(on).filter(([k, x]) => x && k !== key).length === 0) {
+      Alert.alert(tr('Нужен хотя бы один способ'), tr('Чтобы добавлять операции, оставьте включённым хотя бы один способ ввода.'));
+      return;
+    }
+    update({ [key]: v });
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -34,26 +49,30 @@ export function InputMethodsScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
         <Group
           title={tr('Кнопки на экране «Операции»')}
-          footer={tr('Выключенные способы исчезают с экрана «Операции». Обычная форма «+» есть всегда.')}
+          footer={tr('Выключенные способы исчезают с экрана «Операции». Хотя бы один способ ввода остаётся включённым.')}
           colors={colors}
         >
-          <Row icon="add" tint="#0A84FF" label={tr('Обычная форма «+»')} hint={tr('Все поля операции на одном экране')} locked toggle colors={colors} />
+          <Row
+            icon="add" tint="#0A84FF" label={tr('Обычная форма «+»')} hint={tr('Все поля операции на одном экране')}
+            toggle={on.formInputEnabled} onToggle={v => set('formInputEnabled', v)} colors={colors}
+          />
           <Row
             icon="mic" tint="#FF375F" label={tr('Голосовой ввод')}
-            hint={tr('Скажите, например: «кофе 1500 с карты»')}
-            toggle={settings.voiceInputEnabled !== false} onToggle={v => update({ voiceInputEnabled: v })} colors={colors}
+            hint={hasAi ? tr('Скажите, например: «кофе 1500 с карты»') : tr('Нужен подключённый ИИ')}
+            toggle={on.voiceInputEnabled} onToggle={v => set('voiceInputEnabled', v)} colors={colors}
           />
           <Row
             icon="receipt-long" tint="#FF9F0A" label={tr('Чек по фото')} hint={hasAi ? tr('ИИ разложит покупки по категориям') : tr('Нужен подключённый ИИ')}
-            toggle={settings.receiptInputEnabled !== false} onToggle={v => update({ receiptInputEnabled: v })} colors={colors}
+            toggle={settings.receiptInputEnabled !== false} onToggle={v => set('receiptInputEnabled', v)} colors={colors}
           />
           <Row
-            icon="short-text" tint="#30B0C7" label={tr('Ввод одной строкой')} hint={tr('Напишите «кофе 1500 каспи» — поля заполнятся сами')}
-            toggle={settings.lineInputEnabled !== false} onToggle={v => update({ lineInputEnabled: v })} colors={colors}
+            icon="short-text" tint="#30B0C7" label={tr('Ввод одной строкой')}
+            hint={hasAi ? tr('Напишите «кофе 1500 каспи» — поля заполнятся сами') : tr('Нужен подключённый ИИ')}
+            toggle={on.lineInputEnabled} onToggle={v => set('lineInputEnabled', v)} colors={colors}
           />
           <Row
-            icon="touch-app" tint="#5E5CE6" label={tr('Пошаговый ввод')} hint={tr('Сумма, категория и счёт по одному шагу')}
-            toggle={settings.stepInputEnabled !== false} onToggle={v => update({ stepInputEnabled: v })} colors={colors}
+            icon="touch-app" tint="#5E5CE6" label={tr('Пошаговый ввод')} hint={tr('Заполнение каждого поля по очереди')}
+            toggle={on.stepInputEnabled} onToggle={v => set('stepInputEnabled', v)} colors={colors}
           />
           <Row
             icon="star" tint="#FFCC02" label={tr('Избранное')} hint={tr('Готовые операции в одно касание')}
