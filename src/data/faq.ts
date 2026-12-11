@@ -104,27 +104,27 @@ export const FAQ: FaqSection[] = [
     ],
   },
   {
-    title: ['Бюджеты', 'Budgets'], icon: 'pie-chart',
+    title: ['Бюджет / Лимит', 'Budget / Limit'], icon: 'pie-chart',
     items: [
       {
+        q: ['Чем лимит отличается от бюджета?', 'What is the difference between a limit and a budget?'],
+        a: ['Лимит — одна сумма на все траты месяца: например, доход 500 000, откладываете 20% — лимит 400 000. Бюджет — отдельные суммы на категории: продукты, кафе, транспорт. В Настройки → «Бюджет / Лимит» выберите режим: «Общий лимит» (только лимит), «Бюджет» (суммы по категориям, лимит — их сумма) или «Комбинированный» (общий лимит и бюджеты отдельных категорий внутри него; остаток лимита — на всё остальное).',
+          'A limit is one amount for all of the month\'s spending: say your income is 500,000 and you save 20% — the limit is 400,000. A budget is a separate amount per category: groceries, cafes, transport. In Settings → «Budget / Limit» choose a mode: «Total limit» (the limit only), «Budget» (amounts by category; the limit is their sum) or «Combined» (a total limit with budgets for some categories inside it; the rest of the limit is for everything else).'],
+      },
+      {
         q: ['Как создать бюджет?', 'How do I create a budget?'],
-        a: ['Настройки → «Бюджеты» → «+». Выберите «Расход» (лимит трат) или «Доход» (план поступлений), категорию или подкатегорию, сумму и период — неделя, месяц или год. Бюджет на категорию учитывает и её подкатегории.',
-          'Settings → «Budgets» → «+». Choose «Expense» (a spending limit) or «Income» (an income plan), a category or subcategory, the amount and the period — week, month or year. A category budget also counts its subcategories.'],
+        a: ['В режиме «Бюджет» или «Комбинированный»: Настройки → «Бюджет / Лимит» → «+». Выберите «Расход» (лимит трат) или «Доход» (план поступлений), категорию или подкатегорию, сумму и период — месяц или год. Бюджет на категорию учитывает и её подкатегории. Годовые бюджеты в месячный лимит не входят.',
+          'In the «Budget» or «Combined» mode: Settings → «Budget / Limit» → «+». Choose «Expense» (a spending limit) or «Income» (an income plan), a category or subcategory, the amount and the period — month or year. A category budget also counts its subcategories. Yearly budgets are not part of the monthly limit.'],
       },
       {
         q: ['Что такое обязательный платёж?', 'What is a mandatory payment?'],
-        a: ['Аренда, кредит, связь — то, что нужно заплатить обязательно. Укажите день платежа, и приложение будет учитывать его в «Свободно до дохода» и прогнозе на конец месяца.',
-          'Rent, a loan, a phone bill — things you must pay. Set the payment day and the app counts it in «Free until income» and the end-of-month forecast.'],
-      },
-      {
-        q: ['Что такое «Переносить остаток»?', 'What is «Carry over the remainder»?'],
-        a: ['Если в бюджете осталась неизрасходованная сумма, она добавится к лимиту следующего периода.',
-          'If part of a budget is left unspent, it is added to the next period\'s limit.'],
+        a: ['Аренда, кредит, связь — то, что нужно платить каждый месяц. Отметьте категорию как обязательную (Настройки → «Категории» → категория) и укажите сумму и день оплаты — можно примерно. Платёж резервируется в лимите и учитывается в «Свободно до дохода» и прогнозе. Пока в месяце нет операций по этой категории, берутся указанные сумма и день; после оплаты — фактическая сумма. Если платите частями, до дня оплаты прогноз ждёт остаток. Оплату записывайте именно в эту категорию.',
+          'Rent, a loan, a phone bill — things you pay every month. Mark the category as mandatory (Settings → «Categories» → the category) and set the amount and the payment day — rough figures are fine. The payment is reserved in the limit and counted in «Free until income» and the forecast. Until there are operations in that category this month, the set amount and day are used; after paying, the actual amount. If you pay in parts, the forecast expects the rest until the payment day. Record the payment in exactly that category.'],
       },
       {
         q: ['Как считается «Свободно до дохода»?', 'How is «Free until income» calculated?'],
-        a: ['Деньги на счетах минус оставшиеся обязательные платежи до даты дохода, а также сколько можно тратить в день. Укажите дни получения дохода и общий лимит в разделе «Бюджеты» → «Доход и общий лимит». Этот же расчёт показывает виджет «Свободно до дохода».',
-          'Money on your accounts minus the mandatory payments left before your income date, plus how much you can spend per day. Set your income days and the total limit in «Budgets» → «Income and total limit». The «Free until income» widget shows the same figure.'],
+        a: ['Деньги на счетах минус оставшиеся обязательные платежи до даты дохода, а также сколько можно тратить в день. Укажите дни получения дохода в Настройки → «Бюджет / Лимит» → «Доход». Этот же расчёт показывает виджет «Свободно до дохода». Полоску на вкладке «Операции» можно скрыть: Настройки → «Оформление».',
+          'Money on your accounts minus the mandatory payments left before your income date, plus how much you can spend per day. Set your income days in Settings → «Budget / Limit» → «Income». The «Free until income» widget shows the same figure. The strip on the «Operations» tab can be hidden: Settings → «Appearance».'],
       },
     ],
   },

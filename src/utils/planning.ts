@@ -1,7 +1,7 @@
 import { budgetLimit } from './budgetPlan';
 import { toMain } from './currency';
-import { Account, AppSettings, Budget, Transaction } from '../types';
-import { getCategoryById, isIncomeCategory } from '../data/categories';
+import { Account, AppSettings, Budget, BudgetMode, Category, Transaction } from '../types';
+import { getCategoryById, getExpenseCategories, isIncomeCategory } from '../data/categories';
 import { tr } from '../i18n';
 import { signedAmount } from './amounts';
 
@@ -62,8 +62,19 @@ export function liquidBalance(accounts: Account[]): number {
     .reduce((s, a) => s + toMain(a.balance, a.currency), 0);
 }
 
+/** How spending is planned; a total limit unless chosen otherwise. */
+export const budgetMode = (s: AppSettings): BudgetMode => s.budgetMode ?? 'limit';
+
+/** The budgets in use. In the «total limit» mode category budgets are set aside: kept, but not shown or counted. */
+export const activeBudgets = (s: AppSettings, budgets: Budget[]): Budget[] => (budgetMode(s) === 'limit' ? [] : budgets);
+
+/** Spending categories marked as a mandatory payment (an amount is required with the mark). */
+export function mandatoryCategories(): Category[] {
+  return getExpenseCategories().filter(c => c.mandatory && (c.mandatoryAmount ?? 0) > 0);
+}
+
 export interface UpcomingPayment {
-  budget: Budget;
+  category: Category;
   name: string;
   date: Date;
   /** What is still unpaid of it. */
@@ -73,21 +84,23 @@ export interface UpcomingPayment {
 
 /**
  * Mandatory monthly payments still to make from today up to (not including) `until`.
- * In the current month what was already spent in the category counts as paid; a payment
- * whose day has passed but which is still unpaid is shown as overdue, due today.
+ * Only operations in the payment's own category (or, for a parent, its subcategories) count as paid.
+ * Until the due day the rest of the amount is still expected (a bill paid in parts); once the
+ * day has passed, what was actually paid closes it. A payment still unpaid after its day is
+ * shown as overdue, due today.
  */
-export function upcomingMandatory(budgets: Budget[], transactions: Transaction[], today: Date, until: Date): UpcomingPayment[] {
+export function upcomingMandatory(transactions: Transaction[], today: Date, until: Date): UpcomingPayment[] {
   const t0 = startOfDay(today);
   const out: UpcomingPayment[] = [];
-  const mandatory = budgets.filter(b => b.mandatory && b.period === 'monthly' && !isIncomeCategory(b.categoryId));
+  const mandatory = mandatoryCategories();
   for (let k = 0; ; k++) {
     const y = t0.getFullYear();
     const m = t0.getMonth() + k;
     const monthStart = new Date(y, m, 1);
     if (monthStart >= until) break;
     const monthEnd = new Date(y, m + 1, 0, 23, 59, 59, 999);
-    for (const b of mandatory) {
-      const day = b.dueDay ?? daysInMonth(monthStart.getFullYear(), monthStart.getMonth());
+    for (const c of mandatory) {
+      const day = c.mandatoryDay ?? daysInMonth(monthStart.getFullYear(), monthStart.getMonth());
       let date = dueDate(monthStart.getFullYear(), monthStart.getMonth(), day);
       const overdue = date < t0;
       if (overdue) {
@@ -95,26 +108,52 @@ export function upcomingMandatory(budgets: Budget[], transactions: Transaction[]
         date = t0;
       }
       if (date >= until) continue;
-      const paid = Math.max(0, categorySpent(transactions, b.categoryId, monthStart, monthEnd));
-      const amount = budgetLimit(b, monthStart) - paid;
+      const paid = Math.max(0, categorySpent(transactions, c.id, monthStart, monthEnd));
+      const planned = c.mandatoryAmount ?? 0;
+      // After the due day an actual payment, of whatever size, closes it.
+      const amount = overdue && paid > 0 ? 0 : planned - paid;
       if (amount <= 0.5) continue;
-      out.push({ budget: b, name: getCategoryById(b.categoryId)?.name ?? tr('Платёж'), date, amount, overdue });
+      out.push({ category: c, name: c.name || tr('Платёж'), date, amount, overdue });
     }
     if (k > 12) break;
   }
   return out.sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 
-/** The month's total limit: the one set by hand, otherwise the budgets added up. */
-export function monthlyLimit(settings: AppSettings, budgets: Budget[], date = new Date()): number {
-  if (settings.monthlyLimit && settings.monthlyLimit > 0) return settings.monthlyLimit;
-  // Only spending budgets make up the limit; income budgets are a plan of what comes in.
-  return budgets.filter(b => !isIncomeCategory(b.categoryId)).reduce((s, b) => s + (b.period === 'yearly' ? b.limit / 12 : budgetLimit(b, date)), 0);
+export interface LimitAllocation {
+  /** Monthly spending budgets of categories. */
+  budgets: number;
+  /** Mandatory payments not already inside a budget (of their category or its parent). */
+  mandatory: number;
+  total: number;
 }
 
-/** Categories (and their subcategories) of the mandatory payments. */
-export function mandatoryCategoryIds(budgets: Budget[]): Set<string> {
-  return new Set(budgets.filter(b => b.mandatory && !isIncomeCategory(b.categoryId)).map(b => b.categoryId));
+/**
+ * What is set aside of the month's limit: monthly spending budgets plus the mandatory payments
+ * that no budget covers. The same money is counted once: a payment whose category or parent
+ * has a budget is part of that budget. Yearly budgets and income plans are not in the limit.
+ */
+export function limitAllocation(settings: AppSettings, budgets: Budget[], date = new Date()): LimitAllocation {
+  const monthly = activeBudgets(settings, budgets).filter(b => b.period !== 'yearly' && !isIncomeCategory(b.categoryId));
+  const budgeted = new Set(monthly.map(b => b.categoryId));
+  const budgetSum = monthly.reduce((s, b) => s + budgetLimit(b, date), 0);
+  const mandatory = mandatoryCategories()
+    .filter(c => !budgeted.has(c.id) && !(c.parentId && budgeted.has(c.parentId)))
+    .reduce((s, c) => s + (c.mandatoryAmount ?? 0), 0);
+  return { budgets: budgetSum, mandatory, total: budgetSum + mandatory };
+}
+
+/** The month's total limit: in the «budget» mode the budgets and mandatory payments added up, otherwise the one set by hand. */
+export function monthlyLimit(settings: AppSettings, budgets: Budget[], date = new Date()): number {
+  const mode = budgetMode(settings);
+  if (mode === 'budget') return limitAllocation(settings, budgets, date).total;
+  if (settings.monthlyLimit && settings.monthlyLimit > 0) return settings.monthlyLimit;
+  return mode === 'combined' ? limitAllocation(settings, budgets, date).total : 0;
+}
+
+/** Categories of the mandatory payments (a parent's mark covers its subcategories). */
+export function mandatoryCategoryIds(): Set<string> {
+  return new Set(mandatoryCategories().map(c => c.id));
 }
 
 export function isMandatoryTx(t: Transaction, ids: Set<string>) {
@@ -183,7 +222,7 @@ export function monthOverview(
 
   const nextIncome = nextIncomeDate(settings.incomeDays, today);
   const until = nextIncome ?? nextMonth;
-  const upcoming = upcomingMandatory(budgets, transactions, today, until);
+  const upcoming = upcomingMandatory(transactions, today, until);
   const upcomingTotal = upcoming.reduce((s, p) => s + p.amount, 0);
   const liquid = liquidBalance(accounts);
   const freeUntilIncome = liquid - upcomingTotal;
@@ -191,12 +230,12 @@ export function monthOverview(
 
   // The forecast takes the pace of everyday (not mandatory) spending so far and carries it
   // on to the month's end; mandatory payments are added as they are, not by pace.
-  const ids = mandatoryCategoryIds(budgets);
+  const ids = mandatoryCategoryIds();
   const variableSpent = monthTx.filter(t => !isMandatoryTx(t, ids)).reduce((s, t) => s + signedAmount(t), 0);
   const daysPassed = today.getDate();
   const daysLeft = dim - daysPassed;
   const pace = Math.max(0, variableSpent / daysPassed);
-  const remainingMandatory = upcomingMandatory(budgets, transactions, today, nextMonth).reduce((s, p) => s + p.amount, 0);
+  const remainingMandatory = upcomingMandatory(transactions, today, nextMonth).reduce((s, p) => s + p.amount, 0);
   const incomeLeft = (settings.incomeDays ?? []).filter(d => {
     const date = dueDate(y, m, d);
     return date > startOfDay(today) && date <= monthEnd;
@@ -209,7 +248,7 @@ export function monthOverview(
   const beyond = horizon.getTime() > monthEnd.getTime();
   const horizonDays = beyond ? Math.max(0, Math.round((startOfDay(horizon).getTime() - startOfDay(today).getTime()) / DAY)) : daysLeft;
   const mandatoryToHorizon = beyond
-    ? upcomingMandatory(budgets, transactions, today, horizon).reduce((s, p) => s + p.amount, 0)
+    ? upcomingMandatory(transactions, today, horizon).reduce((s, p) => s + p.amount, 0)
     : remainingMandatory;
   let incomesToHorizon = incomeLeft;
   if (beyond) {
@@ -252,7 +291,7 @@ export interface MonthAnalytics {
 }
 
 /** Spending of a month compared with the month before and the average of the six before it. */
-export function monthAnalytics(transactions: Transaction[], budgets: Budget[], month: Date, today = new Date()): MonthAnalytics {
+export function monthAnalytics(transactions: Transaction[], month: Date, today = new Date()): MonthAnalytics {
   const y = month.getFullYear();
   const m = month.getMonth();
   const isCurrent = y === today.getFullYear() && m === today.getMonth();
@@ -273,7 +312,7 @@ export function monthAnalytics(transactions: Transaction[], budgets: Budget[], m
   const avg6 = prev6.length ? prev6.reduce((a, b) => a + b, 0) / prev6.length : 0;
   const pct = (a: number, b: number) => (b > 0 ? ((a - b) / b) * 100 : null);
 
-  const ids = mandatoryCategoryIds(budgets);
+  const ids = mandatoryCategoryIds();
   const s = new Date(y, m, 1);
   const e = new Date(y, m + 1, 0, 23, 59, 59, 999);
   let mandatory = 0;

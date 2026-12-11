@@ -23,6 +23,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTourTarget } from '../components/Tour';
 import { MonthAnalyticsCard } from '../components/MonthAnalyticsCard';
 import { useBudgetsStore } from '../store/useBudgetsStore';
+import { useCategoriesStore } from '../store/useCategoriesStore';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { tr, localeTag } from '../i18n';
 import { signedAmount } from '../utils/amounts';
@@ -173,7 +174,8 @@ export function ReportsScreen() {
     return Math.max(1, Math.round((e - s) / 86400000) + 1);
   }, [bounds]);
 
-  const mandatoryIds = useMemo(() => mandatoryCategoryIds(budgets), [budgets]);
+  const cats = useCategoriesStore(s => s.customCategories);
+  const mandatoryIds = useMemo(() => mandatoryCategoryIds(), [cats]);
   const drillTxs = useMemo(() => !drill ? [] : (drill.month
     ? transactions.filter(t => isSameMonth(parseISO(t.date), drill.month!))
     : periodTransactions).filter(drill.filter).sort((a, b) => b.date.localeCompare(a.date)), [drill, transactions, periodTransactions]);

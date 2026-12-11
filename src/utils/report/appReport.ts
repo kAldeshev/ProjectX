@@ -7,6 +7,7 @@ import { useTransactionsStore } from '../../store/useTransactionsStore';
 import { useCategoriesStore } from '../../store/useCategoriesStore';
 import { buildBudgetPlan, fullName, ParsedPlan, ParsedLine, PlanSection, PlanLine } from './budgetPlan';
 import { monthKey } from '../budgetPlan';
+import { activeBudgets } from '../planning';
 import { useAccountsStore } from '../../store/useAccountsStore';
 import { useBudgetsStore } from '../../store/useBudgetsStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -62,7 +63,7 @@ export async function exportTransactionsReport(transactions: Transaction[], scop
   });
   const bytes = buildReport({
     transactions: rows,
-    budgets: toReportBudgets(useBudgetsStore.getState().budgets),
+    budgets: toReportBudgets(activeBudgets(useSettingsStore.getState().settings, useBudgetsStore.getState().budgets)),
     categoryColors: colors,
     currency: currency(),
     scope,
@@ -138,7 +139,7 @@ async function buildAndSave(settings: ReturnType<typeof useSettingsStore.getStat
         const name = fullName(parent.name, cat === parent ? '' : cat.name);
         const b = budgets.find(x => x.categoryId === cat.id);
         const months = cat === parent ? parentMonths : own.get(cat.id) ?? new Array(24).fill(0);
-        sec.categories.push({ parent: parent.name, sub: cat === parent ? '' : cat.name, mandatory: !!b?.mandatory, dueDay: b?.dueDay });
+        sec.categories.push({ parent: parent.name, sub: cat === parent ? '' : cat.name, mandatory: !!cat.mandatory, dueDay: cat.mandatory ? cat.mandatoryDay : undefined });
         sec.ids.push({ name, id: cat.id });
         sec.facts.push({ name, isSub: cat !== parent, months });
         // Lines: every top-level category, and subcategories that have a budget.
@@ -257,18 +258,26 @@ export function applyBudgetPlan(plan: ParsedPlan, mode: PlanApplyMode): PlanAppl
       if (!existing && !hasPlan) { res.skipped++; continue; }
       const months: Record<string, number> = { ...(existing?.months ?? {}) };
       plan.months.forEach((m, i) => { months[m] = Math.round(line.values[i] * 100) / 100; });
-      const mandatory = kind === 'expense' ? !!line.mandatory : undefined;
-      const dueDay = kind === 'expense' && line.mandatory ? line.dueDay : undefined;
+      // The «mandatory» column is a mark on the category: amount and day are required with it.
+      if (kind === 'expense') {
+        const cat = getCategoryById(id);
+        if (line.mandatory) {
+          const paid = line.values.filter(v => v > 0);
+          const amount = paid.length ? Math.round(paid.reduce((s, v) => s + v, 0) / paid.length) : cat?.mandatoryAmount;
+          if (amount && amount > 0) cats.update(id, { mandatory: true, mandatoryAmount: amount, mandatoryDay: line.dueDay ?? cat?.mandatoryDay ?? 31 });
+        } else if (cat?.mandatory) {
+          cats.update(id, { mandatory: undefined, mandatoryAmount: undefined, mandatoryDay: undefined });
+        }
+      }
       if (existing) {
         store.update(existing.id, {
           months,
           period: 'monthly',
           limit: existing.period === 'yearly' ? Math.round(existing.limit / 12) : existing.limit,
-          mandatory, dueDay,
         });
         res.updated++;
       } else {
-        store.add({ categoryId: id, limit: 0, period: 'monthly', rollover: false, months, mandatory, dueDay });
+        store.add({ categoryId: id, limit: 0, period: 'monthly', rollover: false, months });
         res.added++;
       }
     }

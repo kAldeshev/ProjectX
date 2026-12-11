@@ -11,6 +11,8 @@ import { RootStackParamList, Transaction } from '../types';
 import { useTransactionsStore } from '../store/useTransactionsStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useBudgetsStore } from '../store/useBudgetsStore';
+import { useCategoriesStore } from '../store/useCategoriesStore';
+import { monthlyLimit } from '../utils/planning';
 import { useAccountsStore } from '../store/useAccountsStore';
 import { TransactionItem } from '../components/TransactionItem';
 import { CalendarView } from '../components/CalendarView';
@@ -332,7 +334,7 @@ export function TransactionsScreen() {
       </View>
 
       {/* The month at a glance, on the main list only (not for one account, not while searching). */}
-      {!accountId && !searchMode && activeTab === 'day' && isSameMonth(currentDate, new Date()) && <MonthPlanBar />}
+      {!accountId && !searchMode && activeTab === 'day' && isSameMonth(currentDate, new Date()) && settings.planBarEnabled !== false && <MonthPlanBar />}
 
       {/* Content by tab */}
       {activeTab === 'calendar' ? (
@@ -671,15 +673,11 @@ function SummaryView({ currentMonth, transactions, allTransactions, settings, on
 
   const monthLabel = `${format(startOfMonth(currentMonth), 'dd.MM.yyyy')} ~ ${format(endOfMonth(currentMonth), 'dd.MM.yyyy')}`;
 
+  // The month's limit (by the chosen budget mode) against everything spent in the month.
   const allBudgets = useBudgetsStore(s => s.budgets);
-  const budgets = useMemo(() => allBudgets.filter(b => !isIncomeCategory(b.categoryId)), [allBudgets]);
-  const getBudgetPeriodRange = useBudgetsStore(s => s.getBudgetPeriodRange);
-  const getCategoryTotal = useTransactionsStore(s => s.getCategoryTotal);
-  const totalLimit = budgets.reduce((s, b) => s + budgetLimit(b, currentMonth), 0);
-  const totalSpent = budgets.reduce((s, b) => {
-    const { start, end } = getBudgetPeriodRange(b, currentMonth);
-    return s + getCategoryTotal(b.categoryId, start, end);
-  }, 0);
+  const cats = useCategoriesStore(s => s.customCategories);
+  const totalLimit = useMemo(() => monthlyLimit(settings, allBudgets, currentMonth), [settings, allBudgets, currentMonth, cats]);
+  const totalSpent = expense;
   const budgetPercent = totalLimit > 0 ? Math.min(totalSpent / totalLimit, 1) : 0;
 
   return (
@@ -688,13 +686,13 @@ function SummaryView({ currentMonth, transactions, allTransactions, settings, on
       <TouchableOpacity style={styles.summarySection} onPress={onNavigateBudgets}>
         <View style={styles.summarySectionRow}>
           <MaterialIcons name="pie-chart" size={20} color={colors.textSecondary} />
-          <Text style={styles.summarySectionTitle}>{tr('Бюджет')}</Text>
+          <Text style={styles.summarySectionTitle}>{tr('Бюджет / Лимит')}</Text>
           <View style={styles.summarySectionLink}>
             <Text style={styles.summarySectionLinkText}>{tr('Подробнее')}</Text>
             <MaterialIcons name="chevron-right" size={18} color={colors.textSecondary} />
           </View>
         </View>
-        {budgets.length > 0 ? (
+        {totalLimit > 0 ? (
           <>
             <View style={styles.summaryStatRow}>
               <Text style={styles.summaryStatLabel}>{tr('Потрачено / Лимит')}</Text>
@@ -711,7 +709,7 @@ function SummaryView({ currentMonth, transactions, allTransactions, settings, on
             <Text style={[styles.summaryStatLabel, { textAlign: 'right', marginTop: 4 }]}>{Math.round(budgetPercent * 100)}%</Text>
           </>
         ) : (
-          <Text style={[styles.summaryStatLabel, { marginTop: spacing.sm }]}>{tr('Нет бюджетов — нажмите чтобы создать')}</Text>
+          <Text style={[styles.summaryStatLabel, { marginTop: spacing.sm }]}>{tr('Лимит не задан — нажмите, чтобы задать')}</Text>
         )}
       </TouchableOpacity>
 

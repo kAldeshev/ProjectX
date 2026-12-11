@@ -115,7 +115,7 @@ export function MoreScreen() {
         <Text style={styles.largeTitle}>{tr('Настройки')}</Text>
 
         <Group title={tr('Учёт')} colors={colors}>
-          <Row tourId="more-budgets" icon="account-balance" tint="#30D158" label={tr('Бюджеты')} onPress={() => handleItemPress('budgets')} colors={colors} />
+          <Row tourId="more-budgets" icon="account-balance" tint="#30D158" label={tr('Бюджет / Лимит')} onPress={() => handleItemPress('budgets')} colors={colors} />
           <Row tourId="more-categories" icon="category" tint="#FF9F0A" label={tr('Категории')} onPress={() => handleItemPress('categories')} colors={colors} />
           {!isWeb && <Row icon="group" tint="#0A84FF" label={tr('Совместные счета')} onPress={() => navigation.navigate('SharedAccounts')} colors={colors} />}
           <Row icon="payments" tint="#34C759" label={tr('Валюта')} value={`${settings.currency} (${settings.currencySymbol})`} onPress={() => setCurrencyModalVisible(true)} colors={colors} />
@@ -143,8 +143,11 @@ export function MoreScreen() {
             <Row
               icon="format-size" tint="#8E8E93" label={tr('Масштаб текста')} value={scaleLabel}
               onPress={() => navigation.navigate('TextScale')}
-              colors={colors} last
+              colors={colors}
             />
+            <Row icon="flag" tint="#30D158" label={tr('Лимит и свободные деньги на вкладке «Операции»')}
+              hint={tr('Полоска над списком: сколько осталось лимита и сколько свободно до дохода')}
+              toggle={settings.planBarEnabled !== false} onToggle={v => updateSettings({ planBarEnabled: v })} colors={colors} last />
           </Group>
         </View>
 

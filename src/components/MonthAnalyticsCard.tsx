@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Text } from './AppText';
 import { Transaction, Budget, AppSettings } from '../types';
-import { monthAnalytics } from '../utils/planning';
+import { monthAnalytics, mandatoryCategories } from '../utils/planning';
+import { useCategoriesStore } from '../store/useCategoriesStore';
 import { formatAmount } from '../utils/formatters';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { tr } from '../i18n';
@@ -22,7 +23,9 @@ interface Props {
 export function MonthAnalyticsCard({ month, transactions, budgets, settings, onOpen }: Props & { onOpen?: (mandatory: boolean) => void }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const a = useMemo(() => monthAnalytics(transactions, budgets, month), [transactions, budgets, month]);
+  // Mandatory payments are marked on categories: redraw when they change.
+  const cats = useCategoriesStore(s => s.customCategories);
+  const a = useMemo(() => monthAnalytics(transactions, month), [transactions, month, cats]);
   const money = (n: number) => formatAmount(n, settings);
   const now = new Date();
   const running = month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth();
@@ -75,8 +78,8 @@ export function MonthAnalyticsCard({ month, transactions, budgets, settings, onO
           <Text style={styles.legendText}>{tr('Повседневные')} {money(a.variable)}</Text>
         </TouchableOpacity>
       </View>
-      {!budgets.some(b => b.mandatory) && (
-        <Text style={styles.hint}>{tr('Отметьте обязательные платежи в «Бюджетах», чтобы видеть это разделение.')}</Text>
+      {mandatoryCategories().length === 0 && (
+        <Text style={styles.hint}>{tr('Отметьте обязательные платежи в «Категориях», чтобы видеть это разделение.')}</Text>
       )}
     </View>
   );

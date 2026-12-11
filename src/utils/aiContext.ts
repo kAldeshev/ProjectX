@@ -7,7 +7,7 @@ import { getLang } from '../i18n';
 import { Account, AppSettings, Budget, Transaction } from '../types';
 import { getCategoryById, isIncomeCategory } from '../data/categories';
 import { signedAmount } from './amounts';
-import { monthOverview } from './planning';
+import { monthOverview, budgetMode, activeBudgets, mandatoryCategories } from './planning';
 import { debtsByPerson } from './debts';
 
 const MAX_RECENT = 400;
@@ -65,11 +65,19 @@ export function buildFinanceContext(
     }
   }
 
-  if (budgets.length) {
-    lines.push('\n## Бюджеты (категория; лимит; период; обязательный платёж)');
-    for (const b of budgets) {
-      lines.push(`${categoryLabel(b.categoryId)}${isIncomeCategory(b.categoryId) ? ' (план дохода)' : ''}; ${n(b.limit)}; ${b.period}; ${b.mandatory ? `да${b.dueDay ? `, до ${b.dueDay}-го` : ''}` : 'нет'}`);
+  const mode = budgetMode(settings);
+  lines.push(`\n## Планирование: ${mode === 'limit' ? 'общий лимит на месяц, без бюджетов по категориям' : mode === 'budget' ? 'бюджеты по категориям, лимит месяца — их сумма' : 'общий лимит и бюджеты отдельных категорий внутри него'}`);
+  const used = activeBudgets(settings, budgets);
+  if (used.length) {
+    lines.push('\n## Бюджеты (категория; лимит; период)');
+    for (const b of used) {
+      lines.push(`${categoryLabel(b.categoryId)}${isIncomeCategory(b.categoryId) ? ' (план дохода)' : ''}; ${n(b.limit)}; ${b.period}`);
     }
+  }
+  const mand = mandatoryCategories();
+  if (mand.length) {
+    lines.push('\n## Обязательные ежемесячные платежи (категория; сумма; день оплаты)');
+    for (const c of mand) lines.push(`${categoryLabel(c.id)}; ${n(c.mandatoryAmount ?? 0)}; ${c.mandatoryDay ?? 31}`);
   }
 
   const o = monthOverview(settings, budgets, transactions, accounts, today);

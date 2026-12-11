@@ -17,7 +17,7 @@ import { withSymbol, currencySymbol } from '../utils/currency';
 import { TxListSheet } from '../components/TxListSheet';
 import { getLast6Months, formatMonthShort, parseISO, isSameMonth } from '../utils/dateUtils';
 import { tr, localeTag } from '../i18n';
-import { useBudgetsStore } from '../store/useBudgetsStore';
+import { useCategoriesStore } from '../store/useCategoriesStore';
 import { upcomingMandatory } from '../utils/planning';
 import { debtReturnStats } from '../utils/debts';
 import { signedAmount } from '../utils/amounts';
@@ -71,11 +71,11 @@ export function StatisticsScreen() {
     `${i === 0 ? 'M' : 'L'} ${toSvgX(d.x)} ${toSvgY(d.y)}`
   ).join(' ');
 
-  const budgets = useBudgetsStore(s => s.budgets);
+  const cats = useCategoriesStore(s => s.customCategories);
   const today = new Date();
   const mandatoryLeft = useMemo(
-    () => upcomingMandatory(budgets, transactions, today, new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59)).reduce((s, p) => s + p.amount, 0),
-    [budgets, transactions],
+    () => upcomingMandatory(transactions, today, new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59)).reduce((s, p) => s + p.amount, 0),
+    [cats, transactions],
   );
   const freeBalance = assetTotal - liabilityTotal - mandatoryLeft;
 

@@ -9,6 +9,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useBudgetsStore } from '../store/useBudgetsStore';
 import { useTransactionsStore } from '../store/useTransactionsStore';
 import { useAccountsStore } from '../store/useAccountsStore';
+import { useCategoriesStore } from '../store/useCategoriesStore';
 import { monthOverview } from '../utils/planning';
 import { formatAmount } from '../utils/formatters';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
@@ -33,11 +34,12 @@ export function MonthPlanBar() {
   const budgets = useBudgetsStore(s => s.budgets);
   const transactions = useTransactionsStore(s => s.transactions);
   const accounts = useAccountsStore(s => s.accounts);
+  const cats = useCategoriesStore(s => s.customCategories);
   const [open, setOpen] = useState(false);
 
   const o = useMemo(
     () => monthOverview(settings, budgets, transactions, accounts),
-    [settings, budgets, transactions, accounts],
+    [settings, budgets, transactions, accounts, cats],
   );
   const money = (n: number) => formatAmount(n, settings);
 
@@ -96,7 +98,7 @@ export function MonthPlanBar() {
                   <Text style={styles.section}>{tr('Обязательные платежи')} {untilLabel}</Text>
                   <View style={styles.box}>
                     {o.upcoming.map((p, i) => (
-                      <Line key={`${p.budget.id}_${p.date.toISOString()}`}
+                      <Line key={`${p.category.id}_${p.date.toISOString()}`}
                         label={`${p.name} · ${p.overdue ? tr('просрочен') : fmtDate(p.date)}`}
                         value={money(p.amount)} color={p.overdue ? colors.expense : undefined}
                         styles={styles} last={i === o.upcoming.length - 1} />
@@ -141,7 +143,7 @@ export function MonthPlanBar() {
                 </View>
               )}
               {settings.forecastTo === 'income' && !settings.incomeDays?.length && (
-                <Text style={styles.note}>{tr('Укажите дни получения дохода в «Бюджетах» — пока прогноз считается до конца месяца.')}</Text>
+                <Text style={styles.note}>{tr('Укажите дни получения дохода в «Бюджет / Лимит» — пока прогноз считается до конца месяца.')}</Text>
               )}
               <View style={styles.box}>
                 <Line label={tr('Расходы за месяц составят')} value={`≈ ${money(o.forecast.spend)}`} styles={styles} />
@@ -160,7 +162,7 @@ export function MonthPlanBar() {
                 ({money(o.forecast.remainingMandatory)}).
                 {o.forecast.expectedIncome > 0
                   ? tr(' Добавлен ожидаемый доход {v0}.', { v0: money(o.forecast.expectedIncome) })
-                  : settings.incomeDays?.length ? tr(' Укажите сумму дохода в «Бюджетах», чтобы учесть зарплату.') : ''}
+                  : settings.incomeDays?.length ? tr(' Укажите сумму дохода в «Бюджет / Лимит», чтобы учесть зарплату.') : ''}
               </Text>
 
               <TouchableOpacity style={styles.link} onPress={() => { setOpen(false); navigation.navigate('Budgets'); }}>

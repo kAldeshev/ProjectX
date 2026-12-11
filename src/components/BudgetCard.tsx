@@ -35,8 +35,8 @@ export function BudgetCard({ budget, spent, limit: monthLimit, onPress }: Props)
     ? (percent >= 1 ? colors.income : colors.primary)
     : percent >= 1 ? colors.expense : percent >= 0.8 ? colors.warning : colors.success;
 
-  const periodLabel = budget.mandatory
-    ? tr('Обязательный платёж{v0}', { v0: budget.dueDay ? tr(' · до {dueDay}-го', { dueDay: budget.dueDay }) : '' })
+  const periodLabel = category?.mandatory && budget.period !== 'yearly'
+    ? tr('Обязательный платёж{v0}', { v0: category.mandatoryDay ? tr(' · до {dueDay}-го', { dueDay: category.mandatoryDay }) : '' })
     : budget.months && Object.keys(budget.months).length ? tr('Мес. · план по месяцам')
     : { weekly: tr('Мес.'), monthly: tr('Мес.'), yearly: tr('Год') }[budget.period];
 

@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, TextInput, StyleSheet, Modal } from 'react-native';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useCategoriesStore } from '../store/useCategoriesStore';
 import {
   DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryById,
@@ -17,6 +17,8 @@ import { ParentCategoryList } from '../components/ParentCategoryList';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { tr } from '../i18n';
 import { Category } from '../types';
+import { useSettingsStore } from '../store/useSettingsStore';
+import { formatAmount } from '../utils/formatters';
 
 const PRESET_COLORS = [
   '#DA7E7E', '#D69573', '#CBB24D', '#8BB859', '#65B872',
@@ -37,6 +39,7 @@ export function CategoriesScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation();
   const { customCategories, add, remove, update } = useCategoriesStore();
+  const settings = useSettingsStore(s => s.settings);
   const [modalVisible, setModalVisible] = useState(false);
   const [editCat, setEditCat] = useState<Category | null>(null);
   const [name, setName] = useState('');
@@ -44,6 +47,12 @@ export function CategoriesScreen() {
   const [color, setColor] = useState(PRESET_COLORS[0]);
   const [icon, setIcon] = useState(PRESET_ICONS[0]);
   const [parentId, setParentId] = useState<string | undefined>(undefined);
+  // A mandatory monthly payment: the amount and the day are required with the mark.
+  const [mandatory, setMandatory] = useState(false);
+  const [mAmountStr, setMAmountStr] = useState('');
+  const [mDayStr, setMDayStr] = useState('');
+  const route = useRoute();
+  const editId = (route.params as { editId?: string } | undefined)?.editId;
 
   const openAdd = () => {
     setEditCat(null);
@@ -52,6 +61,9 @@ export function CategoriesScreen() {
     setColor(PRESET_COLORS[0]);
     setIcon(PRESET_ICONS[0]);
     setParentId(undefined);
+    setMandatory(false);
+    setMAmountStr('');
+    setMDayStr('');
     setModalVisible(true);
   };
 
@@ -62,24 +74,44 @@ export function CategoriesScreen() {
     setColor(cat.color);
     setIcon(cat.icon);
     setParentId(cat.parentId);
+    setMandatory(!!cat.mandatory);
+    setMAmountStr(cat.mandatoryAmount ? String(cat.mandatoryAmount) : '');
+    setMDayStr(cat.mandatoryDay ? String(cat.mandatoryDay) : '');
     setModalVisible(true);
   };
+
+  // Opened from «Бюджет / Лимит» to edit one category's mandatory payment.
+  useEffect(() => {
+    const cat = editId ? getCategoryById(editId) : undefined;
+    if (cat) openEdit(cat);
+  }, [editId]);
 
   const editingBuiltin = !!editCat && isBuiltinCategory(editCat.id);
 
   const handleSave = () => {
     if (!name.trim()) return Alert.alert('', tr('Введите название'));
+    const effectiveType = editingBuiltin ? editCat!.type as 'expense' | 'income'
+      : parentId ? (getCategoryById(parentId)?.type ?? type) as 'expense' | 'income' : type;
+    const isMandatory = mandatory && effectiveType === 'expense';
+    const mAmount = parseFloat(mAmountStr.replace(/\s/g, '').replace(',', '.'));
+    const mDay = parseInt(mDayStr, 10);
+    if (isMandatory && !(mAmount > 0)) return Alert.alert(tr('Обязательный платёж'), tr('Укажите сумму платежа (можно примерную)'));
+    if (isMandatory && !(mDay >= 1 && mDay <= 31)) return Alert.alert(tr('Обязательный платёж'), tr('Укажите день оплаты — число от 1 до 31'));
+    const pay = {
+      mandatory: isMandatory || undefined,
+      mandatoryAmount: isMandatory ? mAmount : undefined,
+      mandatoryDay: isMandatory ? mDay : undefined,
+    };
     if (editCat && editingBuiltin) {
       // Built-in categories stay top-level and keep their type.
-      update(editCat.id, { name: name.trim(), color, icon });
+      update(editCat.id, { name: name.trim(), color, icon, ...pay });
       setModalVisible(false);
       return;
     }
-    const effectiveType = parentId ? (getCategoryById(parentId)?.type ?? type) as 'expense' | 'income' : type;
     if (editCat) {
-      update(editCat.id, { name: name.trim(), color, icon, type: effectiveType, parentId });
+      update(editCat.id, { name: name.trim(), color, icon, type: effectiveType, parentId, ...pay });
     } else {
-      add({ name: name.trim(), type: effectiveType, icon, color, parentId });
+      add({ name: name.trim(), type: effectiveType, icon, color, parentId, ...pay });
     }
     setModalVisible(false);
   };
@@ -138,7 +170,12 @@ export function CategoriesScreen() {
       <View style={[styles.catIcon, { backgroundColor: `${cat.color}22` }, indent && styles.catIconSmall]}>
         <MaterialIcons name={cat.icon as any} size={indent ? 18 : 22} color={cat.color} />
       </View>
-      <Text style={[styles.catName, indent && styles.catNameSub]}>{cat.name}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.catName, indent && styles.catNameSub]}>{cat.name}</Text>
+        {cat.mandatory && cat.type === 'expense' && (
+          <Text style={styles.mandatoryNote}>{tr('Обязательный · {v0} до {d}-го', { v0: formatAmount(cat.mandatoryAmount ?? 0, settings), d: cat.mandatoryDay ?? 31 })}</Text>
+        )}
+      </View>
       <MaterialIcons name="edit" size={18} color={colors.textTertiary} />
       <TouchableOpacity onPress={() => handleDelete(cat)} style={styles.deleteBtn}>
         <MaterialIcons name="delete-outline" size={20} color={colors.textTertiary} />
@@ -258,6 +295,38 @@ export function CategoriesScreen() {
             </View>
           )}
 
+          {(editingBuiltin ? editCat!.type : parentId ? getCategoryById(parentId)?.type : type) === 'expense' && (
+            <View style={styles.mandatoryBox}>
+              <TouchableOpacity style={styles.mandatoryRow} onPress={() => setMandatory(v => !v)} activeOpacity={0.7}
+                accessibilityRole="switch" accessibilityState={{ checked: mandatory }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.mandatoryTitle}>{tr('Обязательный платёж')}</Text>
+                  <Text style={styles.mandatoryDesc}>{tr('Аренда, кредит, связь — платёж каждый месяц. Резервируется в лимите и учитывается в «Свободно до дохода» и прогнозе.')}</Text>
+                </View>
+                <View style={[styles.toggle, mandatory && { backgroundColor: colors.primary }]}>
+                  <View style={[styles.toggleThumb, mandatory && styles.toggleThumbOn]} />
+                </View>
+              </TouchableOpacity>
+              {mandatory && (
+                <>
+                  <View style={styles.mandatoryFields}>
+                    <View style={{ flex: 2 }}>
+                      <Text style={styles.sheetLabel}>{tr('Сумма в месяц')}</Text>
+                      <TextInput style={styles.smallInput} value={mAmountStr} onChangeText={setMAmountStr} keyboardType="decimal-pad"
+                        placeholder="0" placeholderTextColor={colors.textTertiary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.sheetLabel}>{tr('День оплаты')}</Text>
+                      <TextInput style={styles.smallInput} value={mDayStr} onChangeText={v => setMDayStr(v.replace(/[^0-9]/g, '').slice(0, 2))}
+                        keyboardType="number-pad" placeholder="1–31" placeholderTextColor={colors.textTertiary} />
+                    </View>
+                  </View>
+                  <Text style={styles.mandatoryDesc}>{tr('Можно примерно. Пока в этом месяце нет операций по категории, прогноз берёт эту сумму и день; после оплаты — фактическую сумму. Оплату записывайте именно в эту категорию.')}</Text>
+                </>
+              )}
+            </View>
+          )}
+
           <Text style={styles.sheetLabel}>{tr('Цвет')}</Text>
           <View style={styles.colorGrid}>
             {PRESET_COLORS.map(c => (
@@ -295,7 +364,17 @@ function makeStyles(colors: ColorPalette) {
   catRowIndent: { paddingLeft: spacing.lg + 32 },
   catIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   catIconSmall: { width: 32, height: 32, borderRadius: 16 },
-  catName: { flex: 1, fontSize: fontSize.md, color: colors.text },
+  catName: { fontSize: fontSize.md, color: colors.text },
+  mandatoryNote: { fontSize: fontSize.xs, color: colors.warning, marginTop: 1 },
+  mandatoryBox: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.md, gap: spacing.sm },
+  mandatoryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  mandatoryTitle: { fontSize: fontSize.md, color: colors.text, fontWeight: '600' },
+  mandatoryDesc: { fontSize: fontSize.xs, color: colors.textTertiary, marginTop: 2, lineHeight: 16 },
+  mandatoryFields: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
+  smallInput: { backgroundColor: colors.cardAlt, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 10, color: colors.text, fontSize: fontSize.md },
+  toggle: { width: 44, height: 24, borderRadius: 12, backgroundColor: colors.border, padding: 2, flexShrink: 0 },
+  toggleThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white },
+  toggleThumbOn: { transform: [{ translateX: 20 }] },
   catNameSub: { fontSize: fontSize.sm, color: colors.textSecondary },
   indentLine: { position: 'absolute', left: spacing.lg + 19, top: 0, bottom: 0, width: 1, backgroundColor: colors.border },
   deleteBtn: { padding: spacing.xs },

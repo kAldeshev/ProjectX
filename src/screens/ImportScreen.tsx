@@ -38,7 +38,21 @@ export function ImportScreen() {
   const money = (v: number) => formatAmount(Math.round(v), settings);
   const monthTitle = (key: string) => formatMonthYear(new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1));
 
+  const updateSettings = useSettingsStore(s => s.update);
   const applyPlan = () => {
+    if (!plan) return;
+    // The file holds budgets by category: in the «total limit» mode they would not be used.
+    if ((settings.budgetMode ?? 'limit') === 'limit') {
+      Alert.alert(tr('Нужен другой режим'), tr('В файле бюджеты по категориям. В режиме «Общий лимит» бюджеты категорий не используются, поэтому план из файла не будет виден и не будет учитываться. Чтобы он заработал, переключитесь на «Бюджет» (лимит — сумма бюджетов) или «Комбинированный» (ваш общий лимит и бюджеты категорий внутри него).'), [
+        { text: tr('Отмена'), style: 'cancel' },
+        { text: tr('Комбинированный'), onPress: () => { updateSettings({ budgetMode: 'combined' }); doApplyPlan(); } },
+        { text: tr('Бюджет'), onPress: () => { updateSettings({ budgetMode: 'budget' }); doApplyPlan(); } },
+      ]);
+      return;
+    }
+    doApplyPlan();
+  };
+  const doApplyPlan = () => {
     if (!plan) return;
     const r = applyBudgetPlan(plan.parsed, planMode);
     setPlan(null);

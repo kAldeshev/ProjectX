@@ -25,6 +25,7 @@ import { markLoaded, refreshWidgets } from './src/widgets/widgetTaskHandler';
 import { AppState } from 'react-native';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { AppScale } from './src/theme/textScale';
+import { migrateBudgets } from './src/utils/budgetMigration';
 
 export default function App() {
   const loadAccounts = useAccountsStore(s => s.load);
@@ -41,6 +42,7 @@ export default function App() {
       loadSettings(), loadCategories(), loadNotes(), useCategoryMemoryStore.getState().load(),
     ]).then(() => {
       useAccountsStore.getState().finishLoad();
+      migrateBudgets();
       lockOnStart();
       runAutoOperations();
       runAutoBackup();
@@ -53,6 +55,7 @@ export default function App() {
       useTransactionsStore.subscribe(refreshWidgets);
       useAccountsStore.subscribe(refreshWidgets);
       useBudgetsStore.subscribe(refreshWidgets);
+      useCategoriesStore.subscribe(refreshWidgets);
       useSettingsStore.subscribe(refreshWidgets);
       // Scheduled reminders survive restarts, but are set again in case the system dropped them.
       const reminder = useSettingsStore.getState().settings.reminder;

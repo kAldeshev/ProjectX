@@ -56,10 +56,6 @@ export function AddBudgetScreen() {
   }, [kind]);
   const [limitStr, setLimitStr] = useState(existing ? String(existing.limit) : '');
   const [period, setPeriod] = useState<BudgetPeriod>(existing?.period ?? 'monthly');
-  const [rollover, setRollover] = useState(existing?.rollover ?? false);
-  const [mandatory, setMandatory] = useState(existing?.mandatory ?? false);
-  const [dueDayStr, setDueDayStr] = useState(existing?.dueDay ? String(existing.dueDay) : '');
-  const dueDay = Math.min(31, Math.max(0, parseInt(dueDayStr, 10) || 0));
 
   const selectedCategory = categoryId ? getCategoryById(categoryId) : undefined;
   const isValid = categoryId !== '' && parseFloat(limitStr) > 0;
@@ -73,10 +69,7 @@ export function AddBudgetScreen() {
       categoryId,
       limit: parseFloat(limitStr),
       period,
-      rollover,
-      // A mandatory payment is monthly: its limit is the amount, due on the given day.
-      mandatory: kind === 'expense' && mandatory && period === 'monthly',
-      dueDay: kind === 'expense' && mandatory && period === 'monthly' && dueDay >= 1 ? dueDay : undefined,
+      rollover: false,
       // A budget saved in the app has one amount for every month: a plan by months is replaced.
       months: undefined,
     };
@@ -205,46 +198,12 @@ export function AddBudgetScreen() {
               </TouchableOpacity>
             ))}
           </View>
+          {period === 'yearly' && kind === 'expense' && (
+            <Text style={[styles.toggleDesc, { maxWidth: '100%', marginTop: spacing.sm }]}>
+              {tr('Годовой бюджет — для редких трат (отпуск, подарки). В месячный лимит он не входит.')}
+            </Text>
+          )}
         </View>
-
-        {/* Mandatory payment */}
-        {period === 'monthly' && kind === 'expense' && (
-          <>
-            <TouchableOpacity style={styles.toggleRow} onPress={() => setMandatory(v => !v)}>
-              <View style={{ flex: 1, paddingRight: spacing.md }}>
-                <Text style={styles.toggleLabel}>{tr('Обязательный платёж')}</Text>
-                <Text style={styles.toggleDesc}>{tr('Аренда, кредит, связь: лимит — это сумма платежа. Учитывается в «Свободно до дохода» и прогнозе')}</Text>
-              </View>
-              <View style={[styles.toggle, mandatory && { backgroundColor: colors.primary }]}>
-                <View style={[styles.toggleThumb, mandatory && styles.toggleThumbOn]} />
-              </View>
-            </TouchableOpacity>
-            {mandatory && (
-              <View style={styles.field}>
-                <Text style={styles.fieldLabel}>{tr('День оплаты (число месяца)')}</Text>
-                <TextInput
-                  style={styles.input}
-                  value={dueDayStr}
-                  onChangeText={v => setDueDayStr(v.replace(/[^0-9]/g, '').slice(0, 2))}
-                  keyboardType="number-pad"
-                  placeholder={tr('Например, 5. Пусто — до конца месяца')}
-                  placeholderTextColor={colors.textTertiary}
-                />
-              </View>
-            )}
-          </>
-        )}
-
-        {/* Rollover */}
-        <TouchableOpacity style={styles.toggleRow} onPress={() => setRollover(v => !v)}>
-          <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Text style={styles.toggleLabel}>{tr('Переносить остаток')}</Text>
-            <Text style={styles.toggleDesc}>{tr('Неизрасходованный бюджет переходит на следующий период')}</Text>
-          </View>
-          <View style={[styles.toggle, rollover && { backgroundColor: colors.primary }]}>
-            <View style={[styles.toggleThumb, rollover && styles.toggleThumbOn]} />
-          </View>
-        </TouchableOpacity>
 
         <View style={{ height: spacing.xxl }} />
       </ScrollView>

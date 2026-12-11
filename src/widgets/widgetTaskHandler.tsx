@@ -8,6 +8,7 @@ import { useBudgetsStore } from '../store/useBudgetsStore';
 import { useCategoriesStore } from '../store/useCategoriesStore';
 import { loadTombstones } from '../store/syncMeta';
 import { monthOverview } from '../utils/planning';
+import { migrateBudgets } from '../utils/budgetMigration';
 import { formatAmount } from '../utils/formatters';
 import { AppSettings } from '../types';
 import { tr, localeTag } from '../i18n';
@@ -30,6 +31,7 @@ async function ensureLoaded() {
     useCategoriesStore.getState().load(),
   ]);
   useAccountsStore.getState().finishLoad();
+  migrateBudgets();
   loaded = true;
 }
 

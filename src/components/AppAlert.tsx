@@ -12,19 +12,21 @@ export interface AlertButton {
 }
 
 interface AlertRequest {
+  id: number;
   title: string;
   message?: string;
   buttons: AlertButton[];
 }
 
 let enqueue: ((req: AlertRequest) => void) | null = null;
+let nextId = 1;
 
 // Drop-in replacement for React Native's Alert: the native one ignores the app theme
 // and does nothing on the web.
 export const Alert = {
   alert(title: string, message?: string, buttons?: (AlertButton | null | undefined | false)[]) {
     const list = (buttons ?? []).filter(Boolean) as AlertButton[];
-    enqueue?.({ title, message, buttons: list.length > 0 ? list : [{ text: 'OK' }] });
+    enqueue?.({ id: nextId++, title, message, buttons: list.length > 0 ? list : [{ text: 'OK' }] });
   },
 };
 
@@ -62,8 +64,11 @@ export function AlertHost() {
   const n = current?.buttons.length ?? 0;
   const row = n === 2;
 
+  // Mounted afresh for every alert: on the web a modal opened later is drawn above earlier ones,
+  // so an alert raised from inside another modal (a form) shows on top of it, not under it.
+  if (!current) return null;
   return (
-    <Modal visible={!!current} transparent animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
+    <Modal key={current.id} visible transparent animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={dismiss}>
         <Animated.View style={[styles.box, { opacity: appear, transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }] }]}>
           <TouchableOpacity activeOpacity={1}>

@@ -3,6 +3,7 @@ export type AccountType = 'cash' | 'card' | 'savings' | 'investment' | 'loan' | 
 export type AccountGroupType = 'wallet' | 'bank' | 'deposit' | 'investment' | 'loan' | 'other';
 export type CategoryType = 'income' | 'expense';
 export type BudgetPeriod = 'weekly' | 'monthly' | 'yearly';
+export type BudgetMode = 'limit' | 'budget' | 'combined';
 export type AssetType = 'asset' | 'liability';
 
 export interface AccountGroup {
@@ -46,6 +47,13 @@ export interface Category {
   sortOrder?: number;
   /** A deleted built-in category: hidden from lists, still shown on old operations. */
   hidden?: boolean;
+  /** A mandatory monthly payment (rent, loan, phone), expense categories only. Works in every
+   *  budget mode: reserved in the limit and counted in «free until income» and the forecast. */
+  mandatory?: boolean;
+  /** The payment's usual amount; used while nothing has been paid in the category this month. */
+  mandatoryAmount?: number;
+  /** The day of the month it is due (1–31). */
+  mandatoryDay?: number;
   updatedAt?: number;
 }
 
@@ -96,9 +104,8 @@ export interface Budget {
   limit: number;
   period: BudgetPeriod;
   rollover: boolean;
-  /** A payment that has to be made every period (rent, loan, internet): the limit is its amount. */
+  /** Older versions kept mandatory payments on budgets; moved to the category on load (see migrateMandatory). */
   mandatory?: boolean;
-  /** For a mandatory payment: the day of the month it is due (1–31). */
   dueDay?: number;
   /** Amounts by month from the Excel budget plan, 'YYYY-MM' → amount; other months use `limit`. */
   months?: Record<string, number>;
@@ -155,8 +162,13 @@ export interface AppSettings {
   forecastTo?: 'monthEnd' | 'income' | 'day';
   /** For forecastTo 'day': the day of the next month (1–28). */
   forecastDay?: number;
-  /** A total spending limit for the month; when unset the category limits are added up. */
+  /** A total spending limit for the month, set by hand (modes 'limit' and 'combined'). */
   monthlyLimit?: number;
+  /** How spending is planned: one total limit (default), budgets by category (the limit is their sum),
+   *  or both (category budgets are part of the total limit). */
+  budgetMode?: BudgetMode;
+  /** The limit and «free until income» strip on the Операции tab (on unless turned off). */
+  planBarEnabled?: boolean;
   /** The «enter in one line» button on the Операции tab (on unless turned off). */
   lineInputEnabled?: boolean;
   /** The «receipt photo» button on the Операции tab (on unless turned off). */
@@ -202,7 +214,7 @@ export type RootStackParamList = {
   EditBudget: { budgetId: string };
   Budgets: undefined;
   Statistics: undefined;
-  Categories: undefined;
+  Categories: { editId?: string } | undefined;
   Import: undefined;
   AiSettings: undefined;
   Sync: undefined;
