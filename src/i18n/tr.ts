@@ -1,5 +1,6 @@
 // Turkish texts by their Russian originals (see ./index.ts).
 export const TR: Record<string, string> = {
+  'Полоска в «Операциях»': '«İşlemler»deki çubuk',
   'Полный экран (Esc — выйти)': 'Tam ekran (çıkmak için Esc)',
   'Обзор': 'Genel bakış',
   'Счетов: {v0}': 'Hesap: {v0}',

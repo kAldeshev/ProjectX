@@ -1,5 +1,6 @@
 // Chinese (Simplified) interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ZH: Record<string, string> = {
+  'Полоска в «Операциях»': '「操作」中的进度条',
   'Полный экран (Esc — выйти)': '全屏（Esc 退出）',
   'Обзор': '概览',
   'Счетов: {v0}': '账户：{v0}',

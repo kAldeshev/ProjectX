@@ -1,5 +1,6 @@
 // English texts by their Russian originals (see ./index.ts).
 export const EN: Record<string, string> = {
+  'Полоска в «Операциях»': 'Bar in «Operations»',
   'Полный экран (Esc — выйти)': 'Full screen (Esc to exit)',
   'Обзор': 'Overview',
   'Счетов: {v0}': 'Accounts: {v0}',

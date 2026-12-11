@@ -149,11 +149,8 @@ export function MoreScreen() {
               icon="format-size" tint="#8E8E93" label={tr('Масштаб текста')} value={scaleLabel}
               onPress={() => navigation.navigate('TextScale')}
               colors={colors}
-              last={desktop}
+              last
             />
-            {!desktop && <Row icon="flag" tint="#30D158" label={tr('Лимит и свободные деньги на вкладке «Операции»')}
-              hint={tr('Полоска над списком: сколько осталось лимита и сколько свободно до дохода')}
-              toggle={settings.planBarEnabled !== false} onToggle={v => updateSettings({ planBarEnabled: v })} colors={colors} last />}
           </Group>
         </View>
 

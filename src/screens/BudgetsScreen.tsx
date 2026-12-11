@@ -12,6 +12,8 @@ import { useTransactionsStore } from '../store/useTransactionsStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useCategoriesStore } from '../store/useCategoriesStore';
 import { BudgetCard } from '../components/BudgetCard';
+import { Row } from '../components/SettingsList';
+import { useIsDesktop } from '../desktop';
 import { budgetLimit, budgetActive } from '../utils/budgetPlan';
 import { budgetMode, limitAllocation, mandatoryCategories, monthlyLimit, categorySpent, dueDate } from '../utils/planning';
 import { isIncomeCategory } from '../data/categories';
@@ -44,6 +46,7 @@ export function BudgetsScreen() {
   const getCategoryTotal = useTransactionsStore(s => s.getCategoryTotal);
   const settings = useSettingsStore(s => s.settings);
   const updateSettings = useSettingsStore(s => s.update);
+  const desktop = useIsDesktop();
   const cats = useCategoriesStore(s => s.customCategories);
   const mode = budgetMode(settings);
   const money = (n: number) => formatAmount(n, settings);
@@ -203,6 +206,15 @@ export function BudgetsScreen() {
           </View>
           <MaterialIcons name="chevron-right" size={22} color={colors.textTertiary} />
         </TouchableOpacity>
+
+        {/* The bar above the phone's operations list: the desktop shows the limit on «Обзор» instead. */}
+        {!desktop && (
+          <View style={[styles.card, { padding: 0, overflow: 'hidden' }]}>
+            <Row icon="flag" tint="#30D158" label={tr('Полоска в «Операциях»')}
+              hint={tr('Полоска над списком: сколько осталось лимита и сколько свободно до дохода')}
+              toggle={settings.planBarEnabled !== false} onToggle={v => updateSettings({ planBarEnabled: v })} colors={colors} last />
+          </View>
+        )}
 
         {/* Mandatory payments: marks on categories */}
         <View style={styles.sectionRow}>

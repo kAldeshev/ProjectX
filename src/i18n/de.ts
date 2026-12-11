@@ -1,5 +1,6 @@
 // German texts by their Russian originals (see ./index.ts).
 export const DE: Record<string, string> = {
+  'Полоска в «Операциях»': 'Leiste in «Buchungen»',
   'Полный экран (Esc — выйти)': 'Vollbild (Esc zum Beenden)',
   'Обзор': 'Übersicht',
   'Счетов: {v0}': 'Konten: {v0}',

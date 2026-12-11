@@ -1,5 +1,6 @@
 // Italian texts by their Russian originals (see ./index.ts).
 export const IT: Record<string, string> = {
+  'Полоска в «Операциях»': 'Barra in «Operazioni»',
   'Полный экран (Esc — выйти)': 'Schermo intero (Esc per uscire)',
   'Обзор': 'Panoramica',
   'Счетов: {v0}': 'Conti: {v0}',

@@ -52,8 +52,9 @@ export function Row({ icon, tint, label, value, onPress, toggle, onToggle, last,
   const isToggle = onToggle !== undefined || locked;
   const content = (
     <>
-      <View style={[styles.rowIcon, { backgroundColor: tint }]}>
-        <MaterialIcons name={icon as any} size={18} color="#FFFFFF" />
+      {/* Same look as the category icons: the glyph in its colour on a faint circle of it. */}
+      <View style={[styles.rowIcon, { backgroundColor: `${tint}22` }]}>
+        <MaterialIcons name={icon as any} size={19} color={tint} />
       </View>
       <View style={[styles.rowBody, !last && styles.rowBodySep]}>
         <View style={{ flex: 1, paddingVertical: hint ? 8 : 0 }}>
@@ -111,7 +112,7 @@ function makeStyles(colors: ColorPalette) {
     group: { backgroundColor: colors.card, borderRadius: radius.lg, overflow: 'hidden' },
     row: { flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.md, minHeight: 46 },
     rowPressed: { backgroundColor: colors.cardAlt },
-    rowIcon: { width: 29, height: 29, borderRadius: 7, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md - 2 },
+    rowIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md - 2 },
     rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', paddingRight: spacing.sm + 2, minHeight: 46 },
     rowBodySep: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     rowLabel: { ...T.body, color: colors.text },
