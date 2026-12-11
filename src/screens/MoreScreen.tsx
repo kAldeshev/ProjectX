@@ -163,7 +163,8 @@ export function MoreScreen() {
             onPress={() => navigation.navigate('Backup')} colors={colors} />
           <Row tourId="more-data" icon="import-export" tint="#0A84FF" label={tr('Экспорт и импорт')} onPress={() => handleItemPress('data')} colors={colors} />
           <Row icon="auto-awesome" tint="#BF5AF2" label={tr('Спросить ИИ о финансах')} onPress={() => navigation.navigate('AskAI')} colors={colors} />
-          <Row tourId="more-ai" icon="psychology" tint="#64D2FF" label={tr('ИИ / API')} onPress={() => handleItemPress('ai')} colors={colors} />
+          {/* The AI keys are set up on the phone and reach the desktop with sync. */}
+          {!desktop && <Row tourId="more-ai" icon="psychology" tint="#64D2FF" label={tr('ИИ / API')} onPress={() => handleItemPress('ai')} colors={colors} />}
           <Row tourId="more-sync" icon="sync" tint="#0A84FF" label={tr('Связь с ПК')} onPress={() => handleItemPress('sync')} colors={colors} last />
         </Group>
 

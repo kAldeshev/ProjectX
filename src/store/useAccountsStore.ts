@@ -84,6 +84,25 @@ const persistAccounts = (accounts: Account[]) =>
 const persistGroups = (groups: AccountGroup[]) =>
   AsyncStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
 
+/**
+ * Every account must sit in an existing group, or the Счета screen cannot show it. A group that is
+ * gone (an old backup without groups marked them all deleted, and sync carried that everywhere)
+ * comes back stamped now, so the next sync restores it on the other devices too.
+ */
+function ensureGroups(accounts: Account[], groups: AccountGroup[]): AccountGroup[] | null {
+  const have = new Set(groups.map(g => g.id));
+  const missing = [...new Set(accounts.map(a => a.groupId).filter(id => id && !have.has(id)))];
+  if (!missing.length) return null;
+  const t = stamp();
+  // Groups of its own come after all the built-in ones.
+  let order = [...groups, ...DEFAULT_GROUPS].reduce((m, g) => Math.max(m, g.sortOrder ?? 0), -1);
+  const restored = missing.map(id => {
+    const def = DEFAULT_GROUPS.find(g => g.id === id);
+    return def ? { ...def, updatedAt: t } : { id, name: 'Другое', type: 'other' as const, sortOrder: ++order, updatedAt: t };
+  });
+  return [...groups, ...restored].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+}
+
 interface AccountsState {
   accounts: Account[];
   groups: AccountGroup[];
@@ -139,6 +158,11 @@ export const useAccountsStore = create<AccountsState>((set, get) => ({
     });
     if (migrated) persistAccounts(accounts);
     set({ accounts: withBalances(accounts) });
+    const groups = ensureGroups(accounts, get().groups);
+    if (groups) {
+      persistGroups(groups);
+      set({ groups });
+    }
   },
 
   add: (data) => {
@@ -243,6 +267,11 @@ export const useAccountsStore = create<AccountsState>((set, get) => ({
     if (groups) {
       persistGroups(groups);
       set({ groups });
+    }
+    const repaired = ensureGroups(get().accounts, get().groups);
+    if (repaired) {
+      persistGroups(repaired);
+      set({ groups: repaired });
     }
   },
 }));

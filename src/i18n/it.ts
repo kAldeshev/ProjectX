@@ -1,5 +1,6 @@
 // Italian texts by their Russian originals (see ./index.ts).
 export const IT: Record<string, string> = {
+  'Полный экран (Esc — выйти)': 'Schermo intero (Esc per uscire)',
   'Обзор': 'Panoramica',
   'Счетов: {v0}': 'Conti: {v0}',
   'Доходы за месяц': 'Entrate del mese',

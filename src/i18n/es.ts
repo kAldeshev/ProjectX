@@ -1,5 +1,6 @@
 // Spanish interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ES: Record<string, string> = {
+  'Полный экран (Esc — выйти)': 'Pantalla completa (Esc para salir)',
   'Обзор': 'Resumen',
   'Счетов: {v0}': 'Cuentas: {v0}',
   'Доходы за месяц': 'Ingresos del mes',

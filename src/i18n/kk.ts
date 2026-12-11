@@ -1,5 +1,6 @@
 // Kazakh interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const KK: Record<string, string> = {
+  'Полный экран (Esc — выйти)': 'Толық экран (шығу — Esc)',
   'Обзор': 'Шолу',
   'Счетов: {v0}': 'Шоттар: {v0}',
   'Доходы за месяц': 'Айдағы табыс',

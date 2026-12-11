@@ -145,7 +145,7 @@ export function AssetsScreen() {
               onLongPress={() => { haptic.medium(); setMenuAccount(item); }}
             >
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={[styles.accountName, { flex: 0, flexShrink: 1 }]} numberOfLines={1}>{item.name}</Text>
+                <Text style={[styles.accountName, { flex: 0, flexShrink: 1, flexBasis: 'auto' }]} numberOfLines={1}>{item.name}</Text>
                 <SharedBadge account={item} />
                 {!!item.note?.trim() && (
                   <TouchableOpacity hitSlop={10} onPress={() => Alert.alert(item.name, item.note)} accessibilityLabel={tr('Краткая информация')}>

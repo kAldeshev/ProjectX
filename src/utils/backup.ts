@@ -131,7 +131,8 @@ export function restoreBackup(b: BackupFile) {
   const accountsState = useAccountsStore.getState();
   dropMissing('transactions', useTransactionsStore.getState().transactions, d.transactions);
   dropMissing('accounts', accountsState.accounts, d.accounts);
-  dropMissing('accountGroups', accountsState.groups, d.accountGroups);
+  // Older backups had no groups: those keep the current ones, so none of them is deleted.
+  if (d.accountGroups.length) dropMissing('accountGroups', accountsState.groups, d.accountGroups);
   dropMissing('categories', useCategoriesStore.getState().customCategories, d.categories);
   dropMissing('budgets', useBudgetsStore.getState().budgets, d.budgets);
 

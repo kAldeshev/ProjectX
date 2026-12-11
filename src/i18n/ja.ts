@@ -1,5 +1,6 @@
 // Japanese texts by their Russian originals (see ./index.ts).
 export const JA: Record<string, string> = {
+  'Полный экран (Esc — выйти)': '全画面（Esc で終了）',
   'Обзор': '概要',
   'Счетов: {v0}': '口座：{v0}',
   'Доходы за месяц': '今月の収入',

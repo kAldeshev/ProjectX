@@ -106,6 +106,8 @@ function MainTabs() {
     <Tab.Navigator
       // The desktop: a sidebar with the accounts, and the operations table across the whole window.
       tabBar={desktop ? props => <DesktopSidebar {...props} /> : undefined}
+      // Backspace on the desktop returns to the section opened before, not to the first one.
+      backBehavior={desktop ? 'history' : 'firstRoute'}
       screenLayout={({ route, children }) => (
         <RouteScale route={route.name}>
           {desktop && FULL_WIDTH_TABS.has(route.name) ? children : <CenteredColumn maxWidth={CONTENT_MAX_WIDTH}>{children}</CenteredColumn>}

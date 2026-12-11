@@ -1,5 +1,6 @@
 // Turkish texts by their Russian originals (see ./index.ts).
 export const TR: Record<string, string> = {
+  'Полный экран (Esc — выйти)': 'Tam ekran (çıkmak için Esc)',
   'Обзор': 'Genel bakış',
   'Счетов: {v0}': 'Hesap: {v0}',
   'Доходы за месяц': 'Bu ayki gelir',
