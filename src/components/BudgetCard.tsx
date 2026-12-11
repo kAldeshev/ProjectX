@@ -32,7 +32,7 @@ export function BudgetCard({ budget, spent, limit: monthLimit, onPress }: Props)
   const isOver = !income && remaining < 0;
 
   const barColor = income
-    ? (percent >= 1 ? colors.income : colors.primary)
+    ? (percent >= 1 ? colors.income : colors.expense)
     : percent >= 1 ? colors.expense : percent >= 0.8 ? colors.warning : colors.success;
 
   const periodLabel = category?.mandatory && budget.period !== 'yearly'

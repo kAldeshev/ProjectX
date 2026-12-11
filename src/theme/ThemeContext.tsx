@@ -10,7 +10,8 @@ export const darkColors = {
   bg: '#000000', surface: '#1C1C1E', card: '#1C1C1E', cardAlt: '#2C2C2E',
   border: '#38383A', borderLight: '#48484A',
   separator: '#2C2C2E', scrim: 'rgba(0,0,0,0.55)', fill: '#2C2C2E',
-  primary: '#F0574D', primaryLight: '#FF7A70', primaryDark: '#C9433A', primaryBg: 'rgba(240,87,77,0.16)',
+  // The accent (active tab, buttons, links) is the income blue; red is left to expenses and warnings.
+  primary: '#5A97DC', primaryLight: '#7BADE6', primaryDark: '#4580C4', primaryBg: 'rgba(90,151,220,0.16)',
   // Amounts are muted a little: pure system blue and red were too loud next to each other.
   income: '#5A97DC', incomeLight: '#7BADE6', incomeBg: 'rgba(90,151,220,0.16)',
   expense: '#DC6A62', expenseLight: '#E68A83', expenseBg: 'rgba(220,106,98,0.16)',
@@ -27,7 +28,7 @@ export const lightColors: typeof darkColors = {
   bg: '#F2F2F7', surface: '#FFFFFF', card: '#FFFFFF', cardAlt: '#EFEFF4',
   border: '#D8D8DC', borderLight: '#C6C6C8',
   separator: '#E5E5EA', scrim: 'rgba(0,0,0,0.35)', fill: '#E9E9EE',
-  primary: '#E5483E', primaryLight: '#F0756E', primaryDark: '#C43D35', primaryBg: 'rgba(229,72,62,0.10)',
+  primary: '#2F72C4', primaryLight: '#5A90D3', primaryDark: '#255EA6', primaryBg: 'rgba(47,114,196,0.10)',
   income: '#2F72C4', incomeLight: '#5A90D3', incomeBg: 'rgba(47,114,196,0.10)',
   expense: '#C9524A', expenseLight: '#D9776F', expenseBg: 'rgba(201,82,74,0.10)',
   transfer: '#8E8E93', transferBg: 'rgba(142,142,147,0.12)',

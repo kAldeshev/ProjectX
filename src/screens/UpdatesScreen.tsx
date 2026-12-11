@@ -89,7 +89,7 @@ const makeStyles = (colors: ColorPalette) => StyleSheet.create({
   badgeNew: { color: '#fff', backgroundColor: colors.primary },
   muted: { ...T.footnote, color: colors.textSecondary },
   note: { ...T.subhead, color: colors.text, marginTop: 2 },
-  error: { ...T.footnote, color: colors.primary, textAlign: 'center' },
+  error: { ...T.footnote, color: colors.expense, textAlign: 'center' },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.primary, borderRadius: radius.lg, paddingVertical: spacing.sm + 4, marginTop: spacing.sm },
   btnText: { ...T.headline, color: '#fff' },
 });

@@ -25,8 +25,8 @@ export const SCHEME = 'moneycontrol';
 export const quickUri = (mode: QuickMode) => `${SCHEME}://add/${mode}`;
 
 interface Palette { bg: HexColor; card: HexColor; text: HexColor; sub: HexColor; primary: HexColor; onPrimary: HexColor; good: HexColor; bad: HexColor; track: HexColor }
-export const DARK: Palette = { bg: '#1C1C1E', card: '#2C2C2E', text: '#FFFFFF', sub: '#A1A1A6', primary: '#E8534A', onPrimary: '#FFFFFF', good: '#30D158', bad: '#FF453A', track: '#3A3A3C' };
-export const LIGHT: Palette = { bg: '#FFFFFF', card: '#F2F2F7', text: '#1C1C1E', sub: '#6C6C70', primary: '#E8534A', onPrimary: '#FFFFFF', good: '#248A3D', bad: '#D70015', track: '#E5E5EA' };
+export const DARK: Palette = { bg: '#1C1C1E', card: '#2C2C2E', text: '#FFFFFF', sub: '#A1A1A6', primary: '#5A97DC', onPrimary: '#FFFFFF', good: '#30D158', bad: '#FF453A', track: '#3A3A3C' };
+export const LIGHT: Palette = { bg: '#FFFFFF', card: '#F2F2F7', text: '#1C1C1E', sub: '#6C6C70', primary: '#2F72C4', onPrimary: '#FFFFFF', good: '#248A3D', bad: '#D70015', track: '#E5E5EA' };
 
 /** The row of entry buttons: «+» first and larger, then the methods turned on in settings.
  *  The buttons grow with the widget when it is stretched on the home screen. */
