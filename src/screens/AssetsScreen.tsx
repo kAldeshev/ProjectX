@@ -20,6 +20,7 @@ import { useTourTarget } from '../components/Tour';
 import { useTransactionsStore } from '../store/useTransactionsStore';
 import { debtsByPerson } from '../utils/debts';
 import { tr } from '../i18n';
+import { useIsDesktop, useDesktopStore } from '../desktop';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -45,6 +46,7 @@ export function AssetsScreen() {
   const assetTotal = getAssetTotal();
   const liabilityTotal = getLiabilityTotal();
   const balance = getTotalBalance();
+  const desktop = useIsDesktop();
 
   // Build sections: assets then liabilities, grouped by group
   const assetGroups = groups
@@ -135,7 +137,11 @@ export function AssetsScreen() {
               ref={section === sections[0] && index === 0 ? firstRef : undefined}
               style={styles.accountRow}
               activeOpacity={0.6}
-              onPress={() => navigation.navigate('AccountTransactions', { accountId: item.id })}
+              onPress={() => {
+                // The desktop shows an account's operations in the main table, filtered to it.
+                if (desktop) { useDesktopStore.getState().setAccountId(item.id); navigation.navigate('Main', { screen: 'Transactions' } as any); }
+                else navigation.navigate('AccountTransactions', { accountId: item.id });
+              }}
               onLongPress={() => { haptic.medium(); setMenuAccount(item); }}
             >
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>

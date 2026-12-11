@@ -117,9 +117,12 @@ export function BudgetsScreen() {
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
 
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
-        </TouchableOpacity>
+        {/* On the desktop this is a sidebar page (a tab), with nothing to go back to. */}
+        {!navigation.getParent() && (
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+          </TouchableOpacity>
+        )}
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{tr('Бюджет / Лимит')}</Text>
           <Text style={styles.subtitle}>{formatMonthYear(now)}</Text>

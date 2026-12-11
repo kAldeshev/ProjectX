@@ -233,6 +233,8 @@ export type RootStackParamList = {
 
 export type TabParamList = {
   Transactions: undefined;
+  /** Desktop only: Бюджет / Лимит is a sidebar page there. */
+  Budgets: undefined;
   Reports: undefined;
   Assets: undefined;
   More: undefined;

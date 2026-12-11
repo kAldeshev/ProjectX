@@ -8,6 +8,7 @@ import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, radius, type as T, shadow } from '../theme';
 import { haptic } from '../utils/haptics';
 import { tr } from '../i18n';
+import { useIsDesktop } from '../desktop';
 
 const SHOW_MS = 5000;
 
@@ -15,6 +16,8 @@ const SHOW_MS = 5000;
 const LABELS: Record<Exclude<LastAction['kind'], 'add'>, string> = {
   update: 'Операция изменена',
   remove: 'Операция удалена',
+  bulkUpdate: 'Операции изменены',
+  bulkRemove: 'Операции удалены',
 };
 
 /**
@@ -25,7 +28,9 @@ export function UndoBar() {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const enabled = useSettingsStore(s => !!s.settings.undoEnabled);
+  // On the desktop the bar is always offered: Ctrl+Z and bulk changes rely on it.
+  const desktop = useIsDesktop();
+  const enabled = useSettingsStore(s => !!s.settings.undoEnabled) || desktop;
   const lastAction = useTransactionsStore(s => s.lastAction);
   const [shown, setShown] = useState<LastAction | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;

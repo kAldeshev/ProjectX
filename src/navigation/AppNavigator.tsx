@@ -40,6 +40,7 @@ import { ReceiptScreen } from '../screens/ReceiptScreen';
 import { TourOverlay, navigationRef, startTour } from '../components/Tour';
 import { OnboardingScreen, ONBOARDING_KEY } from '../screens/OnboardingScreen';
 import { tr } from '../i18n';
+import { useIsDesktop, DesktopSidebar, DesktopTransactions } from '../desktop';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -67,6 +68,7 @@ function CenteredColumn({ maxWidth, children }: { maxWidth: number; children: Re
 function MainTabs() {
   const colors = useColors();
   const wide = useIsWide();
+  const desktop = useIsDesktop();
   const tabStyle = useMemo(() => (wide
     ? {
       tabBarPosition: 'left' as const,
@@ -100,11 +102,18 @@ function MainTabs() {
 
   return (
     <Tab.Navigator
-      screenLayout={({ route, children }) => <RouteScale route={route.name}><CenteredColumn maxWidth={CONTENT_MAX_WIDTH}>{children}</CenteredColumn></RouteScale>}
+      // The desktop: a sidebar with the accounts, and the operations table across the whole window.
+      tabBar={desktop ? props => <DesktopSidebar {...props} /> : undefined}
+      screenLayout={({ route, children }) => (
+        <RouteScale route={route.name}>
+          {desktop && route.name === 'Transactions' ? children : <CenteredColumn maxWidth={CONTENT_MAX_WIDTH}>{children}</CenteredColumn>}
+        </RouteScale>
+      )}
       screenListeners={{ tabPress: () => haptic.selection() }}
       screenOptions={({ route }) => ({
         headerShown: false,
         ...tabStyle,
+        ...(desktop ? { tabBarPosition: 'left' as const } : null),
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textTertiary,
         tabBarIcon: ({ color, size }) => {
@@ -118,8 +127,9 @@ function MainTabs() {
         },
       })}
     >
-      <Tab.Screen name="Transactions" component={TransactionsScreen} options={{ title: tr('Операции') }} />
+      <Tab.Screen name="Transactions" component={desktop ? DesktopTransactions : TransactionsScreen} options={{ title: tr('Операции') }} />
       <Tab.Screen name="Reports" component={ReportsScreen} options={{ title: tr('Аналитика') }} />
+      {desktop && <Tab.Screen name="Budgets" component={BudgetsScreen} options={{ title: tr('Бюджет / Лимит') }} />}
       <Tab.Screen name="Assets" component={AssetsScreen} options={{ title: tr('Счета') }} />
       <Tab.Screen name="More" component={MoreScreen} options={{ title: tr('Настройки') }} />
     </Tab.Navigator>

@@ -15,6 +15,7 @@ import { connectDrive, driveErrorText, driveSupported } from '../utils/gdrive';
 import { DEFAULT_REMINDER, applyReminders, requestReminderPermission } from '../utils/reminders';
 import { Alert } from '../components/AppAlert';
 import { DEFAULT_BACKUP } from '../utils/backup';
+import { useIsDesktop } from '../desktop';
 
 export const ONBOARDING_KEY = '@onboarding_v1';
 
@@ -34,6 +35,7 @@ let savedStep = 0;
 /** First launch: language, main currency, a Google account for backups (optional), then a welcome
  *  page and (if the user wants) the interactive tour over the real screens. */
 export function OnboardingScreen({ onFinish }: { onFinish: (startTour: boolean) => void }) {
+  const desktop = useIsDesktop();
   const colors = useColors();
   const styles = makeStyles(colors);
   const settings = useSettingsStore(s => s.settings);
@@ -183,13 +185,22 @@ export function OnboardingScreen({ onFinish }: { onFinish: (startTour: boolean) 
       </ScrollView>
       <View style={styles.buttons}>
         {dots}
-        <TouchableOpacity style={styles.primary} onPress={() => finish(true)}>
-          <MaterialIcons name="touch-app" size={20} color="#fff" />
-          <Text style={styles.primaryText}>{tr('Пройти обучение')}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.secondary} onPress={() => finish(false)}>
-          <Text style={styles.secondaryText}>{tr('Пропустить')}</Text>
-        </TouchableOpacity>
+        {desktop ? (
+          // The tutorial walks through the phone screens: the desktop just starts.
+          <TouchableOpacity style={styles.primary} onPress={() => finish(false)}>
+            <Text style={styles.primaryText}>{tr('Начать')}</Text>
+          </TouchableOpacity>
+        ) : (
+          <>
+            <TouchableOpacity style={styles.primary} onPress={() => finish(true)}>
+              <MaterialIcons name="touch-app" size={20} color="#fff" />
+              <Text style={styles.primaryText}>{tr('Пройти обучение')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.secondary} onPress={() => finish(false)}>
+              <Text style={styles.secondaryText}>{tr('Пропустить')}</Text>
+            </TouchableOpacity>
+          </>
+        )}
         <TouchableOpacity style={styles.secondary} onPress={back}>
           <Text style={styles.secondaryText}>{tr('Назад')}</Text>
         </TouchableOpacity>

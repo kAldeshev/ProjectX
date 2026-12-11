@@ -24,6 +24,10 @@ interface TransactionsState {
   add: (data: Omit<Transaction, 'id'>) => void;
   update: (id: string, data: Partial<Transaction>) => void;
   remove: (id: string) => void;
+  /** Changes several operations at once (desktop table); undone together. */
+  bulkUpdate: (changes: { id: string; data: Partial<Transaction> }[]) => void;
+  /** Deletes several operations at once (desktop table); undone together. */
+  bulkRemove: (ids: string[]) => void;
   clearAll: () => void;
   getByAccount: (accountId: string) => Transaction[];
   getByMonth: (date: Date) => Transaction[];
@@ -69,7 +73,11 @@ function learnCategory(t: Pick<Transaction, 'type' | 'note' | 'detail' | 'catego
 export type LastAction =
   | { kind: 'add'; after: Transaction; at: number }
   | { kind: 'update'; before: Transaction; after: Transaction; at: number }
-  | { kind: 'remove'; before: Transaction; at: number };
+  | { kind: 'remove'; before: Transaction; at: number }
+  | { kind: 'bulkUpdate'; before: Transaction[]; at: number }
+  | { kind: 'bulkRemove'; before: Transaction[]; at: number };
+
+const newTxId = () => `tx_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
 export const useTransactionsStore = create<TransactionsState>((set, get) => ({
   transactions: [],
@@ -121,6 +129,31 @@ export const useTransactionsStore = create<TransactionsState>((set, get) => ({
     return { transactions, lastAction: before ? { kind: 'remove', before, at: Date.now() } : s.lastAction };
   }),
 
+  bulkUpdate: (changes) => set(s => {
+    const byId = new Map(changes.map(c => [c.id, c.data]));
+    const before: Transaction[] = [];
+    const t = stamp();
+    const transactions = s.transactions.map(x => {
+      const data = byId.get(x.id);
+      if (!data) return x;
+      before.push(x);
+      return { ...x, ...data, updatedAt: t };
+    });
+    if (!before.length) return {};
+    persist(transactions);
+    return { transactions, lastAction: { kind: 'bulkUpdate', before, at: Date.now() } };
+  }),
+
+  bulkRemove: (ids) => set(s => {
+    const gone = new Set(ids);
+    const before = s.transactions.filter(x => gone.has(x.id));
+    if (!before.length) return {};
+    const transactions = s.transactions.filter(x => !gone.has(x.id));
+    addTombstones('transactions', before.map(x => x.id));
+    persist(transactions);
+    return { transactions, lastAction: { kind: 'bulkRemove', before, at: Date.now() } };
+  }),
+
   // Undoing goes straight to the list, so it is not itself recorded as an action to undo.
   undoLast: () => set(s => {
     const a = s.lastAction;
@@ -131,10 +164,15 @@ export const useTransactionsStore = create<TransactionsState>((set, get) => ({
       addTombstones('transactions', [a.after.id]);
     } else if (a.kind === 'update') {
       transactions = transactions.map(t => t.id === a.before.id ? { ...a.before, updatedAt: stamp() } : t);
-    } else {
+    } else if (a.kind === 'remove') {
       // The deleted id is already a tombstone for sync, so the operation comes back under a new id.
-      const restored = { ...a.before, id: `tx_${Date.now()}_${Math.random().toString(36).slice(2)}`, updatedAt: stamp() };
+      const restored = { ...a.before, id: newTxId(), updatedAt: stamp() };
       transactions = [restored, ...transactions];
+    } else if (a.kind === 'bulkUpdate') {
+      const prev = new Map(a.before.map(x => [x.id, x]));
+      transactions = transactions.map(x => prev.has(x.id) ? { ...prev.get(x.id)!, updatedAt: stamp() } : x);
+    } else {
+      transactions = [...a.before.map(x => ({ ...x, id: newTxId(), updatedAt: stamp() })), ...transactions];
     }
     persist(transactions);
     return { transactions, lastAction: null };

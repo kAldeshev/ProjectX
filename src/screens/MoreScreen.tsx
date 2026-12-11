@@ -24,6 +24,7 @@ import { SCALE_STEPS, stepIndex } from '../theme/textScale';
 import { formatAmount } from '../utils/formatters';
 import { voiceLanguageName, voiceLanguageOptions } from '../data/voiceLanguages';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
+import { useIsDesktop } from '../desktop';
 
 const UI_SCALES = [
   { value: 0.9, label: 'Мелкий' },
@@ -101,6 +102,8 @@ export function MoreScreen() {
 
   // PIN, biometrics and reminders need the phone: the desktop (web) build has none of them.
   const isWeb = Platform.OS === 'web';
+  // The desktop has no input buttons and no tutorial: both are about the phone screens.
+  const desktop = useIsDesktop();
   const reminderLabel = settings.reminder?.enabled
     ? `${String(settings.reminder.hour).padStart(2, '0')}:${String(settings.reminder.minute).padStart(2, '0')}`
     : tr('Выкл.');
@@ -115,7 +118,8 @@ export function MoreScreen() {
         <Text style={styles.largeTitle}>{tr('Настройки')}</Text>
 
         <Group title={tr('Учёт')} colors={colors}>
-          <Row tourId="more-budgets" icon="account-balance" tint="#30D158" label={tr('Бюджет / Лимит')} onPress={() => handleItemPress('budgets')} colors={colors} />
+          {/* On the desktop Бюджет / Лимит is in the sidebar. */}
+          {!desktop && <Row tourId="more-budgets" icon="account-balance" tint="#30D158" label={tr('Бюджет / Лимит')} onPress={() => handleItemPress('budgets')} colors={colors} />}
           <Row tourId="more-categories" icon="category" tint="#FF9F0A" label={tr('Категории')} onPress={() => handleItemPress('categories')} colors={colors} />
           {!isWeb && <Row icon="group" tint="#0A84FF" label={tr('Совместные счета')} onPress={() => navigation.navigate('SharedAccounts')} colors={colors} />}
           <Row icon="payments" tint="#34C759" label={tr('Валюта')} value={`${settings.currency} (${settings.currencySymbol})`} onPress={() => setCurrencyModalVisible(true)} colors={colors} />
@@ -132,9 +136,10 @@ export function MoreScreen() {
           <Group title={tr('Параметры')} colors={colors}>
             <Row icon="language" tint="#0A84FF" label={tr('Язык')} value={LANGUAGES.find(l => l.value === settings.language)?.label ?? 'Русский'} onPress={() => setLangPick('ui')} colors={colors} />
             {!isWeb && <Row icon="record-voice-over" tint="#FF9F0A" label={tr('Язык голосового ввода')} value={voiceLanguageName(voiceTag(settings), voiceTags)} onPress={() => setLangPick('voice')} colors={colors} />}
-            <Row icon="edit-note" tint="#5E5CE6" label={tr('Способы заполнения операций')} onPress={() => navigation.navigate('InputMethods')} colors={colors} />
-            <Row icon="event" tint="#FF453A" label={tr('Начало недели')} value={settings.startOfWeek === 1 ? tr('Понедельник') : tr('Воскресенье')} onPress={() => updateSettings({ startOfWeek: settings.startOfWeek === 1 ? 0 : 1 })} colors={colors} />
-            <Row icon="undo" tint="#FF9F0A" label={tr('Отмена изменения и удаления')} toggle={!!settings.undoEnabled} onToggle={v => updateSettings({ undoEnabled: v })} colors={colors} last={isWeb} />
+            {!desktop && <Row icon="edit-note" tint="#5E5CE6" label={tr('Способы заполнения операций')} onPress={() => navigation.navigate('InputMethods')} colors={colors} />}
+            <Row icon="event" tint="#FF453A" label={tr('Начало недели')} value={settings.startOfWeek === 1 ? tr('Понедельник') : tr('Воскресенье')} onPress={() => updateSettings({ startOfWeek: settings.startOfWeek === 1 ? 0 : 1 })} colors={colors} last={desktop} />
+            {/* The desktop always offers undo (Ctrl+Z). */}
+            {!desktop && <Row icon="undo" tint="#FF9F0A" label={tr('Отмена изменения и удаления')} toggle={!!settings.undoEnabled} onToggle={v => updateSettings({ undoEnabled: v })} colors={colors} last={isWeb} />}
             {!isWeb && <Row icon="notifications" tint="#FF453A" label={tr('Напоминания')} value={reminderLabel} onPress={() => navigation.navigate('Reminders')} colors={colors} last />}
           </Group>
 
@@ -144,10 +149,11 @@ export function MoreScreen() {
               icon="format-size" tint="#8E8E93" label={tr('Масштаб текста')} value={scaleLabel}
               onPress={() => navigation.navigate('TextScale')}
               colors={colors}
+              last={desktop}
             />
-            <Row icon="flag" tint="#30D158" label={tr('Лимит и свободные деньги на вкладке «Операции»')}
+            {!desktop && <Row icon="flag" tint="#30D158" label={tr('Лимит и свободные деньги на вкладке «Операции»')}
               hint={tr('Полоска над списком: сколько осталось лимита и сколько свободно до дохода')}
-              toggle={settings.planBarEnabled !== false} onToggle={v => updateSettings({ planBarEnabled: v })} colors={colors} last />
+              toggle={settings.planBarEnabled !== false} onToggle={v => updateSettings({ planBarEnabled: v })} colors={colors} last />}
           </Group>
         </View>
 
@@ -163,7 +169,7 @@ export function MoreScreen() {
 
         <Group colors={colors}>
           {!isWeb && <Row icon="lock" tint="#30D158" label={tr('Защита')} value={settings.lockEnabled ? tr('PIN-код') : tr('Выкл.')} onPress={() => navigation.navigate('Security')} colors={colors} />}
-          <Row tourId="more-onboarding" icon="school" tint="#FF9F0A" label={tr('Обучение')} onPress={() => handleItemPress('onboarding')} colors={colors} />
+          {!desktop && <Row tourId="more-onboarding" icon="school" tint="#FF9F0A" label={tr('Обучение')} onPress={() => handleItemPress('onboarding')} colors={colors} />}
           <Row icon="help-outline" tint="#30B0C7" label={tr('Вопросы и ответы')} onPress={() => navigation.navigate('Faq')} colors={colors} last={!updatesConfigured} />
           {updatesConfigured && (
             <Row icon="system-update" tint="#0A84FF" label={tr('Обновления')}
