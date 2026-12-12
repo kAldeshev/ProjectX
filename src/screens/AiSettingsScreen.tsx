@@ -1,5 +1,5 @@
 ﻿import React, { useState, useMemo } from 'react';
-import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet, Switch, Modal } from 'react-native';
+import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet, Switch, Modal, Linking } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
@@ -18,12 +18,11 @@ type Model = { id: string; note?: string };
 const FREE = 'бесплатно';
 const PHOTO = 'понимает фото чеков';
 
-const PROVIDERS: { key: Provider; label: string; baseUrl: string; note?: string; models: Model[] }[] = [
+const PROVIDERS: { key: Provider; label: string; baseUrl: string; models: Model[] }[] = [
   {
     key: 'google',
     label: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    note: 'Бесплатный ключ: aistudio.google.com → Get API key',
     models: [
       { id: 'gemini-3.5-flash-lite', note: FREE + ' · ' + PHOTO },
       { id: 'gemini-3.1-flash-lite', note: FREE + ' · ' + PHOTO },
@@ -35,7 +34,6 @@ const PROVIDERS: { key: Provider; label: string; baseUrl: string; note?: string;
     key: 'nvidia',
     label: 'NVIDIA',
     baseUrl: 'https://integrate.api.nvidia.com/v1',
-    note: 'Бесплатный ключ: build.nvidia.com → Get API Key (нужна проверка по номеру телефона)',
     models: [
       { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', note: FREE + ' · ' + PHOTO },
       { id: 'google/gemma-4-31b-it', note: FREE },
@@ -48,7 +46,6 @@ const PROVIDERS: { key: Provider; label: string; baseUrl: string; note?: string;
     key: 'groq',
     label: 'Groq',
     baseUrl: 'https://api.groq.com/openai/v1',
-    note: 'Бесплатный ключ: console.groq.com → API Keys. Фото чеков не понимает',
     models: [
       { id: 'openai/gpt-oss-120b', note: FREE },
       { id: 'openai/gpt-oss-20b', note: FREE },
@@ -85,6 +82,17 @@ const PROVIDERS: { key: Provider; label: string; baseUrl: string; note?: string;
     models: [],
   },
 ];
+
+/** Where and how to get a key for each provider; shown under the provider list. */
+const HELP: Record<Provider, { url?: string; text: string }> = {
+  google: { url: 'https://aistudio.google.com/apikey', text: '1. Откройте aistudio.google.com и войдите аккаунтом Google.\n2. Нажмите «Get API key» → «Create API key».\n3. Скопируйте ключ (начинается с AIza) и вставьте ниже.\nБесплатно, карта не нужна. Около 500 запросов в день на Flash-Lite.' },
+  nvidia: { url: 'https://build.nvidia.com', text: '1. Откройте build.nvidia.com и зарегистрируйтесь (NVIDIA Developer).\n2. Подтвердите номер телефона — некоторые страны не поддерживаются.\n3. Нажмите «Get API Key» → «Generate Key».\n4. Скопируйте ключ (начинается с nvapi-) и вставьте ниже.\nБесплатно, около 40 запросов в минуту. NVIDIA может сохранять запросы для улучшения своих моделей.' },
+  groq: { url: 'https://console.groq.com/keys', text: '1. Откройте console.groq.com и войдите (через Google или почту).\n2. Раздел «API Keys» → «Create API Key».\n3. Скопируйте ключ (начинается с gsk_) и вставьте ниже — он показывается только один раз.\nБесплатно, но фото чеков не понимает.' },
+  openrouter: { url: 'https://openrouter.ai/keys', text: '1. Откройте openrouter.ai и зарегистрируйтесь.\n2. Меню → «Keys» → «Create Key».\n3. Скопируйте ключ (начинается с sk-or-) и вставьте ниже.\nМодели с пометкой «бесплатно» — до 50 запросов в день. Остальные платные: пополните баланс в разделе «Credits».' },
+  anthropic: { url: 'https://console.anthropic.com/settings/keys', text: '1. Откройте console.anthropic.com и зарегистрируйтесь.\n2. Пополните баланс в разделе «Billing» (от $5).\n3. Раздел «API Keys» → «Create Key».\n4. Скопируйте ключ (начинается с sk-ant-) и вставьте ниже.\nПлатно, бесплатного тарифа нет.' },
+  openai: { url: 'https://platform.openai.com/api-keys', text: '1. Откройте platform.openai.com и зарегистрируйтесь.\n2. Пополните баланс в разделе «Billing» (от $5).\n3. Раздел «API keys» → «Create new secret key».\n4. Скопируйте ключ (начинается с sk-) и вставьте ниже.\nПлатно, бесплатного тарифа нет.' },
+  custom: { text: 'Подходит любой сервис с OpenAI-совместимым API. В его документации найдите адрес (Base URL, обычно заканчивается на /v1), получите ключ и узнайте название модели.' },
+};
 
 const OWN = '__own__';
 
@@ -139,6 +147,8 @@ export function AiSettingsScreen() {
   const [baseUrl, setBaseUrl] = useState(settings.aiBaseUrl ?? '');
   const [provider, setProvider] = useState<Provider>(settings.aiProvider ?? 'google');
   const [showKey, setShowKey] = useState(false);
+  // Open by default until a key is saved.
+  const [showHelp, setShowHelp] = useState(!settings.aiApiKey);
 
   const selectedProvider = PROVIDERS.find(p => p.key === provider) ?? PROVIDERS[0];
   // A saved model that is not in the list is shown as typed in by hand.
@@ -193,7 +203,22 @@ export function AiSettingsScreen() {
             setProvider(p.key); setModel(p.models[0]?.id ?? ''); setOwnModel(false);
             if (p.key !== 'custom') setBaseUrl(p.baseUrl);
           }} />
-        {selectedProvider.note ? <Text style={styles.note}>{tr(selectedProvider.note)}</Text> : null}
+        <TouchableOpacity style={styles.helpHead} onPress={() => setShowHelp(v => !v)}>
+          <MaterialIcons name="help-outline" size={18} color={colors.info} />
+          <Text style={styles.helpTitle}>{tr('Как получить ключ')}</Text>
+          <MaterialIcons name={showHelp ? 'expand-less' : 'expand-more'} size={22} color={colors.textSecondary} />
+        </TouchableOpacity>
+        {showHelp && (
+          <View style={styles.helpBox}>
+            <Text style={styles.helpText}>{tr(HELP[provider].text)}</Text>
+            {HELP[provider].url ? (
+              <TouchableOpacity style={styles.helpLink} onPress={() => Linking.openURL(HELP[provider].url!)}>
+                <MaterialIcons name="open-in-new" size={16} color={colors.primary} />
+                <Text style={styles.helpLinkText}>{tr('Открыть сайт')}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
 
         {provider === 'custom' && (
           <>
@@ -271,6 +296,12 @@ function makeStyles(colors: ColorPalette) {
     providerLabel: { fontSize: fontSize.md, color: colors.text },
     providerLabelActive: { color: colors.primary, fontWeight: '600' },
     dropdown: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.lg, paddingLeft: spacing.md, paddingRight: spacing.sm, paddingVertical: spacing.sm, minHeight: 48 },
+    helpHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
+    helpTitle: { flex: 1, fontSize: fontSize.sm, color: colors.info, fontWeight: '600' },
+    helpBox: { backgroundColor: `${colors.info}18`, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
+    helpText: { fontSize: fontSize.sm, color: colors.text, lineHeight: 20 },
+    helpLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
+    helpLinkText: { fontSize: fontSize.sm, color: colors.primary, fontWeight: '600' },
     note: { fontSize: fontSize.xs, color: colors.textSecondary, marginTop: 2 },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: spacing.lg },
     sheet: { backgroundColor: colors.card, borderRadius: radius.lg, maxHeight: '75%', overflow: 'hidden' },
