@@ -43,24 +43,28 @@ export function AddAccountScreen() {
   const params = (route.params ?? {}) as any;
   const isEdit = 'accountId' in params;
   const existing = isEdit ? useAccountsStore.getState().getById(params.accountId) : undefined;
+  // «Копировать счёт» opens a new account filled in from another one.
+  const copied = !isEdit && params.copyFrom ? useAccountsStore.getState().getById(params.copyFrom) : undefined;
+  const source = existing ?? copied;
 
   const groups = useAccountsStore(s => s.groups);
   const addAccount = useAccountsStore(s => s.add);
   const updateAccount = useAccountsStore(s => s.update);
   const settings = useSettingsStore(s => s.settings);
 
-  const [name, setName] = useState(existing?.name ?? '');
-  const [type, setType] = useState<AccountType>(existing?.type ?? 'cash');
-  const [groupId, setGroupId] = useState(existing?.groupId ?? groups[0]?.id ?? '');
-  const [assetType, setAssetType] = useState<AssetType>(existing?.assetType ?? 'asset');
+  const [name, setName] = useState(copied ? `${copied.name} ${tr('(копия)')}` : existing?.name ?? '');
+  const [type, setType] = useState<AccountType>(source?.type ?? 'cash');
+  const [groupId, setGroupId] = useState(source?.groupId ?? groups[0]?.id ?? '');
+  const [assetType, setAssetType] = useState<AssetType>(source?.assetType ?? 'asset');
+  // A copy starts empty: its money is not the copied account's.
   const [balance, setBalance] = useState(existing?.balance.toString() ?? '0');
   // The colour follows the account's side: assets are blue, liabilities red, in the preview,
   // the name and the icon alike.
   const color = assetType === 'liability' ? colors.liability : colors.asset;
-  const [icon, setIcon] = useState(existing?.icon ?? ACCOUNT_ICONS[0]);
-  const [includeInTotal, setIncludeInTotal] = useState(existing?.includeInTotal ?? true);
-  const [note, setNote] = useState(existing?.note ?? '');
-  const [currency, setCurrency] = useState(existing?.currency || settings.currency);
+  const [icon, setIcon] = useState(source?.icon ?? ACCOUNT_ICONS[0]);
+  const [includeInTotal, setIncludeInTotal] = useState(source?.includeInTotal ?? true);
+  const [note, setNote] = useState(source?.note ?? '');
+  const [currency, setCurrency] = useState(source?.currency || settings.currency);
   const [pickCurrency, setPickCurrency] = useState(false);
   const currencyList = [...new Set([...userCurrencies(settings), currency])];
 
@@ -73,35 +77,31 @@ export function AddAccountScreen() {
       color, icon, isDefault: false, includeInTotal, note, sortOrder: 0,
     };
     if (isEdit && existing) {
-      const diff = newBalance - existing.balance;
-      updateAccount(existing.id, data);
+      const diff = Math.round((newBalance - existing.balance) * 100) / 100;
+      // A new balance is reached by a correction operation, so the opening balance stays as it was
+      // and the change is seen in the history.
+      updateAccount(existing.id, { ...data, balance: existing.balance });
       navigation.goBack();
       if (Math.abs(diff) >= 0.01) {
+        const addCorrection = (asIncomeOrExpense: boolean) => {
+          const now = new Date().toISOString();
+          useTransactionsStore.getState().add({
+            type: asIncomeOrExpense ? (diff > 0 ? 'income' : 'expense') : 'adjustment',
+            amount: asIncomeOrExpense ? Math.abs(diff) : diff,
+            categoryId: asIncomeOrExpense ? (diff > 0 ? 'balance_adj_income' : 'balance_adj_expense') : 'balance_adj',
+            accountId: existing.id,
+            currency: currency !== settings.currency ? currency : undefined,
+            note: tr('Корректировка'), detail: '',
+            date: now, tags: [], createdAt: now, recurring: 'none',
+          });
+        };
+        // Closing the question without an answer still records the correction, outside the totals.
         Alert.alert(
-          tr('Корректировка'),
-          tr('Разница сохранена в данных актива. Хотите отразить разницу ({v0}{v1}) в качестве операции?', { v0: diff > 0 ? '+' : '', v1: diff.toFixed(2) }),
+          tr('Корректировка остатка'),
+          diff > 0 ? tr('Отразить корректировку как доход?') : tr('Отразить корректировку как расход?'),
           [
-            { text: tr('НЕТ'), style: 'cancel' },
-            {
-              text: tr('ДА'),
-              onPress: () => {
-                useTransactionsStore.getState().add({
-                  type: diff > 0 ? 'income' : 'expense',
-                  amount: Math.abs(diff),
-                  categoryId: diff > 0 ? 'balance_adj_income' : 'balance_adj_expense',
-                  accountId: existing.id,
-                  note: tr('Разница'),
-                  detail: tr('корректировка'),
-                  date: new Date().toISOString(),
-                  tags: [],
-                  createdAt: new Date().toISOString(),
-                  recurring: 'none',
-                });
-                // The correction transaction now carries the difference, so pin the balance
-                // back to what the user entered instead of shifting it twice.
-                useAccountsStore.getState().update(existing.id, { balance: newBalance });
-              },
-            },
+            { text: tr('НЕТ'), style: 'cancel', onPress: () => addCorrection(false) },
+            { text: tr('ДА'), onPress: () => addCorrection(true) },
           ],
         );
       }
@@ -207,6 +207,9 @@ export function AddAccountScreen() {
             style={styles.input}
             value={balance}
             onChangeText={setBalance}
+            // A zero is cleared on focus, so typing 20000 gives 20000, not 020000.
+            onFocus={() => { if (parseFloat(balance) === 0) setBalance(''); }}
+            onBlur={() => { if (!balance.trim()) setBalance('0'); }}
             keyboardType="decimal-pad"
             placeholder="0"
             placeholderTextColor={colors.textTertiary}

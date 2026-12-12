@@ -1,4 +1,8 @@
-export type TransactionType = 'income' | 'expense' | 'transfer';
+/**
+ * 'adjustment' is a balance correction that is neither income nor expense: its amount is signed
+ * (plus raises the balance, minus lowers it) and it stays out of every income and expense total.
+ */
+export type TransactionType = 'income' | 'expense' | 'transfer' | 'adjustment';
 export type AccountType = 'cash' | 'card' | 'savings' | 'investment' | 'loan' | 'debt' | 'other';
 export type AccountGroupType = 'wallet' | 'bank' | 'deposit' | 'investment' | 'loan' | 'other';
 export type CategoryType = 'income' | 'expense';
@@ -211,7 +215,8 @@ export type RootStackParamList = {
     prefill?: { type?: TransactionType; amount?: number; categoryId?: string; accountId?: string; date?: string; note?: string; isCopy?: boolean; isRefund?: boolean; refundOf?: string };
   } | undefined;
   EditTransaction: { transactionId: string };
-  AddAccount: undefined;
+  /** copyFrom: an account whose settings fill the new one. */
+  AddAccount: { copyFrom?: string } | undefined;
   EditAccount: { accountId: string };
   AccountTransactions: { accountId: string };
   Export: { from?: string; to?: string; accountId?: string } | undefined;

@@ -23,6 +23,7 @@ function effectOn(t: Transaction, accountId: string): number {
     return 0;
   }
   if (t.accountId !== accountId) return 0;
+  if (t.type === 'adjustment') return t.amount;
   return t.type === 'income' ? t.amount : -rawSignedAmount(t);
 }
 

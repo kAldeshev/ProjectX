@@ -43,7 +43,8 @@ import { ru } from 'date-fns/locale';
 type RouteP = RouteProp<RootStackParamList, 'AddTransaction'>;
 type EditRouteP = RouteProp<RootStackParamList, 'EditTransaction'>;
 
-import { userCurrencies, addCurrency, convert, currencySymbol } from '../utils/currency';
+import { userCurrencies, addCurrency, convert, currencySymbol, withSymbol } from '../utils/currency';
+import { txAccountName } from '../utils/accountNames';
 import { CurrencyPicker } from '../components/CurrencyPicker';
 
 /** Closes the on-screen keyboard and takes the focus off the field it was typing into, so it
@@ -62,6 +63,61 @@ type SheetType = 'account' | 'toAccount' | 'category' | 'numpad' | 'date' | 'rec
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export function AddTransactionScreen() {
+  const params = (useRoute<RouteP | EditRouteP>().params ?? {}) as any;
+  const tx = useTransactionsStore(s => 'transactionId' in params ? s.transactions.find(t => t.id === params.transactionId) : undefined);
+  // A balance correction has no form of its own: it is shown and can be deleted.
+  if (tx?.type === 'adjustment') return <AdjustmentView tx={tx} />;
+  return <TransactionForm />;
+}
+
+/** A balance correction kept out of income and expenses: what it changed, and a way to delete it. */
+function AdjustmentView({ tx }: { tx: Transaction }) {
+  const colors = useColors();
+  const navigation = useNavigation<Nav>();
+  const settings = useSettingsStore(s => s.settings);
+  const accounts = useAccountsStore(s => s.accounts);
+  const styles = useMemo(() => StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.bg },
+    header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+    title: { ...T.title2, color: colors.text, flex: 1 },
+    card: { backgroundColor: colors.card, borderRadius: radius.lg, marginHorizontal: spacing.lg, padding: spacing.lg, gap: spacing.sm },
+    amount: { fontSize: 28, fontWeight: '700', color: colors.transfer },
+    row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
+    label: { fontSize: fontSize.md, color: colors.textSecondary },
+    value: { fontSize: fontSize.md, color: colors.text, flexShrink: 1, textAlign: 'right' },
+    hint: { fontSize: fontSize.sm, color: colors.textSecondary, marginHorizontal: spacing.lg, marginTop: spacing.md, lineHeight: 18 },
+    del: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, margin: spacing.lg, padding: spacing.md, borderRadius: radius.round, backgroundColor: colors.card },
+    delText: { color: colors.expense, fontWeight: '600', fontSize: fontSize.md },
+  }), [colors]);
+  const remove = () => Alert.alert(tr('Удалить операцию?'), tr('Остаток счёта вернётся к прежнему.'), [
+    { text: tr('Отмена'), style: 'cancel' },
+    { text: tr('Удалить'), style: 'destructive', onPress: () => { useTransactionsStore.getState().remove(tx.id); navigation.goBack(); } },
+  ]);
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.title}>{tr('Корректировка остатка')}</Text>
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.amount}>{tx.amount > 0 ? '+' : '−'}{formatAmount(Math.abs(tx.amount), withSymbol(settings, tx.currency))}</Text>
+        <View style={styles.row}><Text style={styles.label}>{tr('Счёт')}</Text><Text style={styles.value}>{txAccountName(tx, accounts) ?? '?'}</Text></View>
+        <View style={styles.row}><Text style={styles.label}>{tr('Дата')}</Text><Text style={styles.value}>{format(new Date(tx.date), 'd MMMM yyyy, HH:mm', { locale: dateLocale() })}</Text></View>
+        {tx.note ? <View style={styles.row}><Text style={styles.label}>{tr('Заметка')}</Text><Text style={styles.value}>{tx.note}</Text></View> : null}
+      </View>
+      <Text style={styles.hint}>{tr('Эта корректировка меняет только остаток счёта и не входит в доходы и расходы.')}</Text>
+      <TouchableOpacity style={styles.del} onPress={remove}>
+        <MaterialIcons name="delete-outline" size={20} color={colors.expense} />
+        <Text style={styles.delText}>{tr('Удалить')}</Text>
+      </TouchableOpacity>
+    </SafeAreaView>
+  );
+}
+
+function TransactionForm() {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<Nav>();
@@ -97,7 +153,7 @@ export function AddTransactionScreen() {
   const autoCategoryRef = useRef(false);
   const pickCategory = (id: string) => { autoCategoryRef.current = false; setCategoryId(id); };
   useEffect(() => {
-    if (isEdit || type === 'transfer') return;
+    if (isEdit || type === 'transfer' || type === 'adjustment') return;
     if (categoryId && !autoCategoryRef.current) return;
     const suggested = note.trim() ? findCategoryInText(note, type) : null;
     if (suggested && suggested !== categoryId) {
@@ -257,7 +313,7 @@ export function AddTransactionScreen() {
     const trimmed = newCatName.trim();
     if (!trimmed) return;
     const parentCat = newCatParentId ? getCategoryById(newCatParentId) : undefined;
-    const catType = parentCat?.type ?? (type === 'transfer' ? 'expense' : type);
+    const catType = parentCat?.type ?? (type === 'transfer' || type === 'adjustment' ? 'expense' : type);
     addCustomCategory({
       name: trimmed,
       type: catType,

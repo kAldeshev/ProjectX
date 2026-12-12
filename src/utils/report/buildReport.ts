@@ -5,8 +5,8 @@ import { Workbook, Sheet, range, ref, sheetRef } from '../xlsx/writer';
 
 export interface ReportTransaction {
   date: string;              // yyyy-MM-dd
-  type: 'expense' | 'income' | 'transfer';
-  amount: number;
+  type: 'expense' | 'income' | 'transfer' | 'adjustment';
+  amount: number;            // signed for a correction: plus raises the balance
   category: string;          // top-level category name
   subcategory: string;       // '' when the operation has none
   account: string;
@@ -39,7 +39,7 @@ export const BUDGET = 'Бюджет';
 const DASH = 'Дашборд';
 const LISTS = 'Списки';
 
-const TYPE_LABEL = { expense: 'Расход', income: 'Доход', transfer: 'Перевод' } as const;
+const TYPE_LABEL = { expense: 'Расход', income: 'Доход', transfer: 'Перевод', adjustment: 'Корректировка' } as const;
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const PALETTE = ['E8534A', '3B82F6', 'F59E0B', '10B981', '8B5CF6', 'EC4899', '14B8A6', 'F97316', '6366F1', '84CC16', '06B6D4', 'A855F7'];
@@ -218,7 +218,7 @@ export function buildReport(input: ReportInput): Uint8Array {
     ['Все', ...items].forEach((v, i) => lists.set(c, i + 1, v));
     return sheetRef(LISTS, range(c, 1, c, items.length + 1));
   };
-  const typeList = writeList(0, 'Тип', ['Расход', 'Доход', 'Перевод']);
+  const typeList = writeList(0, 'Тип', ['Расход', 'Доход', 'Перевод', 'Корректировка']);
   const accList = writeList(1, 'Счёт', accountsList);
   const catList = writeList(2, 'Категория', categoriesList);
   const subList = writeList(3, 'Подкатегория', subsList);
@@ -552,8 +552,10 @@ export function buildReport(input: ReportInput): Uint8Array {
       dash.formula(5, row, sumIfs(`${OP.type},"Расход"`, `${OP.acc},B${k}`), S.tdMoney);
       dash.formula(7, row, sumIfs(`${OP.type},"Перевод"`, `${OP.toAcc},B${k}`), S.tdMoney);
       dash.formula(8, row, sumIfs(`${OP.type},"Перевод"`, `${OP.acc},B${k}`), S.tdMoney);
-      dash.formula(2, row, `G${k}+H${k}`, S.tdMoney);
-      dash.formula(3, row, `F${k}+I${k}`, S.tdMoney);
+      // Balance corrections outside income and expenses still move the account.
+      const adj = (sign: string) => sumIfs(`${OP.type},"Корректировка"`, `${OP.acc},B${k}`, `${OP.amount},"${sign}0"`);
+      dash.formula(2, row, `G${k}+H${k}+${adj('>')}`, S.tdMoney);
+      dash.formula(3, row, `F${k}+I${k}-${adj('<')}`, S.tdMoney);
       dash.formula(4, row, `C${k}-D${k}`, S.tdMoney);
       row++;
     });

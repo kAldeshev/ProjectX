@@ -11,6 +11,7 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { startTour, useTourTarget } from '../components/Tour';
 import { Group, Row } from '../components/SettingsList';
 import { exportBackup } from '../utils/exportData';
+import { createBackup, clearAllData } from '../utils/backup';
 import { useTransactionsStore } from '../store/useTransactionsStore';
 import { useAccountsStore } from '../store/useAccountsStore';
 import { fontSize, spacing, radius, type as T, shadow } from '../theme';
@@ -92,12 +93,39 @@ export function MoreScreen() {
     }
     else if (key === 'onboarding') startTour();
     else if (key === 'data') setDataModalVisible(true);
+    else if (key === 'clear') confirmClear();
+  };
+
+  // Two questions before everything is deleted; a backup copy is made just before.
+  const confirmClear = () => {
+    const shared = new Set(accounts.filter(a => a.shared).map(a => a.id));
+    const ops = transactions.filter(t => !shared.has(t.accountId) && !(t.toAccountId && shared.has(t.toAccountId))).length;
+    Alert.alert(tr('Очистить все данные?'),
+      tr('Будут удалены все операции ({count}), счета ({accounts}), бюджеты, свои категории и заметки — на этом устройстве и на синхронизированных.', { count: ops, accounts: accounts.length - shared.size })
+        + '\n\n' + tr('Совместные счета и их операции не удаляются.'),
+      [
+        { text: tr('Отмена'), style: 'cancel' },
+        { text: tr('Продолжить'), style: 'destructive', onPress: () => setTimeout(() => Alert.alert(tr('Удалить всё безвозвратно?'),
+          tr('Перед удалением будет сохранена резервная копия — по ней данные можно вернуть в разделе «Резервные копии».'),
+          [
+            { text: tr('Отмена'), style: 'cancel' },
+            { text: tr('Удалить всё'), style: 'destructive', onPress: async () => {
+              try { await createBackup('before_restore'); } catch {
+                Alert.alert(tr('Не удалось сохранить резервную копию'), tr('Данные не удалены.'));
+                return;
+              }
+              clearAllData();
+              Alert.alert(tr('Готово'), tr('Все данные удалены.'));
+            } },
+          ]), 50) },
+      ]);
   };
 
   const DATA_ITEMS = [
     { key: 'backup', icon: 'backup', label: tr('Резервная копия'), desc: tr('Сохранить все операции и счета в файл JSON') },
     { key: 'export', icon: 'file-download', label: tr('Выгрузка в Excel'), desc: tr('Операции с фильтрами и дашборд факт/бюджет') },
     { key: 'import', icon: 'file-upload', label: tr('Импорт'), desc: tr('Конструктор бюджета в Excel, операции из JSON') },
+    { key: 'clear', icon: 'delete-forever', label: tr('Очистить все данные'), desc: tr('Удалить операции, счета, бюджеты и свои категории') },
   ];
 
   // PIN, biometrics and reminders need the phone: the desktop (web) build has none of them.

@@ -155,6 +155,31 @@ export function restoreBackup(b: BackupFile) {
   AsyncStorage.setItem('@category_memory_v1', JSON.stringify(d.categoryMemory ?? useCategoryMemoryStore.getState().memory)).catch(() => {});
 }
 
+/**
+ * Deletes every operation, account, budget, own category and day note («Очистить все данные»).
+ * Shared accounts and their operations stay: they belong to other people too. Deletions are
+ * marked for sync, so the desktop is cleared as well instead of bringing the data back.
+ */
+export function clearAllData() {
+  const accountsState = useAccountsStore.getState();
+  const keepAccounts = accountsState.accounts.filter(a => a.shared);
+  const kept = new Set(keepAccounts.map(a => a.id));
+  const touchesKept = (t: { accountId: string; toAccountId?: string }) => kept.has(t.accountId) || (!!t.toAccountId && kept.has(t.toAccountId));
+  const txs = useTransactionsStore.getState().transactions;
+  const keepTxs = txs.filter(touchesKept);
+  addTombstones('transactions', txs.filter(t => !touchesKept(t)).map(t => t.id));
+  addTombstones('accounts', accountsState.accounts.filter(a => !kept.has(a.id)).map(a => a.id));
+  addTombstones('budgets', useBudgetsStore.getState().budgets.map(b => b.id));
+  addTombstones('categories', useCategoriesStore.getState().customCategories.map(c => c.id));
+  // Operations first: account balances are computed from them.
+  useTransactionsStore.getState().replaceFromSync(keepTxs);
+  accountsState.replaceFromSync({ accounts: keepAccounts });
+  useBudgetsStore.getState().replaceFromSync([]);
+  useCategoriesStore.getState().replaceFromSync([]);
+  useNotesStore.getState().replaceFromSync({});
+  useTransactionsStore.getState().clearLastAction();
+}
+
 // ---------- files on the phone ----------
 
 const isNative = Platform.OS !== 'web';

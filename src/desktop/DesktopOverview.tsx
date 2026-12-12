@@ -249,15 +249,15 @@ export function DesktopOverviewView() {
                 <tbody>
                   {recent.map(t => {
                     const transfer = t.type === 'transfer';
-                    const plus = t.type === 'income' || t.isRefund;
+                    const plus = t.type === 'income' || t.isRefund || (t.type === 'adjustment' && t.amount > 0);
                     return (
                       <tr key={t.id} className="row" onDoubleClick={() => navigation.navigate('EditTransaction', { transactionId: t.id })}>
                         <td className="muted" style={{ width: 90 }}>{format(parseISO(t.date), 'd MMM', { locale: dateLocale() })}</td>
                         <td style={{ width: '30%' }}>{transfer ? tr('Перевод') : categoryLabel(t.categoryId)}</td>
                         <td className="muted">{[t.person, t.note].filter(Boolean).join(' · ')}</td>
                         <td className="muted" style={{ width: '18%' }}>{transfer ? `${txAccountName(t, accounts) ?? ''} → ${txAccountName(t, accounts, true) ?? ''}` : txAccountName(t, accounts) ?? ''}</td>
-                        <td className="num" style={{ width: 140, color: transfer ? colors.transfer : plus ? colors.income : colors.expense }}>
-                          {transfer ? '' : plus ? '+' : '−'}{formatAmount(t.amount, withSymbol(settings, t.currency))}
+                        <td className="num" style={{ width: 140, color: transfer || t.type === 'adjustment' ? colors.transfer : plus ? colors.income : colors.expense }}>
+                          {transfer ? '' : plus ? '+' : '−'}{formatAmount(Math.abs(t.amount), withSymbol(settings, t.currency))}
                         </td>
                       </tr>
                     );

@@ -35,17 +35,23 @@ export const DEFAULT_INCOME_CATEGORIES: Category[] = [
 ];
 
 export const BALANCE_ADJ_EXPENSE: Category = {
-  id: 'balance_adj_expense', name: 'Изменение остатка',
+  id: 'balance_adj_expense', name: 'Корректировка остатка',
   type: 'expense', icon: 'swap-vert', color: '#95959F',
 };
 export const BALANCE_ADJ_INCOME: Category = {
-  id: 'balance_adj_income', name: 'Изменение остатка',
+  id: 'balance_adj_income', name: 'Корректировка остатка',
   type: 'income', icon: 'swap-vert', color: '#95959F',
 };
 
 export const ALL_CATEGORIES = [...DEFAULT_EXPENSE_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES];
 
-const SPECIAL_CATEGORIES: Category[] = [BALANCE_ADJ_EXPENSE, BALANCE_ADJ_INCOME];
+/** The category of a correction kept out of income and expenses (type 'adjustment'). */
+export const BALANCE_ADJ: Category = {
+  id: 'balance_adj', name: 'Корректировка остатка',
+  type: 'expense', icon: 'tune', color: '#95959F',
+};
+
+const SPECIAL_CATEGORIES: Category[] = [BALANCE_ADJ_EXPENSE, BALANCE_ADJ_INCOME, BALANCE_ADJ];
 
 // Built-in categories can be renamed, restyled or deleted. The change is stored in the categories
 // store as a record with the same id (deleted ones get `hidden`), so it syncs like any other category.

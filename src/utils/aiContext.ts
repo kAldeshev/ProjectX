@@ -41,7 +41,7 @@ export function buildFinanceContext(
   const monthly = new Map<string, Map<string, number>>();
   const monthTotals = new Map<string, { income: number; expense: number }>();
   for (const t of transactions) {
-    if (t.type === 'transfer') continue;
+    if (t.type === 'transfer' || t.type === 'adjustment') continue;
     const d = new Date(t.date);
     if (d < from || d > today) continue;
     const m = format(d, 'yyyy-MM');
@@ -100,7 +100,7 @@ export function buildFinanceContext(
     .slice(0, MAX_RECENT);
   lines.push(`\n## Операции за последние 90 дней${recent.length === MAX_RECENT ? ` (последние ${MAX_RECENT})` : ''} (дата; тип; сумма; категория; счёт; заметка)`);
   for (const t of recent) {
-    const type = t.type === 'transfer' ? 'перевод' : t.isRefund ? 'возврат' : t.type === 'income' ? 'доход' : 'расход';
+    const type = t.type === 'transfer' ? 'перевод' : t.type === 'adjustment' ? 'корректировка остатка' : t.isRefund ? 'возврат' : t.type === 'income' ? 'доход' : 'расход';
     const where = t.type === 'transfer' ? `${txAccountName(t, accounts) ?? '?'} → ${txAccountName(t, accounts, true) ?? '?'}` : txAccountName(t, accounts) ?? '?';
     const cat = t.type === 'transfer' ? '' : categoryLabel(t.categoryId);
     const note = [t.person, t.note].filter(Boolean).join(', ').replace(/[;\n]/g, ' ');

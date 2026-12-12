@@ -61,6 +61,7 @@ function balanceEffects(transactions: Transaction[]) {
   for (const t of transactions) {
     if (t.type === 'income') bump(t.accountId, t.amount);
     else if (t.type === 'expense') bump(t.accountId, -rawSignedAmount(t));
+    else if (t.type === 'adjustment') bump(t.accountId, t.amount);
     else {
       bump(t.accountId, -t.amount);
       if (t.toAccountId) bump(t.toAccountId, t.toAmount ?? t.amount);

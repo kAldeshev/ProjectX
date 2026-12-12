@@ -65,7 +65,7 @@ function migrateRefunds(list: Transaction[]): { items: Transaction[]; migrated: 
 
 /** Teaches the category memory from an operation the user saved. */
 function learnCategory(t: Pick<Transaction, 'type' | 'note' | 'detail' | 'categoryId' | 'isRefund'>) {
-  if (t.type === 'transfer' || t.isRefund || !t.categoryId || t.categoryId.startsWith('balance_adj')) return;
+  if (t.type === 'transfer' || t.type === 'adjustment' || t.isRefund || !t.categoryId || t.categoryId.startsWith('balance_adj')) return;
   const text = [t.note, t.detail].filter(Boolean).join(' ');
   if (text.trim()) useCategoryMemoryStore.getState().learn(text, t.categoryId, t.type);
 }

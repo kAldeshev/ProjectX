@@ -33,8 +33,10 @@ export function TransactionItem({ transaction, onPress }: Props) {
   const isTransfer = transaction.type === 'transfer';
   // A refund is an expense that brings money back: shown green with a plus.
   const isRefund = !!transaction.isRefund;
-  const amtColor = isTransfer ? colors.transfer : isIncome || isRefund ? colors.income : colors.expense;
-  const prefix = isTransfer ? '' : isIncome || isRefund ? '+' : '-';
+  // A balance correction outside the totals: neutral colour, its own sign.
+  const isAdjustment = transaction.type === 'adjustment';
+  const amtColor = isTransfer || isAdjustment ? colors.transfer : isIncome || isRefund ? colors.income : colors.expense;
+  const prefix = isTransfer ? '' : isAdjustment ? (transaction.amount > 0 ? '+' : '-') : isIncome || isRefund ? '+' : '-';
 
   const parentCat = category?.parentId ? getCategoryById(category.parentId) : undefined;
 
@@ -78,7 +80,7 @@ export function TransactionItem({ transaction, onPress }: Props) {
 
       <View style={styles.right}>
         <Text style={[styles.amount, { color: amtColor }]}>
-          {prefix}{formatAmount(transaction.amount, withSymbol(settings, transaction.currency))}
+          {prefix}{formatAmount(Math.abs(transaction.amount), withSymbol(settings, transaction.currency))}
         </Text>
         {transaction.photoUri ? (
           <MaterialIcons name="photo-camera" size={12} color={colors.textTertiary} />

@@ -34,7 +34,7 @@ export async function exportCsv(transactions: Transaction[], currencySymbol: str
       const cat = getCategoryById(t.categoryId);
       return [
         escapeCsv(t.date),
-        escapeCsv(t.type === 'income' ? tr('Доход') : tr('Расход')),
+        escapeCsv(t.type === 'income' ? tr('Доход') : t.type === 'adjustment' ? tr('Корректировка') : t.type === 'transfer' ? tr('Перевод') : tr('Расход')),
         escapeCsv(cat?.name ?? t.categoryId),
         escapeCsv(t.amount),
         escapeCsv(t.accountId),

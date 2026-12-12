@@ -314,8 +314,8 @@ export function DesktopTransactionsView() {
                   const cat = getCategoryById(t.categoryId);
                   const parent = cat?.parentId ? getCategoryById(cat.parentId) : undefined;
                   const transfer = t.type === 'transfer';
-                  const plus = t.type === 'income' || t.isRefund;
-                  const color = transfer ? colors.transfer : plus ? colors.income : colors.expense;
+                  const plus = t.type === 'income' || t.isRefund || (t.type === 'adjustment' && t.amount > 0);
+                  const color = transfer || t.type === 'adjustment' ? colors.transfer : plus ? colors.income : colors.expense;
                   const desc = [t.isRefund ? tr('Возврат') : '', t.person, t.note].filter(Boolean).join(' · ');
                   return (
                     <tr key={t.id} data-txid={t.id} className={'row' + (selected.has(t.id) ? ' sel' : '')}
@@ -336,7 +336,7 @@ export function DesktopTransactionsView() {
                       </td>
                       <td className="muted">{transfer ? `${accountName(t)} → ${accountName(t, true)}` : accountName(t)}</td>
                       <td className="num" style={{ color }}>
-                        {transfer ? '' : plus ? '+' : '−'}{formatAmount(t.amount, withSymbol(settings, t.currency))}
+                        {transfer ? '' : plus ? '+' : '−'}{formatAmount(Math.abs(t.amount), withSymbol(settings, t.currency))}
                       </td>
                     </tr>
                   );

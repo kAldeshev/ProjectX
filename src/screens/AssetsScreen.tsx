@@ -231,10 +231,10 @@ export function AssetsScreen() {
             )}
             <TouchableOpacity
               style={styles.menuItem}
-              onPress={() => { setMenuAccount(null); navigation.navigate('AddAccount'); }}
+              onPress={() => { const id = menuAccount?.id; setMenuAccount(null); navigation.navigate('AddAccount', { copyFrom: id }); }}
             >
-              <MaterialIcons name="add" size={20} color={colors.text} />
-              <Text style={styles.menuItemText}>{tr('Добавить')}</Text>
+              <MaterialIcons name="content-copy" size={20} color={colors.text} />
+              <Text style={styles.menuItemText}>{tr('Копировать счёт')}</Text>
             </TouchableOpacity>
             <View style={styles.menuSep} />
             <TouchableOpacity
