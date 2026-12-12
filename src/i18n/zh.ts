@@ -1,5 +1,6 @@
 // Chinese (Simplified) interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ZH: Record<string, string> = {
+  'перевёл 20000 с каспи на наличные': '从kaspi转20000到现金',
   'Будут удалены все операции ({count}), счета ({accounts}), бюджеты, свои категории и заметки — на этом устройстве и на синхронизированных.': '将删除所有交易（{count}）、账户（{accounts}）、预算、自定义类别和备注——包括本设备和已同步的设备。',
   'Совместные счета и их операции не удаляются.': '共享账户及其交易不会被删除。',
   'Корректировка остатка': '余额调整',

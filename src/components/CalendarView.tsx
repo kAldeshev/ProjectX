@@ -23,9 +23,11 @@ interface Props {
   selectedDay: Date | null;
   onSelectDay: (d: Date) => void;
   settings: AppSettings;
+  /** Shown on one account's page. */
+  accountId?: string;
 }
 
-export function CalendarView({ currentMonth, transactions, selectedDay, onSelectDay, settings }: Props) {
+export function CalendarView({ currentMonth, transactions, selectedDay, onSelectDay, settings, accountId }: Props) {
   const navigation = useNavigation<Nav>();
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -124,6 +126,7 @@ export function CalendarView({ currentMonth, transactions, selectedDay, onSelect
             <React.Fragment key={t.id}>
               <TransactionItem
                 transaction={t}
+                accountId={accountId}
                 onPress={() => navigation.navigate('EditTransaction', { transactionId: t.id })}
               />
               {i < selectedDayTransactions.length - 1 && <View style={styles.separator} />}

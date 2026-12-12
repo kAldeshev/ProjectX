@@ -11,8 +11,9 @@ import { sheetWidth } from '../theme/layout';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import {
   parseVoiceInput, parseVoiceInputWithAI, ParsedTransaction, findCategoryInText, findAccountInText, pickFromListWithAI,
-  aiOptionsFrom,
+  aiOptionsFrom, findTransferAccounts, splitNote,
 } from '../utils/voiceParser';
+import { convert } from '../utils/currency';
 import { getCategoryById, getExpenseCategories, getIncomeCategories } from '../data/categories';
 import { useAccountsStore } from '../store/useAccountsStore';
 import { useTransactionsStore } from '../store/useTransactionsStore';
@@ -37,10 +38,10 @@ interface Props {
 }
 
 /** What the sheet asks after the command when the voice did not settle it. */
-type AskField = 'category' | 'account';
+type AskField = 'category' | 'account' | 'toAccount';
 type ListenMode = 'command' | AskField;
-/** The parsed command plus the account it resolved to (null while unknown). */
-type Parsed = ParsedTransaction & { accountId: string | null };
+/** The parsed command plus the accounts it resolved to (null while unknown); `toAccountId` for a transfer. */
+type Parsed = ParsedTransaction & { accountId: string | null; toAccountId: string | null };
 
 const EXAMPLES = [
   'потратил 5000 еда наличными',
@@ -48,6 +49,7 @@ const EXAMPLES = [
   'получил зарплату 150000',
   'заплатил за интернет 5000 дом',
   '1200 кофе',
+  'перевёл 20000 с каспи на наличные',
   'бензин 3500 картой добавь в заметку заправка на Абая',
 ];
 
@@ -76,20 +78,31 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
 
   const accountNames = accounts.map(a => a.name);
   const categories = [...getExpenseCategories(), ...getIncomeCategories()].map(c => ({ id: c.id, name: c.name }));
-  const categoriesOf = (type: 'expense' | 'income') => type === 'income' ? getIncomeCategories() : getExpenseCategories();
+  const categoriesOf = (type: ParsedTransaction['type']) => type === 'income' ? getIncomeCategories() : getExpenseCategories();
 
   const hasAI = !!(settings.aiApiKey && settings.aiProvider && settings.aiModel);
   const aiOptions = () => aiOptionsFrom(settings)!;
 
   // The account said in the command; otherwise this screen's account, or the only one there is.
-  const resolveAccount = (hint: string | null): string | null => {
-    const said = hint ? findAccountInText(hint, accounts) : null;
+  const resolveAccount = (hint: string | null, text: string): string | null => {
+    // The hint may be just a kind («Банк»); the whole command can still name the account («каспи»).
+    const said = hint ? findAccountInText(hint, accounts) ?? findAccountInText(text, accounts) : null;
     if (said) return said;
     if (hint) return null;   // something was said but it is ambiguous: ask
     if (defaultAccountId && accounts.some(a => a.id === defaultAccountId)) return defaultAccountId;
     return accounts.length === 1 ? accounts[0].id : null;
   };
-  const withAccount = (p: ParsedTransaction): Parsed => ({ ...p, accountId: resolveAccount(p.accountHint) });
+  const withAccount = (p: ParsedTransaction, said: string): Parsed => {
+    const main = splitNote(said).main;
+    if (p.type !== 'transfer') return { ...p, accountId: resolveAccount(p.accountHint, main), toAccountId: null };
+    // A transfer: the account the money leaves and the one it goes to. On an account's page,
+    // that account is the one not named.
+    let { from, to } = findTransferAccounts(main, p.accountHint, p.toAccountHint, accounts);
+    const here = defaultAccountId && accounts.some(a => a.id === defaultAccountId) ? defaultAccountId : null;
+    if (here && !from && to !== here) from = here;
+    else if (here && !to && from !== here) to = here;
+    return { ...p, accountId: from, toAccountId: to };
+  };
 
   // When the category or the account was not said, the sheet asks for it and listens for the answer.
   // `listenMode` tells what the microphone is listening for right now.
@@ -150,6 +163,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
 
   const missingField = (p: Parsed | null): AskField | null => {
     if (!p?.amount) return null;
+    if (p.type === 'transfer') return !p.accountId ? 'account' : !p.toAccountId ? 'toAccount' : null;
     if (!p.categoryId) return 'category';
     if (!p.accountId) return 'account';
     return null;
@@ -170,7 +184,8 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
     setAskHeard('');
     const current = parsedRef.current;
     if (!current) return;
-    const next: Parsed = field === 'category' ? { ...current, categoryId: id } : { ...current, accountId: id };
+    const next: Parsed = field === 'category' ? { ...current, categoryId: id }
+      : field === 'toAccount' ? { ...current, toAccountId: id } : { ...current, accountId: id };
     parsedRef.current = next;
     setParsed(next);
     // Answered by voice: go straight on to the next question, if there is one.
@@ -180,7 +195,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   const handleAnswer = async (field: AskField, answer: string) => {
     const current = parsedRef.current;
     if (!current) return;
-    let id = field === 'category' ? findCategoryInText(answer, current.type) : findAccountInText(answer, accounts);
+    let id = field === 'category' ? findCategoryInText(answer, current.type === 'income' ? 'income' : 'expense') : findAccountInText(answer, accounts);
     if (!id && hasAI) {
       setAskBusy(true);
       try {
@@ -218,7 +233,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   }, [visible]);
 
   const runLocalParse = (val: string): Parsed => {
-    const result = withAccount(parseVoiceInput(val, { accountNames, customCategoryNames: customCategories.map(c => c.name) }));
+    const result = withAccount(parseVoiceInput(val, { accountNames, customCategoryNames: customCategories.map(c => c.name) }), val);
     setParsed(result);
     return result;
   };
@@ -240,12 +255,14 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
       const result = await parseVoiceInputWithAI(value, { ...aiOptions(), accountNames, categories });
       // Whatever the model left empty is filled from the local parse.
       const local = parseVoiceInput(value, { accountNames, customCategoryNames: customCategories.map(c => c.name) });
+      const same = result.type === local.type;
       const merged = withAccount({
         ...result,
         amount: result.amount ?? local.amount,
-        categoryId: result.categoryId ?? local.categoryId,
-        accountHint: result.accountHint ?? local.accountHint,
-      });
+        categoryId: result.type === 'transfer' ? null : result.categoryId ?? (same ? local.categoryId : null),
+        accountHint: result.accountHint ?? (same ? local.accountHint : null),
+        toAccountHint: result.toAccountHint ?? (same ? local.toAccountHint : null),
+      }, value);
       setParsed(merged);
       return merged;
     } catch (e: any) {
@@ -257,19 +274,28 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   };
 
   const handleSave = () => {
-    if (!parsed || !parsed.amount || !parsed.categoryId || !parsed.accountId) return;
+    if (!parsed || !parsed.amount || !parsed.accountId || missingField(parsed)) return;
+    const transfer = parsed.type === 'transfer';
+    // Amounts are in the account's currency; a transfer into another currency is converted by the rates.
+    const curOf = (id: string | null) => accounts.find(a => a.id === id)?.currency || settings.currency;
+    const accCur = curOf(parsed.accountId);
+    const toCur = transfer ? curOf(parsed.toAccountId) : accCur;
     haptic.success();
     addTransaction({
       type: parsed.type,
       amount: parsed.amount,
-      categoryId: parsed.categoryId,
+      categoryId: transfer ? '' : parsed.categoryId!,
       accountId: parsed.accountId,
+      ...(transfer ? { toAccountId: parsed.toAccountId! } : {}),
+      currency: accCur !== settings.currency ? accCur : undefined,
+      toAmount: toCur !== accCur ? convert(parsed.amount, accCur, toCur) : undefined,
       date: parsed.date,
       note: parsed.note,
       detail: '',
       tags: [],
+      recurring: 'none',
       createdAt: new Date().toISOString(),
-    } as any);
+    });
     onClose();
     setText('');
     setParsed(null);
@@ -284,6 +310,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
         amount: parsed.amount ?? undefined,
         categoryId: parsed.categoryId ?? undefined,
         accountId: parsed.accountId ?? defaultAccountId,
+        toAccountId: parsed.toAccountId ?? undefined,
         date: parsed.date,
         note: parsed.note,
       },
@@ -292,6 +319,9 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
 
   const cat = parsed?.categoryId ? getCategoryById(parsed.categoryId) : null;
   const account = parsed?.accountId ? accounts.find(a => a.id === parsed.accountId) ?? null : null;
+  const toAccount = parsed?.toAccountId ? accounts.find(a => a.id === parsed.toAccountId) ?? null : null;
+  const isTransfer = parsed?.type === 'transfer';
+  const typeColor = isTransfer ? colors.transfer : parsed?.type === 'income' ? colors.income : colors.expense;
   const asking = missingField(parsed);
   const canSave = !!(parsed && parsed.amount && parsed.amount > 0 && !asking);
   const listeningForAnswer = listening && listenMode !== 'command' && listenMode === asking;
@@ -392,15 +422,15 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
                 </Text>
                 <View style={styles.previewRow}>
                   <Text style={styles.previewLabel}>{tr('Тип')}</Text>
-                  <View style={[styles.typeBadge, { backgroundColor: parsed.type === 'expense' ? colors.expense + '22' : colors.income + '22' }]}>
-                    <Text style={[styles.typeBadgeText, { color: parsed.type === 'expense' ? colors.expense : colors.income }]}>
-                      {parsed.type === 'expense' ? tr('Расход') : tr('Доход')}
+                  <View style={[styles.typeBadge, { backgroundColor: typeColor + '22' }]}>
+                    <Text style={[styles.typeBadgeText, { color: typeColor }]}>
+                      {isTransfer ? tr('Перевод') : parsed.type === 'expense' ? tr('Расход') : tr('Доход')}
                     </Text>
                   </View>
                 </View>
                 <View style={styles.previewRow}>
                   <Text style={styles.previewLabel}>{tr('Сумма')}</Text>
-                  <Text style={[styles.previewValue, { color: parsed.type === 'expense' ? colors.expense : colors.income, fontWeight: '700' }]}>
+                  <Text style={[styles.previewValue, { color: typeColor, fontWeight: '700' }]}>
                     {formatAmount(parsed.amount, settings)}
                   </Text>
                 </View>
@@ -415,8 +445,14 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
                 )}
                 {account && (
                   <View style={styles.previewRow}>
-                    <Text style={styles.previewLabel}>{tr('Счёт')}</Text>
+                    <Text style={styles.previewLabel}>{isTransfer ? tr('Со счета') : tr('Счёт')}</Text>
                     <Text style={styles.previewValue}>{account.name}</Text>
+                  </View>
+                )}
+                {toAccount && (
+                  <View style={styles.previewRow}>
+                    <Text style={styles.previewLabel}>{tr('На счет')}</Text>
+                    <Text style={styles.previewValue}>{toAccount.name}</Text>
                   </View>
                 )}
                 <View style={styles.previewRow}>
@@ -437,7 +473,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
                 <View style={styles.askHeader}>
                   <MaterialIcons name="help-outline" size={20} color={colors.primary} />
                   <Text style={styles.askTitle}>
-                    {asking === 'category' ? tr('К какой категории отнести?') : tr('С какого счёта?')}
+                    {asking === 'category' ? tr('К какой категории отнести?') : asking === 'toAccount' ? tr('На какой счёт?') : tr('С какого счёта?')}
                   </Text>
                   {ASK_BY_VOICE && SPEECH_SUPPORTED && (
                     <TouchableOpacity
@@ -463,8 +499,8 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
                         <Text style={styles.askChipText}>{c.parentId ? `${getCategoryById(c.parentId)?.name ?? ''} › ${c.name}` : c.name}</Text>
                       </TouchableOpacity>
                     ))
-                    : accounts.map(a => (
-                      <TouchableOpacity key={a.id} style={styles.askChip} onPress={() => { dictation.abort(); choose('account', a.id, false); }}>
+                    : accounts.filter(a => asking === 'account' ? a.id !== parsed.toAccountId : a.id !== parsed.accountId).map(a => (
+                      <TouchableOpacity key={a.id} style={styles.askChip} onPress={() => { dictation.abort(); choose(asking, a.id, false); }}>
                         <View style={[styles.catDot, { backgroundColor: a.color }]} />
                         <Text style={styles.askChipText}>{a.name}</Text>
                       </TouchableOpacity>

@@ -1,5 +1,6 @@
 // German texts by their Russian originals (see ./index.ts).
 export const DE: Record<string, string> = {
+  'перевёл 20000 с каспи на наличные': '20000 von kaspi auf bargeld überwiesen',
   'Будут удалены все операции ({count}), счета ({accounts}), бюджеты, свои категории и заметки — на этом устройстве и на синхронизированных.': 'Alle Buchungen ({count}), Konten ({accounts}), Budgets, eigenen Kategorien und Notizen werden gelöscht — auf diesem und auf synchronisierten Geräten.',
   'Совместные счета и их операции не удаляются.': 'Gemeinsame Konten und ihre Buchungen werden nicht gelöscht.',
   'Корректировка остатка': 'Saldokorrektur',

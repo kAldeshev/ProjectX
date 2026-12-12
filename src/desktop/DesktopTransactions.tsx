@@ -168,7 +168,7 @@ export function DesktopTransactionsView() {
 
   const openForm = (t: Transaction) => navigation.navigate('EditTransaction', { transactionId: t.id });
   const copyOf = (t: Transaction) => navigation.navigate('AddTransaction', {
-    prefill: { type: t.type, amount: t.amount, categoryId: t.categoryId, accountId: t.accountId, note: t.note, isCopy: true },
+    prefill: { type: t.type, amount: t.amount, categoryId: t.categoryId, accountId: t.accountId, toAccountId: t.toAccountId, note: t.note, isCopy: true },
   });
 
   // ── keyboard ──
@@ -314,8 +314,14 @@ export function DesktopTransactionsView() {
                   const cat = getCategoryById(t.categoryId);
                   const parent = cat?.parentId ? getCategoryById(cat.parentId) : undefined;
                   const transfer = t.type === 'transfer';
-                  const plus = t.type === 'income' || t.isRefund || (t.type === 'adjustment' && t.amount > 0);
-                  const color = transfer || t.type === 'adjustment' ? colors.transfer : plus ? colors.income : colors.expense;
+                  // With one account picked, a transfer is money coming into it (blue, plus) or going out (red, minus).
+                  const way = transfer && accountId && t.accountId !== t.toAccountId
+                    ? (t.toAccountId === accountId ? 'in' : t.accountId === accountId ? 'out' : null) : null;
+                  const plus = way === 'in' || (!way && (t.type === 'income' || t.isRefund || (t.type === 'adjustment' && t.amount > 0)));
+                  const color = way ? (way === 'in' ? colors.income : colors.expense)
+                    : transfer || t.type === 'adjustment' ? colors.transfer : plus ? colors.income : colors.expense;
+                  const shownAmount = way === 'in' ? t.toAmount ?? t.amount : t.amount;
+                  const shownCurrency = way === 'in' ? accounts.find(a => a.id === accountId)?.currency : t.currency;
                   const desc = [t.isRefund ? tr('Возврат') : '', t.person, t.note].filter(Boolean).join(' · ');
                   return (
                     <tr key={t.id} data-txid={t.id} className={'row' + (selected.has(t.id) ? ' sel' : '')}
@@ -336,7 +342,7 @@ export function DesktopTransactionsView() {
                       </td>
                       <td className="muted">{transfer ? `${accountName(t)} → ${accountName(t, true)}` : accountName(t)}</td>
                       <td className="num" style={{ color }}>
-                        {transfer ? '' : plus ? '+' : '−'}{formatAmount(Math.abs(t.amount), withSymbol(settings, t.currency))}
+                        {transfer && !way ? '' : plus ? '+' : '−'}{formatAmount(Math.abs(shownAmount), withSymbol(settings, shownCurrency))}
                       </td>
                     </tr>
                   );

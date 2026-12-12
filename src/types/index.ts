@@ -212,7 +212,7 @@ export type RootStackParamList = {
   Main: undefined;
   AddTransaction: {
     type?: TransactionType; accountId?: string;
-    prefill?: { type?: TransactionType; amount?: number; categoryId?: string; accountId?: string; date?: string; note?: string; isCopy?: boolean; isRefund?: boolean; refundOf?: string };
+    prefill?: { type?: TransactionType; amount?: number; categoryId?: string; accountId?: string; toAccountId?: string; date?: string; note?: string; isCopy?: boolean; isRefund?: boolean; refundOf?: string };
   } | undefined;
   EditTransaction: { transactionId: string };
   /** copyFrom: an account whose settings fill the new one. */

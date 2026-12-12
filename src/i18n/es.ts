@@ -1,5 +1,6 @@
 // Spanish interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ES: Record<string, string> = {
+  'перевёл 20000 с каспи на наличные': 'pasé 20000 de kaspi a efectivo',
   'Будут удалены все операции ({count}), счета ({accounts}), бюджеты, свои категории и заметки — на этом устройстве и на синхронизированных.': 'Se eliminarán todas las operaciones ({count}), cuentas ({accounts}), presupuestos, tus categorías y notas, en este dispositivo y en los sincronizados.',
   'Совместные счета и их операции не удаляются.': 'Las cuentas compartidas y sus operaciones no se eliminan.',
   'Корректировка остатка': 'Ajuste de saldo',

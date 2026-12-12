@@ -17,7 +17,7 @@ import { useAccountsStore } from '../store/useAccountsStore';
 import { TransactionItem } from '../components/TransactionItem';
 import { CalendarView } from '../components/CalendarView';
 import { getCategoryById, isIncomeCategory } from '../data/categories';
-import { knownPeople } from '../utils/debts';
+import { knownPeople, effectOn } from '../utils/debts';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { fontSize, spacing, radius, type as T, shadow } from '../theme';
 import { PressableScale } from '../components/ui/PressableScale';
@@ -348,6 +348,7 @@ export function TransactionsScreen() {
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
             settings={settings}
+            accountId={accountId}
           />
         </View>
       ) : activeTab === 'month' ? (
@@ -392,12 +393,13 @@ export function TransactionsScreen() {
               sections={groupByDate(searchResults).map(g => ({ title: g.label, date: g.date, data: g.items }))}
               keyExtractor={item => item.id}
               renderSectionHeader={({ section }) => (
-                <DayHeader section={section} transactions={section.data} settings={settings} />
+                <DayHeader section={section} transactions={section.data} settings={settings} accountId={accountId} currency={account?.currency} />
               )}
               renderItem={({ item, index, section }) => (
                 <View style={[styles.groupRow, index === 0 && styles.groupFirst, index === section.data.length - 1 && styles.groupLast]}>
                   <TransactionItem
                     transaction={item}
+                    accountId={accountId}
                     onPress={() => navigation.navigate('EditTransaction', { transactionId: item.id })}
                   />
                   {index < section.data.length - 1 && <View style={styles.separator} />}
@@ -421,12 +423,13 @@ export function TransactionsScreen() {
             sections={sections}
             keyExtractor={item => item.id}
             renderSectionHeader={({ section }) => (
-              <DayHeader section={section} transactions={section.data} settings={settings} />
+              <DayHeader section={section} transactions={section.data} settings={settings} accountId={accountId} currency={account?.currency} />
             )}
             renderItem={({ item, index, section }) => (
               <View style={[styles.groupRow, index === 0 && styles.groupFirst, index === section.data.length - 1 && styles.groupLast]}>
                 <TransactionItem
                   transaction={item}
+                  accountId={accountId}
                   onPress={() => navigation.navigate('EditTransaction', { transactionId: item.id })}
                 />
                 {index < section.data.length - 1 && <View style={styles.separator} />}
@@ -607,12 +610,14 @@ export function TransactionsScreen() {
   );
 }
 
-// Day section header showing date + daily totals
-function DayHeader({ section, transactions, settings }: { section: any; transactions: Transaction[]; settings: any }) {
+// Day section header: the date and what the day came to, with a sign.
+function DayHeader({ section, transactions, settings, accountId, currency }: { section: any; transactions: Transaction[]; settings: any; accountId?: string; currency?: string }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const income = transactions.filter(t => t.type === 'income').reduce((s, t) => s + signedAmount(t), 0);
-  const expense = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + signedAmount(t), 0);
+  // On an account's page: everything that moved its money, transfers in and out included, in its
+  // currency. On the tab: income minus expense, since a transfer between own accounts nets out.
+  const net = Math.round(transactions.reduce((s, t) => s + (accountId ? effectOn(t, accountId)
+    : t.type === 'income' ? signedAmount(t) : t.type === 'expense' ? -signedAmount(t) : 0), 0) * 100) / 100;
   const d = parseISO(section.date);
   const dayNum = formatDayNum(d);
   const weekday = formatWeekday(d).toUpperCase();
@@ -627,14 +632,9 @@ function DayHeader({ section, transactions, settings }: { section: any; transact
         <Text style={styles.dayDateText}>{format(d, 'MM.yyyy')}</Text>
       </View>
       <View style={styles.dayTotals}>
-        {income > 0 && (
-          <Text style={[styles.dayTotal, { color: colors.income }]}>
-            {formatAmount(income, settings)}
-          </Text>
-        )}
-        {expense > 0 && (
-          <Text style={[styles.dayTotal, { color: colors.expense }]}>
-            {formatAmount(expense, settings)}
+        {net !== 0 && (
+          <Text style={[styles.dayTotal, { color: net > 0 ? colors.income : colors.expense }]}>
+            {net > 0 ? '+' : '-'}{formatAmount(Math.abs(net), accountId ? withSymbol(settings, currency) : settings)}
           </Text>
         )}
       </View>

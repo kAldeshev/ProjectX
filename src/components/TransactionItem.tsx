@@ -17,9 +17,11 @@ import { tr } from '../i18n';
 interface Props {
   transaction: Transaction;
   onPress: () => void;
+  /** The account whose page lists the operation: its transfers show as money in or out. */
+  accountId?: string;
 }
 
-export function TransactionItem({ transaction, onPress }: Props) {
+export function TransactionItem({ transaction, onPress, accountId }: Props) {
   const settings = useSettingsStore(s => s.settings);
   const colors = useColors();
   // Text sizes follow the text-size setting by themselves (AppText); the icon and row height follow too.
@@ -35,8 +37,17 @@ export function TransactionItem({ transaction, onPress }: Props) {
   const isRefund = !!transaction.isRefund;
   // A balance correction outside the totals: neutral colour, its own sign.
   const isAdjustment = transaction.type === 'adjustment';
-  const amtColor = isTransfer || isAdjustment ? colors.transfer : isIncome || isRefund ? colors.income : colors.expense;
-  const prefix = isTransfer ? '' : isAdjustment ? (transaction.amount > 0 ? '+' : '-') : isIncome || isRefund ? '+' : '-';
+  // On an account's page a transfer is money coming in (blue, plus) or going out (red, minus).
+  const incoming = isTransfer && !!accountId && transaction.toAccountId === accountId && transaction.accountId !== accountId;
+  const outgoing = isTransfer && !!accountId && transaction.accountId === accountId && transaction.toAccountId !== accountId;
+  const amtColor = incoming ? colors.income : outgoing ? colors.expense
+    : isTransfer || isAdjustment ? colors.transfer : isIncome || isRefund ? colors.income : colors.expense;
+  const prefix = incoming ? '+' : outgoing ? '-'
+    : isTransfer ? '' : isAdjustment ? (transaction.amount > 0 ? '+' : '-') : isIncome || isRefund ? '+' : '-';
+  // Money coming in is shown as the receiving account got it, in its currency.
+  const shown = incoming
+    ? { amount: transaction.toAmount ?? transaction.amount, currency: accounts.find(a => a.id === accountId)?.currency }
+    : { amount: transaction.amount, currency: transaction.currency };
 
   const parentCat = category?.parentId ? getCategoryById(category.parentId) : undefined;
 
@@ -80,7 +91,7 @@ export function TransactionItem({ transaction, onPress }: Props) {
 
       <View style={styles.right}>
         <Text style={[styles.amount, { color: amtColor }]}>
-          {prefix}{formatAmount(Math.abs(transaction.amount), withSymbol(settings, transaction.currency))}
+          {prefix}{formatAmount(Math.abs(shown.amount), withSymbol(settings, shown.currency))}
         </Text>
         {transaction.photoUri ? (
           <MaterialIcons name="photo-camera" size={12} color={colors.textTertiary} />

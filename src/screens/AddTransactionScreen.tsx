@@ -145,7 +145,7 @@ function TransactionForm() {
   const [amount, setAmount] = useState(existingTx ? existingTx.amount.toString() : (prefill?.amount ? prefill.amount.toString() : ''));
   const [categoryId, setCategoryId] = useState(existingTx?.categoryId ?? prefill?.categoryId ?? '');
   const [accountId, setAccountId] = useState(existingTx?.accountId ?? prefill?.accountId ?? params.accountId ?? accounts[0]?.id ?? '');
-  const [toAccountId, setToAccountId] = useState(existingTx?.toAccountId ?? '');
+  const [toAccountId, setToAccountId] = useState(existingTx?.toAccountId ?? prefill?.toAccountId ?? '');
   const [note, setNote] = useState(existingTx?.note ?? prefill?.note ?? '');
 
   // While the user has not picked a category by hand, the note suggests one from what they
@@ -387,7 +387,10 @@ function TransactionForm() {
     }
 
     haptic.success();
-    navigation.goBack();
+    // A copy made from an open operation goes back to the list, not to the operation it copied.
+    const routes = navigation.getState().routes;
+    if (isCopy && routes[routes.length - 2]?.name === 'EditTransaction') navigation.pop(2);
+    else navigation.goBack();
   };
 
   const handleDelete = () => {
@@ -412,13 +415,13 @@ function TransactionForm() {
         {
           text: tr('Дата оригинала'),
           onPress: () => navigation.navigate('AddTransaction', {
-            prefill: { type, amount: copyAmount, categoryId, accountId, note, date: existingTx?.date, isCopy: true },
+            prefill: { type, amount: copyAmount, categoryId, accountId, toAccountId: toAccountId || undefined, note, date: existingTx?.date, isCopy: true },
           }),
         },
         {
           text: tr('Текущая дата'),
           onPress: () => navigation.navigate('AddTransaction', {
-            prefill: { type, amount: copyAmount, categoryId, accountId, note, isCopy: true },
+            prefill: { type, amount: copyAmount, categoryId, accountId, toAccountId: toAccountId || undefined, note, isCopy: true },
           }),
         },
         { text: tr('Отмена'), style: 'cancel' },

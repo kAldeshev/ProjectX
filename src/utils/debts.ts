@@ -16,7 +16,8 @@ export function isDebtAccount(a?: Account | null): boolean {
 }
 
 /** How the operation changes the balance of the account `accountId`. */
-function effectOn(t: Transaction, accountId: string): number {
+/** How an operation moves one account's balance, in that account's currency (a transfer counts in or out). */
+export function effectOn(t: Transaction, accountId: string): number {
   if (t.type === 'transfer') {
     if (t.accountId === accountId) return -t.amount;
     if (t.toAccountId === accountId) return t.toAmount ?? t.amount;

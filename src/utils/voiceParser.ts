@@ -5,9 +5,12 @@ import { Platform } from 'react-native';
 
 export interface ParsedTransaction {
   amount: number | null;
-  type: 'expense' | 'income';
+  type: 'expense' | 'income' | 'transfer';
   categoryId: string | null;
+  /** The account the text names; for a transfer, the words after «с» / «из» (where the money leaves). */
   accountHint: string | null;
+  /** A transfer only: the words after «на» / «в», where the money goes. */
+  toAccountHint: string | null;
   date: string;
   note: string;
   confidence: number;
@@ -55,10 +58,19 @@ function parseAmount(text: string): number | null {
   return null;
 }
 
-function parseType(text: string): 'expense' | 'income' {
+// Money moved between the user's own accounts: «перевёл с каспи на депозит», «перекинул на карту»,
+// «снял наличные с карты», «пополнил депозит». «Мне перевели» and «перевод от мамы» are income.
+const TRANSFER_WORDS = [
+  /(?:^|[^а-яё])(?:перевод(?!\s+от\s)|перев[её]л(?!и)|перевела|перевести|переведи|перекинул|перекинула|перекинуть|перекинь|перебросил|перебросила|переложил|переложила)/,
+  /(?:^|[^а-яё])(?:снял|сняла|снять|сними|обналичил|обналичила)[а-яё]*\s.*(?:налич|банкомат|с\s+карт|со\s+сч[её]т)/,
+  /(?:^|[^а-яё])пополнил[аи]?\s+(?:депозит|вклад|сч[её]т|карт|копилк|накоплен|кошел)/,
+];
+
+function parseType(text: string): 'expense' | 'income' | 'transfer' {
   const lower = text.toLowerCase();
+  if (TRANSFER_WORDS.some(re => re.test(lower))) return 'transfer';
   const incomeWords = ['получил', 'получила', 'заработал', 'заработала', 'доход', 'зарплата', 'зарплату',
-    'пришло', 'поступило', 'перевели', 'заплатили', 'дали', 'вернули',
+    'пришло', 'пришел', 'пришёл', 'поступило', 'поступил', 'перевели', 'перевод от', 'заплатили', 'дали', 'вернули',
     'возврат', 'кэшбэк', 'cashback', 'приход', 'прибыль', 'премия'];
   for (const w of incomeWords) {
     if (lower.includes(w)) return 'income';
@@ -90,10 +102,10 @@ const CATEGORY_KEYWORDS: Array<[string[], string]> = [
 ];
 
 const ACCOUNT_KEYWORDS: Array<[string[], string]> = [
-  [['наличные', 'наличку', 'наличными', 'нал', 'кэш', 'cash', 'карман'], 'Наличные'],
-  [['карта', 'картой', 'карту', 'карточка', 'банк', 'kaspi', 'каспи', 'halyk', 'халык', 'jusan', 'жусан', 'forte', 'форте',
-    'безнал', 'перевод', 'alfa', 'альфа', 'bcc', 'цеснабанк'], 'Банк'],
-  [['депозит', 'вклад', 'сбережения', 'накопления'], 'Депозит'],
+  [['наличные', 'наличку', 'наличными', 'наличных', 'налички', 'нал', 'кэш', 'cash', 'карман', 'кошелек', 'кошелёк', 'кошелька'], 'Наличные'],
+  [['карта', 'картой', 'карту', 'карты', 'карте', 'карточка', 'карточки', 'банк', 'kaspi', 'каспи', 'halyk', 'халык', 'jusan', 'жусан', 'forte', 'форте',
+    'безнал', 'alfa', 'альфа', 'bcc', 'цеснабанк'], 'Банк'],
+  [['депозит', 'депозита', 'депозите', 'вклад', 'вклада', 'вкладе', 'сбережения', 'накопления'], 'Депозит'],
   [['кредит', 'кредитная', 'долг', 'кредитка'], 'Кредит'],
 ];
 
@@ -127,6 +139,26 @@ export function findCategoryInText(text: string, type: 'expense' | 'income'): st
   return null;
 }
 
+// Banks are said in Russian but accounts are often named in Latin letters (and the other way round):
+// both sides are compared with the bank names written the same way, so «с каспи» finds «Kaspi Gold».
+const BANK_SPELLINGS: Array<[RegExp, string]> = [
+  [/каспи[а-яё]*/g, 'kaspi'], [/халык[а-яё]*/g, 'halyk'], [/жусан[а-яё]*/g, 'jusan'], [/форте[а-яё]*/g, 'forte'],
+  [/альф[аеуы]?(?![а-яё])/g, 'alfa'], [/фридом[а-яё]*/g, 'freedom'], [/сбер[а-яё]*/g, 'sber'], [/бцк(?![а-яё])/g, 'bcc'],
+  [/тинькоф+[а-яё]*/g, 'tinkoff'], [/евразийск[а-яё]*/g, 'eurasian'], [/хоум\s*кредит[а-яё]*/g, 'home credit'],
+];
+function bankNorm(s: string): string {
+  return BANK_SPELLINGS.reduce((x, [re, latin]) => x.replace(re, latin), s.toLowerCase());
+}
+
+/** Where the text says the first word of a name of several words («каспи» for «Kaspi Gold»), or -1. */
+function firstWordAt(lower: string, name: string): number {
+  const first = name.trim().split(/\s+/);
+  if (first.length < 2 || first[0].length < 4) return -1;
+  const stem = first[0].length > 4 ? first[0].slice(0, first[0].length - 2) : first[0];
+  const m = new RegExp(`(?:^|[^а-яёa-z0-9])(${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`).exec(lower);
+  return m ? m.index + m[0].length - m[1].length : -1;
+}
+
 const ACCOUNT_TYPE_BY_HINT: Record<string, string> = { 'Наличные': 'cash', 'Банк': 'card', 'Депозит': 'savings', 'Кредит': 'loan' };
 
 /**
@@ -134,15 +166,65 @@ const ACCOUNT_TYPE_BY_HINT: Record<string, string> = { 'Наличные': 'cash
  * exactly one account is of that kind. Null when it is unclear, so the user can be asked.
  */
 export function findAccountInText(text: string, accounts: { id: string; name: string; type: string }[]): string | null {
-  const lower = text.toLowerCase();
-  const byName = [...accounts].sort((x, y) => y.name.length - x.name.length).find(a => namesCategory(lower, a.name));
+  const lower = bankNorm(text);
+  const byName = [...accounts].sort((x, y) => y.name.length - x.name.length).find(a => namesCategory(lower, bankNorm(a.name)));
   if (byName) return byName.id;
+  // Only the first word of a longer name, when it points to one account.
+  const loose = accounts.filter(a => firstWordAt(lower, bankNorm(a.name)) >= 0);
+  if (loose.length === 1) return loose[0].id;
   for (const [keywords, hint] of ACCOUNT_KEYWORDS) {
     if (!keywords.some(kw => lower.split(/[^а-яёa-z0-9]+/).includes(kw) || lower === hint.toLowerCase())) continue;
     const ofKind = accounts.filter(a => a.type === ACCOUNT_TYPE_BY_HINT[hint]);
     return ofKind.length === 1 ? ofKind[0].id : null;
   }
   return null;
+}
+
+/** The accounts the text names by their own names, in the order they are said. */
+function accountsInOrder(text: string, accounts: { id: string; name: string }[]): string[] {
+  const lower = bankNorm(text);
+  const words: { w: string; at: number }[] = [];
+  const re = /[а-яёa-z0-9]+/g;
+  for (let m = re.exec(lower); m; m = re.exec(lower)) words.push({ w: m[0], at: m.index });
+  const found = accounts.map(a => {
+    const n = bankNorm(a.name).trim();
+    let at = n ? lower.indexOf(n) : -1;
+    if (at < 0 && n && !/\s/.test(n)) {
+      const stem = n.length > 4 ? n.slice(0, n.length - 2) : n;
+      at = words.find(x => x.w.startsWith(stem))?.at ?? -1;
+    }
+    if (at < 0) at = firstWordAt(lower, n);
+    return { id: a.id, at, len: n.length };
+  }).filter(x => x.at >= 0).sort((x, y) => x.at - y.at || y.len - x.len);
+  // «Kaspi Gold» and «Kaspi» found at the same place: the longer name is the one said.
+  return found.filter((x, i) => i === 0 || x.at !== found[i - 1].at).map(x => x.id);
+}
+
+/**
+ * The two accounts of a spoken transfer: from the words after «с» / «из» and «на» / «в»;
+ * failing that, the accounts in the order they are named, the first giving and the second getting.
+ */
+export function findTransferAccounts(
+  text: string, fromHint: string | null, toHint: string | null, accounts: { id: string; name: string; type: string }[],
+): { from: string | null; to: string | null } {
+  let from = fromHint ? findAccountInText(fromHint, accounts) : null;
+  let to = toHint ? findAccountInText(toHint, accounts) : null;
+  if (from && from === to) to = null;
+  const named = accountsInOrder(text, accounts);
+  if (!from) from = named.find(id => id !== to) ?? null;
+  if (!to) to = named.find(id => id !== from) ?? null;
+  return { from, to };
+}
+
+/** Where a transfer goes from and to, as said: «с каспи на депозит», «из кошелька в банк». */
+function splitTransfer(text: string): { from: string | null; to: string | null } {
+  const lower = ` ${text.toLowerCase().replace(/[,.!?;:]/g, ' ')} `;
+  const from = lower.match(/\s(?:с|со|из|изо)\s+(.+?)(?=\s(?:на|в|во)\s|$)/)?.[1].trim() || null;
+  let to = lower.match(/\s(?:на|в|во)\s+(.+?)(?=\s(?:с|со|из|изо)\s|$)/)?.[1].trim() || null;
+  // «Снял с карты» puts the money in cash; «пополнил депозит» names the account it goes to.
+  if (!to && /(?:снял|сняла|снять|сними|обналич)/.test(lower)) to = 'наличные';
+  if (!to) to = lower.match(/пополнил[аи]?\s+(\S+)/)?.[1] ?? null;
+  return { from, to };
 }
 
 function parseCategoryId(text: string, type: 'expense' | 'income', _customCategoryNames: string[] = []): string | null {
@@ -206,23 +288,26 @@ export function parseVoiceInput(
   options: { accountNames?: string[]; customCategoryNames?: string[] } = {}
 ): ParsedTransaction {
   if (!text.trim()) {
-    return { amount: null, type: 'expense', categoryId: null, accountHint: null,
+    return { amount: null, type: 'expense', categoryId: null, accountHint: null, toAccountHint: null,
       date: format(new Date(), 'yyyy-MM-dd'), note: '', confidence: 0 };
   }
   const { main, note } = splitNote(text);
   const amount = parseAmount(main);
   const type = parseType(main);
-  const categoryId = parseCategoryId(main, type, options.customCategoryNames ?? []);
-  const accountHint = parseAccountHint(main, options.accountNames ?? []);
   const date = parseDate(main);
+  // A transfer has no category, only the two accounts.
+  const transfer = type === 'transfer' ? splitTransfer(main) : null;
+  const categoryId = type === 'transfer' ? null : parseCategoryId(main, type, options.customCategoryNames ?? []);
+  const accountHint = transfer ? transfer.from : parseAccountHint(main, options.accountNames ?? []);
+  const toAccountHint = transfer ? transfer.to : null;
 
   let confidence = 0;
   if (amount !== null && amount > 0) confidence += 0.5;
-  if (categoryId) confidence += 0.3;
+  if (categoryId || (transfer && transfer.from && transfer.to)) confidence += 0.3;
   if (accountHint) confidence += 0.1;
   if (date !== format(new Date(), 'yyyy-MM-dd')) confidence += 0.1;
 
-  return { amount, type, categoryId, accountHint, date, note, confidence };
+  return { amount, type, categoryId, accountHint, toAccountHint, date, note, confidence };
 }
 
 export interface AIOptions {
@@ -377,8 +462,11 @@ export async function parseVoiceInputWithAI(
 ${NOTE_RULES}
 
 Ответь только JSON-объектом без пояснений, в таком виде:
-{"amount": число или null, "type": "expense" или "income", "category": название категории или null, "account": название счёта или null, "date": "YYYY-MM-DD", "note": исправленная заметка или ""}
+{"amount": число или null, "type": "expense", "income" или "transfer", "category": название категории или null, "account": название счёта или null, "toAccount": название счёта или null, "date": "YYYY-MM-DD", "note": исправленная заметка или ""}
 Названия категории и счёта пиши точно так, как они даны в списках выше. Если подходящих нет, ставь null.
+"transfer" — перевод между счетами пользователя: «перевёл с Каспи на депозит», «перекинул 5000 на карту», «снял наличные с карты», «пополнил депозит».
+Для перевода "account" — счёт, с которого деньги ушли, "toAccount" — счёт, на который пришли, "category" — null. Снятие наличных — перевод на счёт наличных.
+«Мне перевели», «перевод от Ивана», «пришёл перевод» — это доход ("income"), а не перевод. Для дохода и расхода "toAccount" — null.
 Категорию указывай, только если она названа или однозначно следует из сказанного (например, «бензин» — транспорт, «аптека» — здоровье).
 Если категория не названа и по смыслу неясна, обязательно ставь null: пользователя спросят отдельно. Не угадывай.`;
 
@@ -400,9 +488,10 @@ ${NOTE_RULES}
 
   return {
     amount: typeof parsed.amount === 'number' && parsed.amount > 0 ? parsed.amount : null,
-    type: parsed.type === 'income' ? 'income' : 'expense',
-    categoryId: byName(parsed.category),
+    type: parsed.type === 'income' || parsed.type === 'transfer' ? parsed.type : 'expense',
+    categoryId: parsed.type === 'transfer' ? null : byName(parsed.category),
     accountHint: typeof parsed.account === 'string' ? parsed.account : null,
+    toAccountHint: parsed.type === 'transfer' && typeof parsed.toAccount === 'string' ? parsed.toAccount : null,
     date,
     note: cleanNote,
     confidence: 0.9,
