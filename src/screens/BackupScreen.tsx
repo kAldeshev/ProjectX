@@ -199,14 +199,16 @@ export function BackupScreen() {
               </View>
             )}
 
-            {Platform.OS === 'android' && b.enabled && (
+            {Platform.OS === 'android' && (
               <Group
-                footer={folderError ?? tr('Каждая копия также сохраняется файлом в выбранную папку телефона: «Загрузки», карта памяти или Google Диск через его приложение. Восстановить такую копию можно через «Восстановить из файла».')}
+                footer={folderError ?? (b.folderUri
+                  ? tr('Копии сохраняются в эту папку. Её видно в «Файлах» телефона, и копии останутся, даже если удалить приложение.')
+                  : tr('Копии хранятся в памяти приложения и удалятся вместе с ним. Выберите папку, например «Загрузки» или карту памяти, чтобы они хранились там.'))}
                 colors={colors}
               >
-                <Row icon="folder" tint="#0A84FF" label={tr('Дополнительная папка')} value={b.folderName ?? tr('Не выбрана')} onPress={chooseFolder} colors={colors} last={!b.folderUri} />
+                <Row icon="folder" tint="#0A84FF" label={tr('Папка для копий')} value={b.folderName ?? tr('Память приложения')} onPress={chooseFolder} colors={colors} last={!b.folderUri} />
                 {b.folderUri && (
-                  <Row icon="folder-off" tint="#8E8E93" label={tr('Не сохранять в папку')} onPress={() => save({ folderUri: undefined, folderName: undefined })} colors={colors} last />
+                  <Row icon="phone-android" tint="#8E8E93" label={tr('Хранить в памяти приложения')} onPress={() => save({ folderUri: undefined, folderName: undefined })} colors={colors} last />
                 )}
               </Group>
             )}

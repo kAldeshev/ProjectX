@@ -146,6 +146,8 @@ export interface AppSettings {
   voiceInputEnabled?: boolean;
   /** The favourites star (ready-made operations) on the Операции tab (on unless turned off). */
   favoritesEnabled?: boolean;
+  /** Add buttons on «Операции»: each on its own (default) or all behind one «+». */
+  inputButtonsMode?: 'separate' | 'menu';
   /** After an operation is added, changed or deleted, offer to undo it for a few seconds. */
   undoEnabled?: boolean;
   /** Ask for the PIN when the app opens (the PIN itself is kept apart, on this device only). */

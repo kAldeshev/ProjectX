@@ -175,17 +175,33 @@ function entryOf(file: any): BackupEntry | null {
   return { name: file.name, uri: file.uri, date, size: file.size ?? 0, auto: !m[7] };
 }
 
-/** Copies on this device, newest first. */
+/** The folder the user chose for copies (Android), or null for the app's own storage. */
+function chosenDir(s: BackupSettings = backupSettings()) {
+  if (!s.folderUri || Platform.OS !== 'android') return null;
+  const { Directory } = require('expo-file-system');
+  return new Directory(s.folderUri);
+}
+
+// A file in a chosen folder may come back without its extension.
+const entryOfAny = (f: any): BackupEntry | null =>
+  entryOf({ name: f.name?.endsWith('.json') ? f.name : `${f.name}.json`, uri: f.uri, size: f.size });
+
+/** Copies on this device, newest first: in the chosen folder and in the app's own storage. */
 export function listBackups(): BackupEntry[] {
   if (!isNative) return [];
-  try {
-    return backupsDir().list()
-      .map(entryOf)
-      .filter((e: BackupEntry | null): e is BackupEntry => !!e)
-      .sort((a: BackupEntry, b: BackupEntry) => b.date.getTime() - a.date.getTime());
-  } catch {
-    return [];
-  }
+  const seen = new Set<string>();
+  const out: BackupEntry[] = [];
+  const add = (list: () => any[]) => {
+    try {
+      for (const f of list()) {
+        const e = entryOfAny(f);
+        if (e && !seen.has(e.name)) { seen.add(e.name); out.push(e); }
+      }
+    } catch {}
+  };
+  add(() => chosenDir()?.list() ?? []);
+  add(() => backupsDir().list());
+  return out.sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
 /** Keeps the newest `keep` automatic copies in the folder; copies made by hand stay. */
@@ -197,23 +213,24 @@ function prune(entries: { name: string; auto: boolean; date: Date; file: any }[]
     .forEach(e => { try { e.file.delete(); } catch {} });
 }
 
-async function writeToFolder(name: string, text: string, s: BackupSettings) {
-  if (!s.folderUri || Platform.OS !== 'android') return;
+/**
+ * Writes a copy into the folder the user chose. Returns its file, or null when no folder is chosen
+ * or it cannot be written (then the copy goes to the app's own storage instead).
+ */
+async function writeToChosen(name: string, text: string, s: BackupSettings, auto: boolean) {
+  const dir = chosenDir(s);
+  if (!dir) return null;
   try {
-    const { Directory } = require('expo-file-system');
-    const dir = new Directory(s.folderUri);
     const file = dir.createFile(name.replace(/\.json$/, ''), 'application/json');
     await file.write(text);
-    prune(
-      dir.list().map((f: any) => {
-        const e = entryOf({ name: f.name?.endsWith('.json') ? f.name : `${f.name}.json`, uri: f.uri });
-        return e ? { ...e, file: f } : null;
-      }).filter(Boolean),
-      s.keep,
-    );
+    if (auto) {
+      prune(dir.list().map((f: any) => { const e = entryOfAny(f); return e ? { ...e, file: f } : null; }).filter(Boolean), s.keep);
+    }
     useBackupStatus.setState({ folderError: null });
-  } catch (e: any) {
-    useBackupStatus.setState({ folderError: tr('Не удалось сохранить в выбранную папку. Выберите её заново.') });
+    return file;
+  } catch {
+    useBackupStatus.setState({ folderError: tr('Не удалось сохранить в выбранную папку, копия сохранена в памяти приложения. Выберите папку заново.') });
+    return null;
   }
 }
 
@@ -226,23 +243,22 @@ export async function createBackup(kind: 'auto' | 'manual' | 'before_restore' = 
     return null;
   }
   const s = backupSettings();
-  const dir = backupsDir();
   const name = kind === 'before_restore' ? fileName(false).replace('_manual', '_before_restore') : fileName(kind === 'auto');
   const { File } = require('expo-file-system');
-  const file = new File(dir, name);
-  file.create({ overwrite: true });
-  await file.write(text);
-  if (kind === 'auto') {
-    prune(listBackups().map(e => ({ ...e, file: new File(e.uri) })), s.keep);
-    await AsyncStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
+  // The copy goes to the folder the user chose, or else to the app's own storage.
+  let file = await writeToChosen(name, text, s, kind === 'auto');
+  if (!file) {
+    const dir = backupsDir();
+    file = new File(dir, name);
+    file.create({ overwrite: true });
+    await file.write(text);
+    if (kind === 'auto') prune(dir.list().map((f: any) => { const e = entryOf(f); return e ? { ...e, file: f } : null; }).filter(Boolean), s.keep);
   }
-  if (kind !== 'before_restore') {
-    await writeToFolder(name, text, s);
-    // The upload can take a while on a slow network; it does not hold up the copy on the phone.
-    sendToDrive(name, text, s);
-  }
+  if (kind === 'auto') await AsyncStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
+  // The upload can take a while on a slow network; it does not hold up the copy on the phone.
+  if (kind !== 'before_restore') sendToDrive(name, text, s);
   useBackupStatus.setState({ lastAt: Date.now() });
-  return entryOf(file);
+  return entryOfAny(file);
 }
 
 async function sendToDrive(name: string, text: string, s: BackupSettings) {
@@ -324,7 +340,7 @@ export async function pickBackupFile(): Promise<BackupFile | null> {
   return readBackupFile(asset.uri);
 }
 
-/** Android: asks for a folder where copies are also saved. Returns its name, or null if cancelled. */
+/** Android: asks for the folder copies are saved to. Returns its name, or null if cancelled. */
 export async function pickBackupFolder(): Promise<{ uri: string; name: string } | null> {
   if (Platform.OS !== 'android') return null;
   try {

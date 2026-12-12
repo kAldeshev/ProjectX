@@ -59,7 +59,7 @@ export function AskAIScreen() {
     try {
       // The data is rebuilt for each question, so a follow-up sees operations added meanwhile.
       const system = FINANCE_SYSTEM(buildFinanceContext(transactions, accounts, budgets, settings));
-      const reply = await askAIChat(ai, system, history.slice(-12), { maxTokens: 3000, effort: 'medium' });
+      const reply = await askAIChat(ai, system, history.slice(-12), { maxTokens: 8000, effort: 'medium' });
       setMessages([...history, { role: 'assistant', text: reply.trim() }]);
     } catch (e: any) {
       setError(tr('Не удалось получить ответ: {v0}', { v0: e?.message ?? e }));

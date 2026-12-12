@@ -80,6 +80,8 @@ export function TransactionsScreen() {
   const [filterType, setFilterType] = useState<'all' | 'income' | 'expense' | 'transfer'>('all');
   const [filterModal, setFilterModal] = useState(false);
   const [favModal, setFavModal] = useState(false);
+  // «Одной кнопкой»: the add methods open from the big button.
+  const [fabOpen, setFabOpen] = useState(false);
   const searchRef = useRef<TextInput>(null);
   // The tutorial highlights these on the main Операции tab (not on an account's page).
   const onTab = !accountId;
@@ -441,22 +443,52 @@ export function TransactionsScreen() {
           always stays on). The big button is "+" or, without it, the first method left; one extra
           button sits next to it (the microphone first), the rest, favourites last, stack above. */}
       {(() => {
-        const extras: { key: string; icon: string; label: string; onPress: () => void; ref?: any; color?: string }[] = [];
-        if (micOn) extras.push({ key: 'mic', icon: 'mic', label: tr('Голосовой ввод операции'), onPress: () => setVoiceVisible(true), ref: tourMic });
-        if (receiptOn) extras.push({ key: 'receipt', icon: 'receipt-long', label: tr('Чек по фото'), onPress: () => navigation.navigate('Receipt', accountId ? { accountId } : undefined) });
-        if (lineOn) extras.push({ key: 'line', icon: 'short-text', label: tr('Ввод операции одной строкой'), onPress: () => setLineVisible(true) });
-        if (stepOn) extras.push({ key: 'step', icon: 'touch-app', label: tr('Пошаговый ввод операции'), onPress: () => navigation.navigate('StepAdd', accountId ? { accountId } : undefined), ref: tourStep });
-        const main = formOn || extras.length === 0
-          ? { key: 'add', icon: 'add', label: tr('Добавить операцию'), onPress: () => navigation.navigate('AddTransaction', accountId ? { accountId } : undefined) }
-          : extras.shift()!;
-        if (settings.favoritesEnabled !== false) extras.push({ key: 'fav', icon: 'star', label: tr('Избранное'), onPress: () => setFavModal(true), color: favorites.length > 0 ? '#FFCC02' : colors.textSecondary });
-        const [beside, ...above] = extras;
-        const button = (b: typeof extras[number]) => (
+        type Method = { key: string; icon: string; label: string; short: string; onPress: () => void; ref?: any };
+        const form: Method = { key: 'add', icon: 'add', label: tr('Добавить операцию'), short: tr('Форма'), onPress: () => navigation.navigate('AddTransaction', accountId ? { accountId } : undefined) };
+        const extras: Method[] = [];
+        if (micOn) extras.push({ key: 'mic', icon: 'mic', label: tr('Голосовой ввод операции'), short: tr('Голосом'), onPress: () => setVoiceVisible(true), ref: tourMic });
+        if (receiptOn) extras.push({ key: 'receipt', icon: 'receipt-long', label: tr('Чек по фото'), short: tr('Чек по фото'), onPress: () => navigation.navigate('Receipt', accountId ? { accountId } : undefined) });
+        if (lineOn) extras.push({ key: 'line', icon: 'short-text', label: tr('Ввод операции одной строкой'), short: tr('Одной строкой'), onPress: () => setLineVisible(true) });
+        if (stepOn) extras.push({ key: 'step', icon: 'touch-app', label: tr('Пошаговый ввод операции'), short: tr('Пошагово'), onPress: () => navigation.navigate('StepAdd', accountId ? { accountId } : undefined), ref: tourStep });
+        const fav: Method | null = settings.favoritesEnabled !== false
+          ? { key: 'fav', icon: 'star', label: tr('Избранное'), short: tr('Избранное'), onPress: () => setFavModal(true) }
+          : null;
+        const button = (b: Method) => (
           <PressableScale key={b.key} ref={b.ref} style={styles.fabSecondary} feedback="light" onPress={b.onPress}
             accessibilityRole="button" accessibilityLabel={b.label}>
-            <MaterialIcons name={b.icon as any} size={24} color={b.color ?? colors.primary} />
+            <MaterialIcons name={b.icon as any} size={24} color={colors.primary} />
           </PressableScale>
         );
+
+        // One button that opens the list of every method that is on.
+        const all = [...(formOn || extras.length === 0 ? [form] : []), ...extras, ...(fav ? [fav] : [])];
+        if (settings.inputButtonsMode === 'menu' && all.length > 1) {
+          const run = (m: Method) => { setFabOpen(false); m.onPress(); };
+          return (
+            <>
+              {fabOpen && <TouchableOpacity style={styles.fabScrim} activeOpacity={1} onPress={() => setFabOpen(false)} accessibilityLabel={tr('Закрыть')} />}
+              <View style={styles.fabArea} pointerEvents="box-none">
+                {fabOpen && [...all].reverse().map(m => (
+                  <TouchableOpacity key={m.key} style={styles.fabMenuItem} activeOpacity={0.7} onPress={() => run(m)}
+                    accessibilityRole="button" accessibilityLabel={m.label}>
+                    <View style={styles.fabMenuLabel}><Text style={styles.fabMenuText}>{m.short}</Text></View>
+                    <View style={[styles.fabSecondary, { marginRight: 4 }]}>
+                      <MaterialIcons name={m.icon as any} size={24} color={colors.primary} />
+                    </View>
+                  </TouchableOpacity>
+                ))}
+                <PressableScale ref={tourAdd} style={styles.fab} feedback="light" onPress={() => setFabOpen(o => !o)}
+                  accessibilityRole="button" accessibilityLabel={fabOpen ? tr('Закрыть') : tr('Добавить операцию')}>
+                  <MaterialIcons name={fabOpen ? 'close' : 'add'} size={30} color={colors.white} />
+                </PressableScale>
+              </View>
+            </>
+          );
+        }
+
+        const main = formOn || extras.length === 0 ? form : extras.shift()!;
+        if (fav) extras.push(fav);
+        const [beside, ...above] = extras;
         return (
           <View style={styles.fabArea} pointerEvents="box-none">
             {above.map(b => <View key={b.key} style={styles.fabAbove}>{button(b)}</View>)}
@@ -813,6 +845,10 @@ function makeStyles(colors: ColorPalette) {
   emptyHint: { ...T.footnote, color: colors.textTertiary },
   fabArea: { position: 'absolute', right: spacing.lg, bottom: spacing.lg, alignItems: 'flex-end', gap: spacing.md - 4 },
   fabAbove: { width: 58, alignItems: 'center' },
+  fabScrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.scrim },
+  fabMenuItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  fabMenuLabel: { backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 6, ...shadow.sm },
+  fabMenuText: { ...T.subhead, color: colors.text, fontWeight: '600' },
   fabRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md - 4 },
   fabSecondary: {
     width: 50,

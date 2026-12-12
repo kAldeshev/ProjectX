@@ -81,6 +81,19 @@ export function InputMethodsScreen() {
         </Group>
 
         <Group
+          title={tr('Как показывать кнопки')}
+          footer={settings.inputButtonsMode === 'menu'
+            ? tr('На экране одна кнопка «+». Нажмите её — появятся все включённые способы.')
+            : tr('Каждый включённый способ — отдельная кнопка на экране.')}
+          colors={colors}
+        >
+          <Row icon="view-agenda" tint="#0A84FF" label={tr('Все кнопки сразу')}
+            value={settings.inputButtonsMode !== 'menu' ? '✓' : undefined} onPress={() => update({ inputButtonsMode: 'separate' })} colors={colors} />
+          <Row icon="add-circle" tint="#0A84FF" label={tr('Одной кнопкой')}
+            value={settings.inputButtonsMode === 'menu' ? '✓' : undefined} onPress={() => update({ inputButtonsMode: 'menu' })} colors={colors} last />
+        </Group>
+
+        <Group
           title={tr('Помощники')}
           footer={tr('Приложение запоминает, какую категорию вы выбираете для слов из заметки, и в следующий раз подставляет её само. Сейчас запомнено: {learnedCount}. Данные хранятся только на этом устройстве.', { learnedCount })}
           colors={colors}
