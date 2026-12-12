@@ -1,5 +1,6 @@
 ﻿import React, { useState, useMemo } from 'react';
-import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet, Switch } from 'react-native';
+import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet, Switch, Modal } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
@@ -11,26 +12,71 @@ import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { tr } from '../i18n';
 
-type Provider = 'openai' | 'anthropic' | 'openrouter' | 'custom';
+type Provider = 'openai' | 'anthropic' | 'openrouter' | 'google' | 'nvidia' | 'groq' | 'custom';
+type Model = { id: string; note?: string };
 
-const PROVIDERS: { key: Provider; label: string; baseUrl: string; models: string[] }[] = [
+const FREE = 'бесплатно';
+const PHOTO = 'понимает фото чеков';
+
+const PROVIDERS: { key: Provider; label: string; baseUrl: string; note?: string; models: Model[] }[] = [
   {
-    key: 'openai',
-    label: 'OpenAI',
-    baseUrl: 'https://api.openai.com/v1',
-    models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo', 'gpt-3.5-turbo'],
+    key: 'google',
+    label: 'Google Gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    note: 'Бесплатный ключ: aistudio.google.com → Get API key',
+    models: [
+      { id: 'gemini-3.5-flash-lite', note: FREE + ' · ' + PHOTO },
+      { id: 'gemini-3.1-flash-lite', note: FREE + ' · ' + PHOTO },
+      { id: 'gemini-3.8-flash', note: FREE + ' · ' + PHOTO },
+      { id: 'gemini-3.6-flash', note: FREE + ' · ' + PHOTO },
+    ],
   },
   {
-    key: 'anthropic',
-    label: 'Anthropic (Claude)',
-    baseUrl: 'https://api.anthropic.com/v1',
-    models: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'],
+    key: 'nvidia',
+    label: 'NVIDIA',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    note: 'Бесплатный ключ: build.nvidia.com → Get API Key (нужна проверка по номеру телефона)',
+    models: [
+      { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', note: FREE + ' · ' + PHOTO },
+      { id: 'google/gemma-4-31b-it', note: FREE },
+      { id: 'deepseek-ai/deepseek-v4.1-flash', note: FREE },
+      { id: 'openai/gpt-oss-20b', note: FREE },
+      { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', note: FREE },
+    ],
+  },
+  {
+    key: 'groq',
+    label: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    note: 'Бесплатный ключ: console.groq.com → API Keys. Фото чеков не понимает',
+    models: [
+      { id: 'openai/gpt-oss-120b', note: FREE },
+      { id: 'openai/gpt-oss-20b', note: FREE },
+      { id: 'qwen/qwen3.8-27b', note: FREE },
+    ],
   },
   {
     key: 'openrouter',
     label: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1',
-    models: ['openai/gpt-4o-mini', 'anthropic/claude-haiku', 'google/gemini-flash-1.5', 'mistralai/mistral-7b-instruct'],
+    models: [
+      { id: 'google/gemma-4-31b-it:free', note: FREE },
+      { id: 'google/gemini-3.5-flash-lite', note: PHOTO },
+      { id: 'anthropic/claude-haiku-5.5', note: PHOTO },
+      { id: 'openai/gpt-5.6-luna', note: PHOTO },
+    ],
+  },
+  {
+    key: 'anthropic',
+    label: 'Anthropic (Claude)',
+    baseUrl: 'https://api.anthropic.com/v1',
+    models: [{ id: 'claude-haiku-5-5', note: PHOTO }, { id: 'claude-sonnet-5-5', note: PHOTO }, { id: 'claude-opus-5-5', note: PHOTO }],
+  },
+  {
+    key: 'openai',
+    label: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    models: [{ id: 'gpt-5.6-luna', note: PHOTO }, { id: 'gpt-5.4-mini', note: PHOTO }, { id: 'gpt-5.4-nano', note: PHOTO }, { id: 'gpt-5.6-terra', note: PHOTO }],
   },
   {
     key: 'custom',
@@ -40,6 +86,47 @@ const PROVIDERS: { key: Provider; label: string; baseUrl: string; models: string
   },
 ];
 
+const OWN = '__own__';
+
+type Option = { value: string; label: string; note?: string };
+
+/** A field that opens a list to pick one option from. */
+function Dropdown({ value, options, onChange, colors, styles }: {
+  value: string; options: Option[]; onChange: (v: string) => void; colors: ColorPalette; styles: ReturnType<typeof makeStyles>;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find(o => o.value === value);
+  return (
+    <>
+      <TouchableOpacity style={styles.dropdown} onPress={() => setOpen(true)}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.providerLabel} numberOfLines={1}>{current?.label ?? '—'}</Text>
+          {current?.note ? <Text style={styles.note}>{current.note}</Text> : null}
+        </View>
+        <MaterialIcons name="arrow-drop-down" size={26} color={colors.textSecondary} />
+      </TouchableOpacity>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setOpen(false)}>
+          <View style={styles.sheet}>
+            <ScrollView>
+              {options.map(o => (
+                <TouchableOpacity key={o.value} style={[styles.providerRow, o.value === value && styles.providerRowActive]}
+                  onPress={() => { onChange(o.value); setOpen(false); }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.providerLabel, o.value === value && styles.providerLabelActive]}>{o.label}</Text>
+                    {o.note ? <Text style={styles.note}>{o.note}</Text> : null}
+                  </View>
+                  {o.value === value && <MaterialIcons name="check" size={18} color={colors.primary} />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+    </>
+  );
+}
+
 export function AiSettingsScreen() {
   const navigation = useNavigation();
   const colors = useColors();
@@ -48,18 +135,20 @@ export function AiSettingsScreen() {
   const updateSettings = useSettingsStore(s => s.update);
 
   const [apiKey, setApiKey] = useState(settings.aiApiKey ?? '');
-  const [model, setModel] = useState(settings.aiModel ?? '');
+  const [model, setModel] = useState(settings.aiModel ?? (PROVIDERS.find(p => p.key === (settings.aiProvider ?? 'google'))?.models[0]?.id ?? ''));
   const [baseUrl, setBaseUrl] = useState(settings.aiBaseUrl ?? '');
-  const [provider, setProvider] = useState<Provider>(settings.aiProvider ?? 'openai');
+  const [provider, setProvider] = useState<Provider>(settings.aiProvider ?? 'google');
   const [showKey, setShowKey] = useState(false);
 
-  const selectedProvider = PROVIDERS.find(p => p.key === provider)!;
+  const selectedProvider = PROVIDERS.find(p => p.key === provider) ?? PROVIDERS[0];
+  // A saved model that is not in the list is shown as typed in by hand.
+  const [ownModel, setOwnModel] = useState(() => !!settings.aiModel && !selectedProvider.models.some(m => m.id === settings.aiModel));
 
   const handleSave = () => {
     updateSettings({
       aiProvider: provider,
       aiApiKey: apiKey.trim(),
-      aiModel: model.trim() || selectedProvider.models[0] || '',
+      aiModel: model.trim() || selectedProvider.models[0]?.id || '',
       aiBaseUrl: provider === 'custom' ? baseUrl.trim() : selectedProvider.baseUrl,
     });
     Alert.alert(tr('Сохранено'), tr('Настройки ИИ сохранены. Голосовой ввод теперь будет использовать AI для распознавания транзакций.'));
@@ -88,7 +177,7 @@ export function AiSettingsScreen() {
         <Text style={styles.title}>{tr('ИИ для голосового ввода')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.infoBox}>
           <MaterialIcons name="info-outline" size={18} color={colors.info} />
           <Text style={styles.infoText}>
@@ -97,15 +186,14 @@ export function AiSettingsScreen() {
         </View>
 
         <Text style={styles.sectionLabel}>{tr('Провайдер')}</Text>
-        <View style={styles.card}>
-          {PROVIDERS.map(p => (
-            <TouchableOpacity key={p.key} style={[styles.providerRow, provider === p.key && styles.providerRowActive]}
-              onPress={() => { setProvider(p.key); setModel(''); if (p.key !== 'custom') setBaseUrl(p.baseUrl); }}>
-              <Text style={[styles.providerLabel, provider === p.key && styles.providerLabelActive]}>{tr(p.label)}</Text>
-              {provider === p.key && <MaterialIcons name="check" size={18} color={colors.primary} />}
-            </TouchableOpacity>
-          ))}
-        </View>
+        <Dropdown value={provider} colors={colors} styles={styles}
+          options={PROVIDERS.map(p => ({ value: p.key, label: tr(p.label) }))}
+          onChange={v => {
+            const p = PROVIDERS.find(x => x.key === v)!;
+            setProvider(p.key); setModel(p.models[0]?.id ?? ''); setOwnModel(false);
+            if (p.key !== 'custom') setBaseUrl(p.baseUrl);
+          }} />
+        {selectedProvider.note ? <Text style={styles.note}>{tr(selectedProvider.note)}</Text> : null}
 
         {provider === 'custom' && (
           <>
@@ -127,20 +215,19 @@ export function AiSettingsScreen() {
         </View>
 
         <Text style={styles.sectionLabel}>{tr('Модель')}</Text>
-        {selectedProvider.models.length > 0 ? (
-          <View style={styles.card}>
-            {selectedProvider.models.map(m => (
-              <TouchableOpacity key={m} style={[styles.providerRow, model === m && styles.providerRowActive]}
-                onPress={() => setModel(m)}>
-                <Text style={[styles.providerLabel, model === m && styles.providerLabelActive]}>{m}</Text>
-                {model === m && <MaterialIcons name="check" size={18} color={colors.primary} />}
-              </TouchableOpacity>
-            ))}
-          </View>
-        ) : (
+        {selectedProvider.models.length > 0 && (
+          <Dropdown value={ownModel ? OWN : model} colors={colors} styles={styles}
+            options={[
+              ...selectedProvider.models.map(m => ({ value: m.id, label: m.id, note: m.note && tr(m.note) })),
+              { value: OWN, label: tr('Своя модель…'), note: tr('впишите название вручную') },
+            ]}
+            onChange={v => { if (v === OWN) { setOwnModel(true); setModel(''); } else { setOwnModel(false); setModel(v); } }} />
+        )}
+        {/* Any other model of the provider can be typed in; the list only holds common ones. */}
+        {(ownModel || selectedProvider.models.length === 0) && (
           <TextInput style={styles.input} value={model} onChangeText={setModel}
-            placeholder={tr('Название модели, напр. gpt-4o-mini')} placeholderTextColor={colors.textTertiary}
-            autoCorrect={false} autoCapitalize="none" />
+            placeholder={tr('Название модели, напр. gpt-4o-mini')}
+            placeholderTextColor={colors.textTertiary} autoCorrect={false} autoCapitalize="none" />
         )}
 
         {settings.aiApiKey ? (
@@ -162,7 +249,7 @@ export function AiSettingsScreen() {
             <Text style={styles.btnPrimaryText}>{tr('Сохранить')}</Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }
@@ -183,6 +270,10 @@ function makeStyles(colors: ColorPalette) {
     providerRowActive: { backgroundColor: colors.cardAlt },
     providerLabel: { fontSize: fontSize.md, color: colors.text },
     providerLabelActive: { color: colors.primary, fontWeight: '600' },
+    dropdown: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.lg, paddingLeft: spacing.md, paddingRight: spacing.sm, paddingVertical: spacing.sm, minHeight: 48 },
+    note: { fontSize: fontSize.xs, color: colors.textSecondary, marginTop: 2 },
+    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: spacing.lg },
+    sheet: { backgroundColor: colors.card, borderRadius: radius.lg, maxHeight: '75%', overflow: 'hidden' },
     input: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md, color: colors.text, fontSize: fontSize.md },
     inputRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
     eyeBtn: { backgroundColor: colors.card, padding: spacing.md, borderRadius: radius.lg },

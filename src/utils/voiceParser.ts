@@ -251,7 +251,7 @@ export interface AskOptions {
 /** The AI settings from the app settings, or null when the user has not set them up. */
 export function aiOptionsFrom(s: { aiApiKey?: string; aiProvider?: string; aiModel?: string; aiBaseUrl?: string }): AIOptions | null {
   if (!(s.aiApiKey && s.aiProvider && s.aiModel)) return null;
-  return { apiKey: s.aiApiKey, provider: s.aiProvider, model: s.aiModel, baseUrl: s.aiBaseUrl || '' };
+  return { apiKey: s.aiApiKey, provider: s.aiProvider, model: s.aiModel, baseUrl: (s.aiBaseUrl || '').replace(/\/+$/, '') };
 }
 
 /** Sends a conversation to the configured AI provider and returns the text of its reply. */

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Platform, Keyboard, View, TouchableOpacity, TextInput, Modal, ScrollView, FlatList, Image, StyleSheet, Vibration, ActivityIndicator } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +11,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DatePicker } from '../components/DatePicker';
 import { ParentCategoryList } from '../components/ParentCategoryList';
 import { useDictation } from '../hooks/useDictation';
-import { cleanNoteWithAI, findCategoryInText } from '../utils/voiceParser';
+import { aiOptionsFrom, cleanNoteWithAI, findCategoryInText } from '../utils/voiceParser';
 import { nextOccurrenceAfter } from '../utils/autoOps';
 import { isDebtAccount, knownPeople, personKey } from '../utils/debts';
 
@@ -116,14 +117,12 @@ export function AddTransactionScreen() {
       const base = noteBaseRef.current;
       const raw = joinNote(base, heard);
       setNote(raw);
-      const s = useSettingsStore.getState().settings;
-      if (!(s.aiApiKey && s.aiProvider && s.aiModel)) return;
+      const ai = aiOptionsFrom(useSettingsStore.getState().settings);
+      if (!ai) return;
       // The AI fixes recognition errors and punctuation in what was just dictated.
       setNoteCleaning(true);
       try {
-        const cleaned = await cleanNoteWithAI(heard, {
-          apiKey: s.aiApiKey, provider: s.aiProvider, model: s.aiModel, baseUrl: s.aiBaseUrl || '',
-        });
+        const cleaned = await cleanNoteWithAI(heard, ai);
         // Leave the note alone if the user started editing it meanwhile.
         if (noteRef.current === raw) setNote(joinNote(base, cleaned));
       } catch (e: any) {
@@ -461,7 +460,7 @@ export function AddTransactionScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={24} style={styles.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
         <FieldRow label={tr('Дата')} onPress={() => setShowDatePicker(true)}>
           <Text style={styles.fieldValue}>{format(date, 'dd.MM.yyyy (EEE)', { locale: dateLocale() })}</Text>
@@ -616,7 +615,7 @@ export function AddTransactionScreen() {
         ) : null}
 
         <View style={{ height: 24 }} />
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {isEdit && (
         <View style={styles.actionBtns}>

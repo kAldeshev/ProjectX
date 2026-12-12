@@ -46,7 +46,7 @@ const PALETTE = ['E8534A', '3B82F6', 'F59E0B', '10B981', '8B5CF6', 'EC4899', '14
 
 const C = {
   text: '1F2937', muted: '6B7280', primary: 'E8534A', income: '16A34A', expense: 'DC2626',
-  budget: '94A3B8', header: '374151', panel: 'F9FAFB', line: 'E5E7EB', filter: 'FEF3C7', filterLine: 'F59E0B',
+  header: '374151', panel: 'F9FAFB', line: 'E5E7EB', filter: 'FEF3C7', filterLine: 'F59E0B',
 };
 
 function weekday(iso: string): string {
@@ -261,9 +261,13 @@ export function buildReport(input: ReportInput): Uint8Array {
   const MONTHS_IN_PERIOD = `(${F.days}/30.4375)`;
 
   let row = 7;
-  const section = (title: string) => {
-    dash.set(1, row, title, S.section);
-    dash.style(2, row, 8, row, S.section);
+  /** A section title across B:I, or several titles side by side, each over its own columns. */
+  const section = (...parts: (string | [string, number, number])[]) => {
+    for (const p of parts) {
+      const [title, c0, c1] = typeof p === 'string' ? [p, 1, 8] : p;
+      dash.set(c0, row, title, S.section);
+      dash.style(c0 + 1, row, c1, row, S.section);
+    }
     dash.rowHeights[row] = 20;
     row += 2;
   };
@@ -311,17 +315,121 @@ export function buildReport(input: ReportInput): Uint8Array {
   kpi(7, kpi3, 'Переводы между счетами', sumIfs(`${OP.type},"Перевод"`), S.kpiMoney);
   row = kpiTop + 7;
 
-  // Budget vs actual by expense category
+  // Income by category and, beside it, spending by category and month (the last 12 months).
   const expenseTotals = new Map<string, number>();
   for (const t of tx) if (t.type === 'expense') expenseTotals.set(t.category, (expenseTotals.get(t.category) ?? 0) + t.amount);
   const budgetCats = input.budgets.map(b => b.category);
   const cats = [...new Set([...expenseTotals.keys(), ...budgetCats])]
     .sort((a, b) => (expenseTotals.get(b) ?? 0) - (expenseTotals.get(a) ?? 0) || a.localeCompare(b, 'ru'));
+  const months = firstDate ? monthsBetween(firstDate, lastDate) : [];
+  const incomeCats = uniq(tx.filter(t => t.type === 'income').map(t => t.category));
+  const hm = cats.length ? months.slice(-12) : [];
+  const heatCol = incomeCats.length ? 5 : 1;
+  const heatLast = heatCol + 1 + hm.length;   // its «Итого» column
+  // The chart beside this part goes right of the heat map when many months make it wide.
+  const chartCol = hm.length ? Math.max(10, heatLast + 2) : 10;
+  const partTop = row;   // the monthly chart starts beside this part
+  if (incomeCats.length || hm.length) {
+    const titles: [string, number, number][] = [];
+    if (incomeCats.length) titles.push(['Доходы по категориям', 1, 3]);
+    if (hm.length) titles.push(['Расходы по категориям и месяцам', heatCol, Math.max(heatLast, heatCol + 3)]);
+    section(...titles);
+    const head = row;
+    dash.rowHeights[head] = 30;
+    let end = head;
+    if (incomeCats.length) {
+      ['Категория', 'Сумма', 'Доля'].forEach((h, i) => dash.set(1 + i, head, h, S.th));
+      let r = head + 1;
+      incomeCats.forEach(cat => {
+        const k = r + 1;
+        dash.set(1, r, cat, S.tdBold);
+        dash.formula(2, r, sumIfs(`${OP.type},"Доход"`, `${OP.cat},B${k}`), S.tdMoney);
+        dash.formula(3, r, `IF(${incCell}=0,0,C${k}/${incCell})`, S.tdPct);
+        r++;
+      });
+      dash.dataBar(range(3, head + 1, 3, r - 1, false), '4ADE80', 0, 1);
+      end = Math.max(end, r - 1);
+    }
+    if (hm.length) {
+      dash.set(heatCol, head, 'Категория', S.th);
+      hm.forEach((m, i) => dash.set(heatCol + 1 + i, head, monthLabel(m), S.th));
+      dash.set(heatLast, head, 'Итого', S.th);
+      // Column J is a narrow gap before the charts; a wide heat map runs over it.
+      for (let c = 9; c <= heatLast; c++) dash.colWidths[c] = Math.max(dash.colWidths[c] ?? 0, 11);
+      let r = head + 1;
+      cats.forEach(cat => {
+        dash.set(heatCol, r, cat, S.tdBold);
+        hm.forEach((m, i) => dash.formula(heatCol + 1 + i, r, sumIfs(`${OP.type},"Расход"`, `${OP.cat},${ref(heatCol, r)}`, `${OP.month},"${m}"`), S.tdNum));
+        dash.formula(heatLast, r, `SUM(${ref(heatCol + 1, r)}:${ref(heatLast - 1, r)})`, S.totMoney);
+        r++;
+      });
+      dash.colorScale(range(heatCol + 1, head + 1, heatLast - 1, r - 1, false), 'FFFFFF', 'F87171');
+      end = Math.max(end, r - 1);
+    }
+    row = end + 2;
+  }
 
+  // Monthly dynamics
+  if (months.length) {
+    section('Динамика по месяцам');
+    header(['Месяц', 'Доходы', 'Расходы', 'Баланс', 'Накопленный баланс', 'Бюджет', 'Расходы к бюджету', 'Расходы к пред. месяцу']);
+    const top = row;
+    const monthSlot = chartSlot(partTop, 18);
+    months.forEach((m, i) => {
+      const k = row + 1;
+      dash.set(0, row, m);
+      dash.set(1, row, monthLabel(m), S.tdBold);
+      dash.formula(2, row, sumIfs(`${OP.type},"Доход"`, `${OP.month},$A${k}`), S.tdMoney);
+      dash.formula(3, row, sumIfs(`${OP.type},"Расход"`, `${OP.month},$A${k}`), S.tdMoney);
+      dash.formula(4, row, `C${k}-D${k}`, S.tdMoney);
+      dash.formula(5, row, i === 0 ? `E${k}` : `F${k - 1}+E${k}`, S.tdMoney);
+      // Budget for the month follows the category filter.
+      dash.formula(6, row, `IF(${F.cat}="Все",SUMIFS(${BUD.monthly},${BUD.sub},""),SUMIFS(${BUD.monthly},${BUD.cat},${F.cat},${BUD.sub},""))`, S.tdMoney);
+      dash.formula(7, row, `IF(G${k}=0,"",D${k}/G${k})`, S.tdPct);
+      dash.formula(8, row, i === 0 ? '""' : `IF(D${k - 1}=0,"",D${k}/D${k - 1}-1)`, S.tdPct);
+      row++;
+    });
+    const bottom = row - 1;
+    dash.whenFormula(range(4, top, 5, bottom, false), `${ref(4, top)}<0`, redText);
+    dash.whenFormula(range(7, top, 7, bottom, false), `AND(ISNUMBER(${ref(7, top)}),${ref(7, top)}>1)`, red);
+    dash.whenFormula(range(8, top, 8, bottom, false), `AND(ISNUMBER(${ref(8, top)}),${ref(8, top)}>0)`, redText);
+    const labels = sheetRef(DASH, range(1, top, 1, bottom));
+    dash.charts.push({
+      type: 'col', title: 'Доходы и расходы по месяцам', from: [chartCol, monthSlot.from], to: [chartCol + 12, monthSlot.to], categories: labels,
+      series: [
+        { name: 'Доходы', ref: sheetRef(DASH, range(2, top, 2, bottom)), color: C.income },
+        { name: 'Расходы', ref: sheetRef(DASH, range(3, top, 3, bottom)), color: C.primary },
+      ],
+    });
+    row++;
+  }
+
+  // Weekdays
+  section('Расходы по дням недели');
+  header(['День', 'Расходы', 'Операций', 'Средний расход', 'Доля']);
+  const wdTop = row;
+  WEEKDAYS.forEach(d => {
+    const k = row + 1;
+    dash.set(1, row, d, S.tdBold);
+    dash.formula(2, row, sumIfs(`${OP.type},"Расход"`, `${OP.weekday},B${k}`), S.tdMoney);
+    dash.formula(3, row, `COUNTIFS(${OP.flag},1,${OP.type},"Расход",${OP.weekday},B${k})`, S.tdNum);
+    dash.formula(4, row, `IF(D${k}=0,0,C${k}/D${k})`, S.tdMoney);
+    dash.formula(5, row, `IF(${expCell}=0,0,C${k}/${expCell})`, S.tdPct);
+    row++;
+  });
+  dash.dataBar(range(5, wdTop, 5, row - 1, false), 'FBBF24', 0);
+  const wdSlot = chartSlot(wdTop - 2, 12);
+  dash.charts.push({
+    type: 'col', title: 'Расходы по дням недели', from: [10, wdSlot.from], to: [22, wdSlot.to],
+    categories: sheetRef(DASH, range(1, wdTop, 1, row - 1)),
+    series: [{ name: 'Расходы', ref: sheetRef(DASH, range(2, wdTop, 2, row - 1)), color: 'F59E0B' }],
+  });
+  row++;
+
+  // Budget vs actual by expense category
   section('Бюджет и факт по категориям расходов');
   header(['Категория', 'Бюджет в месяц', 'Бюджет на период', 'Факт', 'Остаток бюджета', 'Исполнение', 'Доля в расходах', 'Статус']);
   const catTop = row;
-  const catSlot = chartSlot(catTop - 2, Math.max(16, cats.length + 4));
   if (cats.length === 0) { dash.set(1, row, 'Нет расходов', S.empty); row++; }
   cats.forEach(cat => {
     const k = row + 1;
@@ -362,17 +470,9 @@ export function buildReport(input: ReportInput): Uint8Array {
     kpi(1, kpi3, 'Главная статья расходов',
       `IF(${expCell}=0,"—",INDEX(B${catTop + 1}:B${catBottom + 1},MATCH(MAX(E${catTop + 1}:E${catBottom + 1}),E${catTop + 1}:E${catBottom + 1},0)))`, S.kpiText);
     const cats1 = sheetRef(DASH, range(1, catTop, 1, catBottom));
+    const pieSlot = chartSlot(catTop - 2, 20);
     dash.charts.push({
-      type: 'col', title: 'Бюджет и факт по категориям', from: [10, catSlot.from], to: [21, catSlot.to],
-      categories: cats1,
-      series: [
-        { name: 'Бюджет на период', ref: sheetRef(DASH, range(3, catTop, 3, catBottom)), color: C.budget },
-        { name: 'Факт', ref: sheetRef(DASH, range(4, catTop, 4, catBottom)), color: C.primary },
-      ],
-    });
-    const pieSlot = chartSlot(catSlot.to + 1, 18);
-    dash.charts.push({
-      type: 'doughnut', title: 'Структура расходов', from: [10, pieSlot.from], to: [21, pieSlot.to],
+      type: 'doughnut', title: 'Структура расходов', from: [10, pieSlot.from], to: [22, pieSlot.to],
       categories: cats1, series: [{ name: 'Факт', ref: sheetRef(DASH, range(4, catTop, 4, catBottom)) }],
       pointColors: cats.map((c, i) => input.categoryColors[c] ?? PALETTE[i % PALETTE.length]),
     });
@@ -418,120 +518,6 @@ export function buildReport(input: ReportInput): Uint8Array {
     row++;
   }
 
-  // Monthly dynamics
-  const months = firstDate ? monthsBetween(firstDate, lastDate) : [];
-  if (months.length) {
-    section('Динамика по месяцам');
-    header(['Месяц', 'Доходы', 'Расходы', 'Баланс', 'Накопленный баланс', 'Бюджет', 'Расходы к бюджету', 'Расходы к пред. месяцу']);
-    const top = row;
-    const slot = chartSlot(top - 2, 17);
-    months.forEach((m, i) => {
-      const k = row + 1;
-      dash.set(0, row, m);
-      dash.set(1, row, monthLabel(m), S.tdBold);
-      dash.formula(2, row, sumIfs(`${OP.type},"Доход"`, `${OP.month},$A${k}`), S.tdMoney);
-      dash.formula(3, row, sumIfs(`${OP.type},"Расход"`, `${OP.month},$A${k}`), S.tdMoney);
-      dash.formula(4, row, `C${k}-D${k}`, S.tdMoney);
-      dash.formula(5, row, i === 0 ? `E${k}` : `F${k - 1}+E${k}`, S.tdMoney);
-      // Budget for the month follows the category filter.
-      dash.formula(6, row, `IF(${F.cat}="Все",SUMIFS(${BUD.monthly},${BUD.sub},""),SUMIFS(${BUD.monthly},${BUD.cat},${F.cat},${BUD.sub},""))`, S.tdMoney);
-      dash.formula(7, row, `IF(G${k}=0,"",D${k}/G${k})`, S.tdPct);
-      dash.formula(8, row, i === 0 ? '""' : `IF(D${k - 1}=0,"",D${k}/D${k - 1}-1)`, S.tdPct);
-      row++;
-    });
-    const bottom = row - 1;
-    dash.whenFormula(range(4, top, 5, bottom, false), `${ref(4, top)}<0`, redText);
-    dash.whenFormula(range(7, top, 7, bottom, false), `AND(ISNUMBER(${ref(7, top)}),${ref(7, top)}>1)`, red);
-    dash.whenFormula(range(8, top, 8, bottom, false), `AND(ISNUMBER(${ref(8, top)}),${ref(8, top)}>0)`, redText);
-    const labels = sheetRef(DASH, range(1, top, 1, bottom));
-    dash.charts.push({
-      type: 'col', title: 'Доходы и расходы по месяцам', from: [10, slot.from], to: [21, slot.to], categories: labels,
-      series: [
-        { name: 'Доходы', ref: sheetRef(DASH, range(2, top, 2, bottom)), color: C.income },
-        { name: 'Расходы', ref: sheetRef(DASH, range(3, top, 3, bottom)), color: C.primary },
-      ],
-    });
-    const slot2 = chartSlot(slot.to + 1, 17);
-    dash.charts.push({
-      type: 'line', title: 'Расходы, бюджет и накопленный баланс', from: [10, slot2.from], to: [21, slot2.to], categories: labels,
-      series: [
-        { name: 'Расходы', ref: sheetRef(DASH, range(3, top, 3, bottom)), color: C.primary },
-        { name: 'Бюджет', ref: sheetRef(DASH, range(6, top, 6, bottom)), color: C.budget },
-        { name: 'Накопленный баланс', ref: sheetRef(DASH, range(5, top, 5, bottom)), color: '3B82F6' },
-      ],
-    });
-    row++;
-  }
-
-  // Accounts
-  if (accountsList.length) {
-    section('Движение по счетам');
-    header(['Счёт', 'Поступления', 'Списания', 'Чистый поток', 'Расходы', 'Доходы', 'Переводы на счёт', 'Переводы со счёта']);
-    const top = row;
-    accountsList.forEach(acc => {
-      const k = row + 1;
-      dash.set(1, row, acc, S.tdBold);
-      dash.formula(6, row, sumIfs(`${OP.type},"Доход"`, `${OP.acc},B${k}`), S.tdMoney);
-      dash.formula(5, row, sumIfs(`${OP.type},"Расход"`, `${OP.acc},B${k}`), S.tdMoney);
-      dash.formula(7, row, sumIfs(`${OP.type},"Перевод"`, `${OP.toAcc},B${k}`), S.tdMoney);
-      dash.formula(8, row, sumIfs(`${OP.type},"Перевод"`, `${OP.acc},B${k}`), S.tdMoney);
-      dash.formula(2, row, `G${k}+H${k}`, S.tdMoney);
-      dash.formula(3, row, `F${k}+I${k}`, S.tdMoney);
-      dash.formula(4, row, `C${k}-D${k}`, S.tdMoney);
-      row++;
-    });
-    dash.whenFormula(range(4, top, 4, row - 1, false), `${ref(4, top)}<0`, redText);
-    const slot = chartSlot(top - 2, Math.max(14, accountsList.length + 6));
-    dash.charts.push({
-      type: 'bar', title: 'Поступления и списания по счетам', from: [10, slot.from], to: [21, slot.to],
-      categories: sheetRef(DASH, range(1, top, 1, row - 1)),
-      series: [
-        { name: 'Поступления', ref: sheetRef(DASH, range(2, top, 2, row - 1)), color: C.income },
-        { name: 'Списания', ref: sheetRef(DASH, range(3, top, 3, row - 1)), color: C.primary },
-      ],
-    });
-    row++;
-  }
-
-  // Weekdays
-  section('Расходы по дням недели');
-  header(['День', 'Расходы', 'Операций', 'Средний расход', 'Доля']);
-  const wdTop = row;
-  WEEKDAYS.forEach(d => {
-    const k = row + 1;
-    dash.set(1, row, d, S.tdBold);
-    dash.formula(2, row, sumIfs(`${OP.type},"Расход"`, `${OP.weekday},B${k}`), S.tdMoney);
-    dash.formula(3, row, `COUNTIFS(${OP.flag},1,${OP.type},"Расход",${OP.weekday},B${k})`, S.tdNum);
-    dash.formula(4, row, `IF(D${k}=0,0,C${k}/D${k})`, S.tdMoney);
-    dash.formula(5, row, `IF(${expCell}=0,0,C${k}/${expCell})`, S.tdPct);
-    row++;
-  });
-  dash.dataBar(range(5, wdTop, 5, row - 1, false), 'FBBF24', 0);
-  const wdSlot = chartSlot(wdTop - 2, 14);
-  dash.charts.push({
-    type: 'col', title: 'Расходы по дням недели', from: [10, wdSlot.from], to: [21, wdSlot.to],
-    categories: sheetRef(DASH, range(1, wdTop, 1, row - 1)),
-    series: [{ name: 'Расходы', ref: sheetRef(DASH, range(2, wdTop, 2, row - 1)), color: 'F59E0B' }],
-  });
-  row++;
-
-  // Income by category
-  const incomeCats = uniq(tx.filter(t => t.type === 'income').map(t => t.category));
-  if (incomeCats.length) {
-    section('Доходы по категориям');
-    header(['Категория', 'Сумма', 'Доля']);
-    const top = row;
-    incomeCats.forEach(cat => {
-      const k = row + 1;
-      dash.set(1, row, cat, S.tdBold);
-      dash.formula(2, row, sumIfs(`${OP.type},"Доход"`, `${OP.cat},B${k}`), S.tdMoney);
-      dash.formula(3, row, `IF(${incCell}=0,0,C${k}/${incCell})`, S.tdPct);
-      row++;
-    });
-    dash.dataBar(range(3, top, 3, row - 1, false), '4ADE80', 0, 1);
-    row++;
-  }
-
   // Top expenses
   section('10 крупнейших расходов');
   header(['Дата', 'Категория', 'Подкатегория', 'Счёт', 'Сумма', 'Заметка']);
@@ -554,32 +540,28 @@ export function buildReport(input: ReportInput): Uint8Array {
   }
   row++;
 
-  // Spending heat map: categories × the last 12 months
-  if (months.length && cats.length) {
-    // The heat map is wide: start it below the charts so they do not cover it.
-    const hm = months.slice(-12);
-    const lastChart = charts[charts.length - 1];
-    if (lastChart && 2 + hm.length >= 10) row = Math.max(row, lastChart.to + 2);
-    section('Расходы по категориям и месяцам');
-    dash.set(1, row, 'Категория', S.th);
-    hm.forEach((m, i) => dash.set(2 + i, row, monthLabel(m), S.th));
-    dash.set(2 + hm.length, row, 'Итого', S.th);
-    for (let c = 9; c <= 2 + hm.length; c++) dash.colWidths[c] = Math.max(dash.colWidths[c] ?? 0, 11);
-    dash.rowHeights[row] = 30;
-    row++;
+  // Accounts
+  if (accountsList.length) {
+    section('Движение по счетам');
+    header(['Счёт', 'Поступления', 'Списания', 'Чистый поток', 'Расходы', 'Доходы', 'Переводы на счёт', 'Переводы со счёта']);
     const top = row;
-    cats.forEach(cat => {
+    accountsList.forEach(acc => {
       const k = row + 1;
-      dash.set(1, row, cat, S.tdBold);
-      hm.forEach((m, i) => dash.formula(2 + i, row, sumIfs(`${OP.type},"Расход"`, `${OP.cat},$B${k}`, `${OP.month},"${m}"`), S.tdNum));
-      dash.formula(2 + hm.length, row, `SUM(${ref(2, row)}:${ref(1 + hm.length, row)})`, S.totMoney);
+      dash.set(1, row, acc, S.tdBold);
+      dash.formula(6, row, sumIfs(`${OP.type},"Доход"`, `${OP.acc},B${k}`), S.tdMoney);
+      dash.formula(5, row, sumIfs(`${OP.type},"Расход"`, `${OP.acc},B${k}`), S.tdMoney);
+      dash.formula(7, row, sumIfs(`${OP.type},"Перевод"`, `${OP.toAcc},B${k}`), S.tdMoney);
+      dash.formula(8, row, sumIfs(`${OP.type},"Перевод"`, `${OP.acc},B${k}`), S.tdMoney);
+      dash.formula(2, row, `G${k}+H${k}`, S.tdMoney);
+      dash.formula(3, row, `F${k}+I${k}`, S.tdMoney);
+      dash.formula(4, row, `C${k}-D${k}`, S.tdMoney);
       row++;
     });
-    dash.colorScale(range(2, top, 1 + hm.length, row - 1, false), 'FFFFFF', 'F87171');
+    dash.whenFormula(range(4, top, 4, row - 1, false), `${ref(4, top)}<0`, redText);
     row++;
   }
 
-  // Charts sit beside the tables; make sure the sheet is tall enough to show the last one.
+  dash.zoom = 70;
   wb.activeSheet = 0;
   return wb.toBytes();
 }

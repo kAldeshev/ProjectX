@@ -48,6 +48,7 @@ import { startOfMonth, endOfMonth, format } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { tr, localeTag, dateLocale } from '../i18n';
 import { signedAmount } from '../utils/amounts';
+import { txAccountName } from '../utils/accountNames';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type SubTab = 'day' | 'calendar' | 'month' | 'summary';
@@ -130,8 +131,8 @@ export function TransactionsScreen() {
         if (filterType !== 'all' && t.type !== filterType) return false;
         const cat = getCategoryById(t.categoryId);
         // A transfer matches by either of its two accounts.
-        const accountNames = [t.accountId, t.toAccountId]
-          .map(id => id && allAccounts.find(a => a.id === id)?.name.toLowerCase());
+        const accountNames = [txAccountName(t, allAccounts), txAccountName(t, allAccounts, true)]
+          .map(n => n?.toLowerCase());
         return (
           cat?.name.toLowerCase().includes(q) ||
           t.note?.toLowerCase().includes(q) ||

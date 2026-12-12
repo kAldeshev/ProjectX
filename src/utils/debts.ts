@@ -27,43 +27,62 @@ function effectOn(t: Transaction, accountId: string): number {
 }
 
 export interface PersonDebt {
+  /** '' for the «Без имени» row: what the debt accounts hold that no person accounts for. */
   person: string;
   /** Positive: the person owes the user; negative: the user owes the person. */
   balance: number;
   count: number;
   lastDate: string;
+  /** The «Без имени» row only: the opening balances of the debt accounts, which it includes. */
+  opening?: number;
 }
 
 /** Same person written a little differently («Иван», «иван ») counts as one. */
 export const personKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
 
+/**
+ * Who owes whom. Operations saved without a name and the balances the debt accounts were
+ * opened with go to a «Без имени» row (person ''), so the rows add up to the accounts.
+ */
 export function debtsByPerson(transactions: Transaction[], accounts: Account[]): PersonDebt[] {
-  const debtIds = accounts.filter(isDebtAccount).map(a => a.id);
-  if (!debtIds.length) return [];
-  const map = new Map<string, PersonDebt>();
+  const debt = accounts.filter(isDebtAccount);
+  if (!debt.length) return [];
+  const debtIds = new Set(debt.map(a => a.id));
+  // The «Без имени» row takes only accounts of type «Долг»: one matched by name alone may be
+  // a bank loan, and its payments are not debts between people.
+  const typed = debt.filter(a => a.type === 'debt');
+  const { toMain } = require('./currency');
+  // A liability's opening balance is what the user owes, whatever sign it was typed with.
+  const opening = typed.reduce((s, a) => {
+    const o = a.openingBalance ?? 0;
+    return s + toMain(a.assetType === 'liability' ? -Math.abs(o) : o, a.currency);
+  }, 0);
+  const unnamed: PersonDebt = { person: '', balance: opening, count: 0, lastDate: '', opening };
+  const map = new Map<string, PersonDebt>([['', unnamed]]);
   for (const t of transactions) {
-    if (!t.person?.trim()) continue;
-    const effect = debtIds.reduce((s, id) => s + effectOn(t, id), 0);
+    if (!debtIds.has(t.accountId) && !(t.toAccountId && debtIds.has(t.toAccountId))) continue;
+    const key = personKey(t.person ?? '');
+    const effect = (key ? debt : typed).reduce((s, a) => s + effectOn(t, a.id), 0);
     if (!effect) continue;
-    const key = personKey(t.person);
     const prev = map.get(key);
     if (prev) {
       prev.balance += effect;
       prev.count += 1;
       if (t.date > prev.lastDate) prev.lastDate = t.date;
     } else {
-      map.set(key, { person: t.person.trim(), balance: effect, count: 1, lastDate: t.date });
+      map.set(key, { person: t.person!.trim(), balance: effect, count: 1, lastDate: t.date });
     }
   }
   return [...map.values()].sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance));
 }
 
-/** The person's operations on debt accounts, newest first. */
+/** The person's operations on debt accounts, newest first. An empty name gives the operations saved without one. */
 export function personOperations(transactions: Transaction[], accounts: Account[], person: string): Transaction[] {
   const debtIds = new Set(accounts.filter(isDebtAccount).map(a => a.id));
   const key = personKey(person);
   return transactions
-    .filter(t => t.person && personKey(t.person) === key && (debtIds.has(t.accountId) || (!!t.toAccountId && debtIds.has(t.toAccountId))))
+    .filter(t => (key ? !!t.person && personKey(t.person) === key : !t.person?.trim())
+      && (debtIds.has(t.accountId) || (!!t.toAccountId && debtIds.has(t.toAccountId))))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 

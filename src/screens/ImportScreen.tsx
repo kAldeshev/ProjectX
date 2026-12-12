@@ -1,5 +1,6 @@
 ﻿import React, { useMemo, useState } from 'react';
 import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet, Modal } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
@@ -237,7 +238,7 @@ export function ImportScreen() {
         <Text style={styles.title}>{tr('Импорт данных')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <MaterialIcons name="table-chart" size={22} color={colors.success} />
@@ -309,7 +310,7 @@ export function ImportScreen() {
             <Text style={styles.btnPrimaryText}>{tr('Импортировать')}</Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <Modal visible={!!langPick} transparent animationType="fade" onRequestClose={() => setLangPick(null)}>
         <View style={styles.overlay}>

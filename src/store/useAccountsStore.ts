@@ -209,12 +209,27 @@ export const useAccountsStore = create<AccountsState>((set, get) => ({
     return { accounts };
   }),
 
-  remove: (id) => set(s => {
-    const accounts = s.accounts.filter(a => a.id !== id);
-    addTombstones('accounts', [id]);
-    persistAccounts(accounts);
-    return { accounts };
-  }),
+  remove: (id) => {
+    // Its operations stay in the history, reports and totals of income and spending, under
+    // the account's name kept on them; transfers stay too, so other balances do not move.
+    const account = get().accounts.find(a => a.id === id);
+    const txStore = useTransactionsStore.getState();
+    const changes = account ? txStore.getByAccount(id).map(t => ({
+      id: t.id,
+      data: t.accountId === id ? { accountName: account.name } : { toAccountName: account.name },
+    })) : [];
+    if (changes.length) {
+      txStore.bulkUpdate(changes);
+      // Not the user's own edit: nothing to undo.
+      txStore.clearLastAction();
+    }
+    set(s => {
+      const accounts = s.accounts.filter(a => a.id !== id);
+      addTombstones('accounts', [id]);
+      persistAccounts(accounts);
+      return { accounts };
+    });
+  },
 
   getTotalBalance: () => {
     const { accounts } = get();

@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { useAccountsStore } from './src/store/useAccountsStore';
 import { useTransactionsStore } from './src/store/useTransactionsStore';
@@ -70,6 +71,7 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <KeyboardProvider>
       <SafeAreaProvider>
         <ThemeProvider>
           <AppScale>
@@ -82,6 +84,7 @@ export default function App() {
           </AppScale>
         </ThemeProvider>
       </SafeAreaProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }

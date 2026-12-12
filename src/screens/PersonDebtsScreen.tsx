@@ -30,21 +30,31 @@ export function PersonDebtsScreen() {
   const settings = useSettingsStore(s => s.settings);
 
   const ops = useMemo(() => personOperations(transactions, accounts, person), [transactions, accounts, person]);
-  const balance = useMemo(
-    () => debtsByPerson(transactions, accounts).find(d => personKey(d.person) === personKey(person))?.balance ?? 0,
+  // An empty name is the «Без имени» row: opening balances and operations saved without a person.
+  const row = useMemo(
+    () => debtsByPerson(transactions, accounts).find(d => personKey(d.person) === personKey(person)),
     [transactions, accounts, person],
   );
+  const balance = row?.balance ?? 0;
+  const unnamed = !person;
   const settled = Math.abs(balance) < 0.5;
+  const title = person || tr('Без имени');
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
-      <SettingsHeader title={person} colors={colors} />
+      <SettingsHeader title={title} colors={colors} />
       <View style={styles.summary}>
-        <Text style={styles.summaryLabel}>{settled ? tr('Долг закрыт') : balance > 0 ? tr('{person} должен вам', { person }) : tr('Вы должны: {person}', { person })}</Text>
+        <Text style={styles.summaryLabel}>{settled ? tr('Долг закрыт') : unnamed ? tr('Не распределено по людям') : balance > 0 ? tr('{person} должен вам', { person: title }) : tr('Вы должны: {person}', { person: title })}</Text>
         {!settled && (
           <Text style={[styles.summaryValue, { color: balance > 0 ? colors.asset : colors.liability }]}>
             {formatAmount(Math.abs(balance), settings)}
+          </Text>
+        )}
+        {unnamed && (
+          <Text style={styles.hint}>
+            {tr('Операции по счетам «Долг», где не указан человек. Откройте операцию и впишите имя — сумма перейдёт к этому человеку.')}
+            {Math.abs(row?.opening ?? 0) >= 0.5 ? '\n' + tr('Начальный остаток счетов: {amount}', { amount: formatAmount(row!.opening!, settings) }) : ''}
           </Text>
         )}
       </View>
@@ -70,6 +80,7 @@ function makeStyles(colors: ColorPalette) {
     summary: { alignItems: 'center', paddingVertical: spacing.lg },
     summaryLabel: { ...T.subhead, color: colors.textSecondary },
     summaryValue: { ...T.title2, marginTop: 4, fontVariant: ['tabular-nums'] },
+    hint: { ...T.footnote, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm, paddingHorizontal: spacing.lg },
     row: { backgroundColor: colors.card },
     first: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
     last: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },

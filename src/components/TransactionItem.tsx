@@ -6,6 +6,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Transaction } from '../types';
 import { getCategoryById } from '../data/categories';
 import { useAccountsStore } from '../store/useAccountsStore';
+import { txAccountName } from '../utils/accountNames';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { fontSize, spacing, type } from '../theme';
@@ -19,15 +20,14 @@ interface Props {
 }
 
 export function TransactionItem({ transaction, onPress }: Props) {
-  const getById = useAccountsStore(s => s.getById);
   const settings = useSettingsStore(s => s.settings);
   const colors = useColors();
   // Text sizes follow the text-size setting by themselves (AppText); the icon and row height follow too.
   const scale = useTextScale();
 
   const category = getCategoryById(transaction.categoryId);
-  const account = getById(transaction.accountId);
-  const toAccount = transaction.toAccountId ? getById(transaction.toAccountId) : undefined;
+  const accounts = useAccountsStore(s => s.accounts);
+  const accountName = txAccountName(transaction, accounts);
 
   const isIncome = transaction.type === 'income';
   const isTransfer = transaction.type === 'transfer';
@@ -43,7 +43,7 @@ export function TransactionItem({ transaction, onPress }: Props) {
   let subtitle: string;
 
   if (isTransfer) {
-    title = `${account?.name ?? '?'} → ${toAccount?.name ?? '?'}`;
+    title = `${accountName ?? '?'} → ${txAccountName(transaction, accounts, true) ?? '?'}`;
     subtitle = [transaction.person, transaction.note].filter(Boolean).join(' · ') || tr('Перевод');
   } else {
     if (parentCat) {
@@ -53,7 +53,7 @@ export function TransactionItem({ transaction, onPress }: Props) {
       title = category?.name ?? '—';
       subcategoryName = undefined;
     }
-    const parts = [isRefund && !transaction.note?.startsWith(tr('Возврат')) ? tr('Возврат') : '', account?.name, transaction.person, transaction.note].filter(Boolean);
+    const parts = [isRefund && !transaction.note?.startsWith(tr('Возврат')) ? tr('Возврат') : '', accountName, transaction.person, transaction.note].filter(Boolean);
     subtitle = parts.join(' · ') || '—';
   }
 

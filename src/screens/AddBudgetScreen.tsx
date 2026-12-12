@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -100,7 +101,7 @@ export function AddBudgetScreen() {
         ) : <View style={styles.headerBtn} />}
       </View>
 
-      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <KeyboardAwareScrollView bottomOffset={24} style={styles.scroll} showsVerticalScrollIndicator={false}>
 
         {/* Kind: a spending limit or an income plan */}
         <View style={styles.field}>
@@ -206,7 +207,7 @@ export function AddBudgetScreen() {
         </View>
 
         <View style={{ height: spacing.xxl }} />
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <TouchableOpacity
         style={[styles.saveBtn, {

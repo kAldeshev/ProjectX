@@ -86,6 +86,10 @@ export interface Transaction {
   recurringNext?: string;
   /** For a copy created by an auto-operation: that operation's id. */
   autoFrom?: string;
+  /** The account's name, kept when the account is deleted: its operations stay under it. */
+  accountName?: string;
+  /** The same for the account a transfer goes to. */
+  toAccountName?: string;
   /** For an operation on a debt account: who owes or is owed. */
   person?: string;
   /** The account's currency when it differs from the main one (amount is in it). */
@@ -127,7 +131,7 @@ export interface AppSettings {
   showCents: boolean;
   startDayOfMonth: number;
   transactionStartScreen: 'day' | 'calendar';
-  aiProvider?: 'openai' | 'anthropic' | 'openrouter' | 'custom';
+  aiProvider?: 'openai' | 'anthropic' | 'openrouter' | 'google' | 'nvidia' | 'groq' | 'custom';
   aiApiKey?: string;
   aiModel?: string;
   aiBaseUrl?: string;

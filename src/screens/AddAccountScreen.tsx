@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, TextInput, TouchableOpacity, ScrollView, Switch, StyleSheet } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
@@ -133,7 +134,7 @@ export function AddAccountScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
 
         {/* Name */}
         <View style={styles.section}>
@@ -279,7 +280,7 @@ export function AddAccountScreen() {
           <Text style={{ fontSize: 12, color: colors.textTertiary, marginTop: 4 }}>{tr('Если заполнено, рядом со счётом появится значок ⓘ — нажмите на него, чтобы прочитать.')}</Text>
         </View>
 
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

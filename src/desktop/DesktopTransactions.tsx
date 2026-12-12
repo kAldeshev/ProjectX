@@ -25,6 +25,7 @@ import { cssVars, DESKTOP_CSS } from './desktopCss';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 import type { TypeFilter } from './desktopStore';
+import { txAccountName } from '../utils/accountNames';
 type SortKey = 'date' | 'category' | 'note' | 'account' | 'amount';
 const ROW_LIMIT = 1500;
 
@@ -72,7 +73,7 @@ export function DesktopTransactionsView() {
   const stateRef = useRef({ shown: [] as Transaction[], selected: new Set<string>(), selTx: [] as Transaction[], lastClicked: null as string | null, menu: null as { x: number; y: number } | null });
   const tableRef = useRef<HTMLDivElement>(null);
 
-  const accountName = (id?: string) => (id ? accounts.find(a => a.id === id)?.name ?? '?' : '');
+  const accountName = (t: Transaction, to = false) => txAccountName(t, accounts, to) ?? (to && !t.toAccountId ? '' : '?');
   const searching = query.trim().length > 0;
 
   const rows = useMemo(() => {
@@ -83,7 +84,7 @@ export function DesktopTransactionsView() {
       if (catFilter && t.categoryId !== catFilter && getCategoryById(t.categoryId)?.parentId !== catFilter) return false;
       // A search looks through every period, like on the phone.
       if (!q) return inPeriod(parseISO(t.date), periodKind, anchor);
-      const hay = [categoryLabel(t.categoryId), t.note, t.detail, t.person, accountName(t.accountId), accountName(t.toAccountId), String(t.amount)]
+      const hay = [categoryLabel(t.categoryId), t.note, t.detail, t.person, accountName(t), accountName(t, true), String(t.amount)]
         .filter(Boolean).join(' ').toLowerCase();
       return hay.includes(q);
     });
@@ -91,7 +92,7 @@ export function DesktopTransactionsView() {
       switch (sort.key) {
         case 'amount': return net(t) || t.amount;
         case 'category': return t.type === 'transfer' ? tr('Перевод') : categoryLabel(t.categoryId);
-        case 'account': return accountName(t.accountId);
+        case 'account': return accountName(t);
         case 'note': return t.note || t.detail || '';
         default: return t.date;
       }
@@ -333,7 +334,7 @@ export function DesktopTransactionsView() {
                         <span>{desc || (t.detail ? '' : '—')}</span>
                         {t.detail ? <span className="muted">{desc ? ' · ' : ''}{t.detail}</span> : null}
                       </td>
-                      <td className="muted">{transfer ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId)}</td>
+                      <td className="muted">{transfer ? `${accountName(t)} → ${accountName(t, true)}` : accountName(t)}</td>
                       <td className="num" style={{ color }}>
                         {transfer ? '' : plus ? '+' : '−'}{formatAmount(t.amount, withSymbol(settings, t.currency))}
                       </td>

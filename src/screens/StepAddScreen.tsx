@@ -2,6 +2,7 @@
 // details), with the user's most frequent categories, amounts and notes laid out as buttons.
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, TouchableOpacity, ScrollView, StyleSheet, TextInput, Modal, Vibration, Platform } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -564,11 +565,11 @@ export function StepAddScreen() {
         </ScrollView>
       )}
 
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={styles.stepNum}>{tr('Шаг')} {stepIndex + 1} {tr('из')} {steps.length}</Text>
         <Text style={styles.stepTitle}>{tr(STEP_TITLES[stepKey])}</Text>
         {renderStep()}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {showCalendar && (
         <DatePicker value={date} onClose={d => { setShowCalendar(false); if (d) chooseDate(d); }} />

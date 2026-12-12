@@ -11,6 +11,7 @@ import { sheetWidth } from '../theme/layout';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import {
   parseVoiceInput, parseVoiceInputWithAI, ParsedTransaction, findCategoryInText, findAccountInText, pickFromListWithAI,
+  aiOptionsFrom,
 } from '../utils/voiceParser';
 import { getCategoryById, getExpenseCategories, getIncomeCategories } from '../data/categories';
 import { useAccountsStore } from '../store/useAccountsStore';
@@ -78,12 +79,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   const categoriesOf = (type: 'expense' | 'income') => type === 'income' ? getIncomeCategories() : getExpenseCategories();
 
   const hasAI = !!(settings.aiApiKey && settings.aiProvider && settings.aiModel);
-  const aiOptions = () => ({
-    apiKey: settings.aiApiKey!,
-    provider: settings.aiProvider!,
-    model: settings.aiModel!,
-    baseUrl: settings.aiBaseUrl || '',
-  });
+  const aiOptions = () => aiOptionsFrom(settings)!;
 
   // The account said in the command; otherwise this screen's account, or the only one there is.
   const resolveAccount = (hint: string | null): string | null => {

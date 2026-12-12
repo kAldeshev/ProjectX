@@ -18,6 +18,7 @@ import { tr, withLang, getLang } from '../../i18n';
 import { WORLD_CURRENCIES } from '../../data/currencyList';
 import { currencyName, rateToMain, userCurrencies } from '../currency';
 import { signedAmount } from '../amounts';
+import { txAccountName } from '../accountNames';
 
 const PERIOD_LABEL = { weekly: 'Неделя', monthly: 'Месяц', yearly: 'Год' } as const;
 
@@ -43,7 +44,6 @@ const stamp = () => format(new Date(), 'yyyy-MM-dd_HHmm');
 /** Builds the Excel report for these operations and hands it to the user. */
 export async function exportTransactionsReport(transactions: Transaction[], scope: string): Promise<void> {
   const accounts = useAccountsStore.getState().accounts;
-  const accountName = (id?: string) => (id ? accounts.find(a => a.id === id)?.name : '') ?? tr('Удалённый счёт');
   const colors: Record<string, string> = {};
   const rows: ReportTransaction[] = transactions.map(t => {
     const { parent, sub } = splitCategory(t.categoryId);
@@ -55,8 +55,8 @@ export async function exportTransactionsReport(transactions: Transaction[], scop
       amount: signedAmount(t),
       category: t.type === 'transfer' ? (parent?.name ?? tr('Перевод')) : (parent?.name ?? tr('Без категории')),
       subcategory: sub?.name ?? '',
-      account: accountName(t.accountId),
-      toAccount: t.toAccountId ? accountName(t.toAccountId) : '',
+      account: txAccountName(t, accounts) ?? tr('Удалённый счёт'),
+      toAccount: t.toAccountId ? txAccountName(t, accounts, true) ?? tr('Удалённый счёт') : '',
       note: t.note ?? '',
       detail: t.detail ?? '',
     };

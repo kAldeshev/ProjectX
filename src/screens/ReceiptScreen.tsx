@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Modal, Platform, TextInput } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -182,7 +183,7 @@ export function ReceiptScreen() {
 
       {phase === 'review' && (
         <>
-          <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.md }}>
+          <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.md }}>
             <View style={styles.card}>
               <View style={styles.row}>
                 <Text style={styles.label}>{tr('Магазин')}</Text>
@@ -241,7 +242,7 @@ export function ReceiptScreen() {
               );
             })}
             <Text style={styles.hint}>{tr('Нажмите на позицию, чтобы сменить категорию, сумму или убрать её.')}</Text>
-          </ScrollView>
+          </KeyboardAwareScrollView>
 
           <TouchableOpacity style={[styles.saveBtn]} onPress={save}>
             <Text style={styles.primaryBtnText}>

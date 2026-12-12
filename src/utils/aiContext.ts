@@ -9,6 +9,7 @@ import { getCategoryById, isIncomeCategory } from '../data/categories';
 import { signedAmount } from './amounts';
 import { monthOverview, budgetMode, activeBudgets, mandatoryCategories } from './planning';
 import { debtsByPerson } from './debts';
+import { txAccountName } from './accountNames';
 
 const MAX_RECENT = 400;
 const n = (x: number) => String(Math.round(x));
@@ -27,7 +28,6 @@ export function buildFinanceContext(
   settings: AppSettings,
   today = new Date(),
 ): string {
-  const accName = new Map(accounts.map(a => [a.id, a.name]));
   const lines: string[] = [];
   lines.push(`Сегодня: ${format(today, 'yyyy-MM-dd')}. Валюта: ${settings.currency} (${settings.currencySymbol}).`);
 
@@ -90,7 +90,7 @@ export function buildFinanceContext(
   const debts = debtsByPerson(transactions, accounts).filter(d => Math.abs(d.balance) >= 1);
   if (debts.length) {
     lines.push('\n## Долги по людям (плюс — должны пользователю, минус — должен пользователь)');
-    for (const d of debts) lines.push(`${d.person}; ${n(d.balance)}`);
+    for (const d of debts) lines.push(`${d.person || 'без имени (и начальный остаток счетов «Долг»)'}; ${n(d.balance)}`);
   }
 
   const since = subDays(today, 90);
@@ -101,7 +101,7 @@ export function buildFinanceContext(
   lines.push(`\n## Операции за последние 90 дней${recent.length === MAX_RECENT ? ` (последние ${MAX_RECENT})` : ''} (дата; тип; сумма; категория; счёт; заметка)`);
   for (const t of recent) {
     const type = t.type === 'transfer' ? 'перевод' : t.isRefund ? 'возврат' : t.type === 'income' ? 'доход' : 'расход';
-    const where = t.type === 'transfer' ? `${accName.get(t.accountId) ?? '?'} → ${accName.get(t.toAccountId ?? '') ?? '?'}` : accName.get(t.accountId) ?? '?';
+    const where = t.type === 'transfer' ? `${txAccountName(t, accounts) ?? '?'} → ${txAccountName(t, accounts, true) ?? '?'}` : txAccountName(t, accounts) ?? '?';
     const cat = t.type === 'transfer' ? '' : categoryLabel(t.categoryId);
     const note = [t.person, t.note].filter(Boolean).join(', ').replace(/[;\n]/g, ' ');
     lines.push(`${localDayKey(t.date)}; ${type}; ${n(t.amount)}; ${cat}; ${where}; ${note}`);

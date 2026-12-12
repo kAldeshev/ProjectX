@@ -76,7 +76,10 @@ export function AssetsScreen() {
   const sections = [...assetGroups, ...liabilityGroups];
 
   const handleDelete = (account: Account) => {
-    Alert.alert(tr('Удалить счет'), tr('Удалить "{name}"?', { name: account.name }), [
+    const count = useTransactionsStore.getState().getByAccount(account.id).length;
+    const message = tr('Удалить "{name}"?', { name: account.name })
+      + (count ? '\n\n' + tr('Его операции ({count}) останутся в истории и отчётах под названием «{name}».', { count, name: account.name }) : '');
+    Alert.alert(tr('Удалить счет'), message, [
       { text: tr('Отмена'), style: 'cancel' },
       { text: tr('Удалить'), style: 'destructive', onPress: () => removeAccount(account.id) },
     ]);
@@ -176,12 +179,12 @@ export function AssetsScreen() {
               <Text style={styles.sectionTitle}>{tr('Долги по людям')}</Text>
             </View>
             {debts.map((d, index) => (
-              <View key={d.person} style={[styles.groupRow, index === 0 && styles.groupFirst, index === debts.length - 1 && styles.groupLast]}>
+              <View key={d.person || '-'} style={[styles.groupRow, index === 0 && styles.groupFirst, index === debts.length - 1 && styles.groupLast]}>
                 <TouchableOpacity style={styles.accountRow} activeOpacity={0.6}
                   onPress={() => navigation.navigate('PersonDebts', { person: d.person })}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.accountName} numberOfLines={1}>{d.person}</Text>
-                    <Text style={styles.debtHint}>{d.balance > 0 ? tr('должен вам') : tr('вы должны')}</Text>
+                    <Text style={styles.accountName} numberOfLines={1}>{d.person || tr('Без имени')}</Text>
+                    <Text style={styles.debtHint}>{!d.person ? tr('не указан человек') : d.balance > 0 ? tr('должен вам') : tr('вы должны')}</Text>
                   </View>
                   <Text style={[styles.accountBalance, { color: d.balance > 0 ? colors.asset : colors.liability }]}>
                     {formatAmount(Math.abs(d.balance), settings)}
