@@ -177,8 +177,16 @@ export interface MonthOverview {
     balance: number;
     /** What will be left of the limit at the month's end (negative: over the limit). */
     limitLeft: number;
+    /** Mandatory payments still due up to the balance forecast's day. */
     remainingMandatory: number;
+    /** Mandatory payments still due this month (in `spend`). */
+    monthMandatory: number;
     expectedIncome: number;
+    /** Everyday (not mandatory) spending per day so far this month, and the days it is carried on for:
+     *  to the month's end (`spend`) and to the forecast's day (`balance`). */
+    pace: number;
+    daysLeft: number;
+    horizonDays: number;
     /** The day the balance forecast is for (the month's end, or a date after it — see settings.forecastTo). */
     until: Date;
   };
@@ -266,7 +274,9 @@ export function monthOverview(
       balance: liquid - mandatoryToHorizon - pace * horizonDays + expectedIncome,
       limitLeft: limit - forecastSpend,
       remainingMandatory: mandatoryToHorizon,
+      monthMandatory: remainingMandatory,
       expectedIncome,
+      pace, daysLeft, horizonDays,
       until: beyond ? horizon : monthEnd,
     },
   };

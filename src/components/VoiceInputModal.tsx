@@ -41,7 +41,8 @@ interface Props {
 type AskField = 'category' | 'account' | 'toAccount';
 type ListenMode = 'command' | AskField;
 /** The parsed command plus the accounts it resolved to (null while unknown); `toAccountId` for a transfer. */
-type Parsed = ParsedTransaction & { accountId: string | null; toAccountId: string | null };
+/** `byAI`: the result came from the AI (the label says «Распознано (AI)»), not from the parser on the phone. */
+type Parsed = ParsedTransaction & { accountId: string | null; toAccountId: string | null; byAI?: boolean };
 
 const EXAMPLES = [
   'потратил 5000 еда наличными',
@@ -264,6 +265,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
         accountHint: result.accountHint ?? (same ? local.accountHint : null),
         toAccountHint: result.toAccountHint ?? (same ? local.toAccountHint : null),
       }, value);
+      merged.byAI = true;
       setParsed(merged);
       return merged;
     } catch (e: any) {
@@ -445,7 +447,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
             {parsed && parsed.amount && (
               <View style={styles.preview}>
                 <Text style={styles.previewTitle}>
-                  {parsed.confidence >= 0.85 ? tr('Распознано (AI):') : tr('Распознано:')}
+                  {parsed.byAI ? tr('Распознано (AI):') : tr('Распознано (без AI):')}
                 </Text>
                 <View style={styles.previewRow}>
                   <Text style={styles.previewLabel}>{tr('Тип')}</Text>

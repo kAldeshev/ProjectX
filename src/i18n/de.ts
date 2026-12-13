@@ -1,5 +1,15 @@
 // German texts by their Russian originals (see ./index.ts).
 export const DE: Record<string, string> = {
+  'Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.': 'Bargeld und Geld auf Karten (ohne Ersparnisse und Schulden) minus die Pflichtzahlungen, die {until} anstehen.',
+  'Свободные деньги, поделённые на дни {until}, включая сегодня.': 'Freies Geld geteilt durch die Tage {until}, heute eingeschlossen.',
+  'Лимит месяца минус расходы с 1-го числа по сегодня.': 'Das Monatslimit minus die Ausgaben vom 1. bis heute.',
+  'Уже потрачено в этом месяце + оставшиеся обязательные платежи месяца + повседневные траты в нынешнем темпе до конца месяца. Темп — повседневные расходы (без обязательных) с 1-го числа, делённые на прошедшие дни.': 'Bereits in diesem Monat ausgegeben + die restlichen Pflichtzahlungen des Monats + Alltagsausgaben im aktuellen Tempo bis Monatsende. Das Tempo sind die Alltagsausgaben (ohne Pflichtzahlungen) seit dem 1. geteilt durch die vergangenen Tage.',
+  'Лимит месяца минус прогноз расходов за месяц.': 'Das Monatslimit minus die prognostizierten Ausgaben des Monats.',
+  'Деньги на наличных и картах сейчас минус обязательные платежи до этой даты, минус повседневные траты в нынешнем темпе за оставшиеся дни, плюс ожидаемый доход.': 'Bargeld und Geld auf Karten jetzt minus Pflichtzahlungen bis zu diesem Datum, minus Alltagsausgaben im aktuellen Tempo für die restlichen Tage, plus erwartete Einnahmen.',
+  'Как считается': 'Wie es berechnet wird',
+  'Распознано (без AI):': 'Erkannt (ohne KI):',
+  'Валюта используется': 'Währung wird verwendet',
+  'В {code} ведётся счёт «{name}». Чтобы удалить валюту, смените валюту счёта или удалите счёт.': 'Das Konto „{name}“ wird in {code} geführt. Um die Währung zu entfernen, ändern Sie die Währung des Kontos oder löschen Sie das Konto.',
   'Исходная сумма: {amount}': 'Ursprünglicher Betrag: {amount}',
   'Нет курса {code}. Задайте его в «Настройки → Курс валют».': 'Kein Kurs für {code}. Legen Sie ihn unter „Einstellungen → Wechselkurse“ fest.',
   'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'Noch keine anderen Währungen. Fügen Sie eine mit der Schaltfläche unten hinzu.',

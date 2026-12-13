@@ -20,7 +20,7 @@ import { RootStackParamList } from '../types';
 import { APP_VERSION, checkForUpdate, installUpdate, updatesConfigured, useUpdateStore } from '../utils/updates';
 import { tr, LANGUAGES, localeTag, speechTag } from '../i18n';
 import { CurrencyPicker } from '../components/CurrencyPicker';
-import { userCurrencies, currencySymbol, refreshRates, rateToMain, setRateToMain, setMainCurrency, addCurrency } from '../utils/currency';
+import { userCurrencies, currencySymbol, refreshRates, rateToMain, setRateToMain, setMainCurrency, addCurrency, removeCurrency, currencyInUse } from '../utils/currency';
 import { SCALE_STEPS, stepIndex } from '../theme/textScale';
 import { formatAmount } from '../utils/formatters';
 import { voiceLanguageName, voiceLanguageOptions } from '../data/voiceLanguages';
@@ -324,6 +324,18 @@ export function MoreScreen() {
                     onChangeText={v => setRatesInput(prev => ({ ...prev, [code]: v }))}
                     placeholderTextColor={colors.textTertiary}
                   />
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Удалить')} hitSlop={8}
+                    onPress={() => {
+                      const used = currencyInUse(code);
+                      if (used && 'account' in used) {
+                        Alert.alert(tr('Валюта используется'), tr('В {code} ведётся счёт «{name}». Чтобы удалить валюту, смените валюту счёта или удалите счёт.', { code, name: used.account }));
+                        return;
+                      }
+                      removeCurrency(code);
+                      setRatesInput(prev => { const next = { ...prev }; delete next[code]; return next; });
+                    }}>
+                    <MaterialIcons name="delete-outline" size={20} color={colors.textTertiary} />
+                  </TouchableOpacity>
                 </View>
               ))}
               {userCurrencies(settings).length < 2 && (

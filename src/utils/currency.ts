@@ -55,6 +55,23 @@ export function addCurrency(code: string): Promise<void> {
   return rate(code, useSettingsStore.getState().settings) ? Promise.resolve() : refreshRates().catch(() => {});
 }
 
+/** Why `code` cannot be removed from the user's currencies: the main one, or the account kept in it.
+ *  null: it can be. */
+export function currencyInUse(code: string): { main: true } | { account: string } | null {
+  if (code === useSettingsStore.getState().settings.currency) return { main: true };
+  const acc = useAccountsStore.getState().accounts.find(a => a.currency === code);
+  return acc ? { account: acc.name } : null;
+}
+
+/** Removes a currency the user added (and its rate). */
+export function removeCurrency(code: string) {
+  if (currencyInUse(code)) return;
+  const st = useSettingsStore.getState();
+  const rates = { ...(st.settings.exchangeRates ?? {}) };
+  if (code !== 'KZT') delete rates[code];
+  st.update({ currencies: (st.settings.currencies ?? []).filter(c => c !== code), exchangeRates: rates });
+}
+
 function rate(code: string, s: AppSettings): number | null {
   const r = s.exchangeRates?.[code];
   if (r && r > 0) return r;

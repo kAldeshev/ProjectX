@@ -1,5 +1,15 @@
 // Turkish texts by their Russian originals (see ./index.ts).
 export const TR: Record<string, string> = {
+  'Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.': 'Nakit ve kartlardaki para (birikim ve borçlar hariç) eksi {until} ödenecek zorunlu ödemeler.',
+  'Свободные деньги, поделённые на дни {until}, включая сегодня.': 'Serbest para, bugün dahil {until} kalan gün sayısına bölünür.',
+  'Лимит месяца минус расходы с 1-го числа по сегодня.': 'Aylık limit eksi ayın 1’inden bugüne kadarki harcamalar.',
+  'Уже потрачено в этом месяце + оставшиеся обязательные платежи месяца + повседневные траты в нынешнем темпе до конца месяца. Темп — повседневные расходы (без обязательных) с 1-го числа, делённые на прошедшие дни.': 'Bu ay harcanan + ayın kalan zorunlu ödemeleri + ay sonuna kadar mevcut hızla günlük harcamalar. Hız, ayın 1’inden beri günlük harcamaların (zorunlular hariç) geçen gün sayısına bölünmesidir.',
+  'Лимит месяца минус прогноз расходов за месяц.': 'Aylık limit eksi ayın tahmini harcamaları.',
+  'Деньги на наличных и картах сейчас минус обязательные платежи до этой даты, минус повседневные траты в нынешнем темпе за оставшиеся дни, плюс ожидаемый доход.': 'Şu anki nakit ve kartlardaki para eksi bu tarihe kadarki zorunlu ödemeler, eksi kalan günler için mevcut hızla günlük harcamalar, artı beklenen gelir.',
+  'Как считается': 'Nasıl hesaplanır',
+  'Распознано (без AI):': 'Tanındı (AI olmadan):',
+  'Валюта используется': 'Para birimi kullanımda',
+  'В {code} ведётся счёт «{name}». Чтобы удалить валюту, смените валюту счёта или удалите счёт.': '«{name}» hesabı {code} cinsinden. Para birimini silmek için hesabın para birimini değiştirin veya hesabı silin.',
   'Исходная сумма: {amount}': 'Orijinal tutar: {amount}',
   'Нет курса {code}. Задайте его в «Настройки → Курс валют».': '{code} için kur yok. «Ayarlar → Döviz kurları» bölümünden girin.',
   'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'Henüz başka para birimi yok. Aşağıdaki düğmeyle ekleyin.',

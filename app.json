@@ -18,7 +18,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#E8534A"
+        "backgroundColor": "#2F72C4"
       },
       "package": "com.moneycontrol.app"
     },

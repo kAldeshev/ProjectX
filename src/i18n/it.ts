@@ -1,5 +1,15 @@
 // Italian texts by their Russian originals (see ./index.ts).
 export const IT: Record<string, string> = {
+  'Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.': 'Denaro in contanti e sulle carte (senza risparmi né debiti) meno i pagamenti obbligatori in scadenza {until}.',
+  'Свободные деньги, поделённые на дни {until}, включая сегодня.': 'Denaro libero diviso per i giorni {until}, oggi compreso.',
+  'Лимит месяца минус расходы с 1-го числа по сегодня.': 'Il limite del mese meno le spese dal giorno 1 a oggi.',
+  'Уже потрачено в этом месяце + оставшиеся обязательные платежи месяца + повседневные траты в нынешнем темпе до конца месяца. Темп — повседневные расходы (без обязательных) с 1-го числа, делённые на прошедшие дни.': 'Già speso questo mese + i pagamenti obbligatori rimanenti del mese + spese quotidiane al ritmo attuale fino a fine mese. Il ritmo è la spesa quotidiana (senza obbligatori) dal giorno 1 divisa per i giorni trascorsi.',
+  'Лимит месяца минус прогноз расходов за месяц.': 'Il limite del mese meno la spesa prevista del mese.',
+  'Деньги на наличных и картах сейчас минус обязательные платежи до этой даты, минус повседневные траты в нынешнем темпе за оставшиеся дни, плюс ожидаемый доход.': 'Denaro in contanti e sulle carte ora meno i pagamenti obbligatori fino a questa data, meno le spese quotidiane al ritmo attuale per i giorni rimanenti, più le entrate previste.',
+  'Как считается': 'Come si calcola',
+  'Распознано (без AI):': 'Riconosciuto (senza IA):',
+  'Валюта используется': 'Valuta in uso',
+  'В {code} ведётся счёт «{name}». Чтобы удалить валюту, смените валюту счёта или удалите счёт.': 'Il conto «{name}» è in {code}. Per rimuovere la valuta, cambia la valuta del conto o elimina il conto.',
   'Исходная сумма: {amount}': 'Importo originale: {amount}',
   'Нет курса {code}. Задайте его в «Настройки → Курс валют».': 'Nessun tasso per {code}. Impostalo in «Impostazioni → Tassi di cambio».',
   'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'Non ci sono ancora altre valute. Aggiungine una con il pulsante qui sotto.',

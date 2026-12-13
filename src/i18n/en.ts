@@ -1,5 +1,15 @@
 // English texts by their Russian originals (see ./index.ts).
 export const EN: Record<string, string> = {
+  'Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.': 'Money in cash and on cards (without savings or debts) minus the mandatory payments due {until}.',
+  'Свободные деньги, поделённые на дни {until}, включая сегодня.': 'Free money divided by the days {until}, today included.',
+  'Лимит месяца минус расходы с 1-го числа по сегодня.': 'The month’s limit minus spending from the 1st to today.',
+  'Уже потрачено в этом месяце + оставшиеся обязательные платежи месяца + повседневные траты в нынешнем темпе до конца месяца. Темп — повседневные расходы (без обязательных) с 1-го числа, делённые на прошедшие дни.': 'Already spent this month + the month’s remaining mandatory payments + everyday spending at the current pace to the month’s end. The pace is everyday spending (without mandatory payments) since the 1st divided by the days passed.',
+  'Лимит месяца минус прогноз расходов за месяц.': 'The month’s limit minus the forecast spending for the month.',
+  'Деньги на наличных и картах сейчас минус обязательные платежи до этой даты, минус повседневные траты в нынешнем темпе за оставшиеся дни, плюс ожидаемый доход.': 'Money in cash and on cards now minus mandatory payments up to this date, minus everyday spending at the current pace for the remaining days, plus expected income.',
+  'Как считается': 'How it is calculated',
+  'Распознано (без AI):': 'Recognized (without AI):',
+  'Валюта используется': 'Currency in use',
+  'В {code} ведётся счёт «{name}». Чтобы удалить валюту, смените валюту счёта или удалите счёт.': 'The account “{name}” is kept in {code}. To remove the currency, change the account’s currency or delete the account.',
   'Исходная сумма: {amount}': 'Original amount: {amount}',
   'Нет курса {code}. Задайте его в «Настройки → Курс валют».': 'No rate for {code}. Set it in “Settings → Exchange rates”.',
   'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'No other currencies yet. Add one with the button below.',

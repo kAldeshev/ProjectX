@@ -1,5 +1,15 @@
 // Spanish interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ES: Record<string, string> = {
+  'Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.': 'Dinero en efectivo y en tarjetas (sin ahorros ni deudas) menos los pagos obligatorios pendientes {until}.',
+  'Свободные деньги, поделённые на дни {until}, включая сегодня.': 'Dinero libre dividido entre los días {until}, hoy incluido.',
+  'Лимит месяца минус расходы с 1-го числа по сегодня.': 'El límite del mes menos los gastos desde el día 1 hasta hoy.',
+  'Уже потрачено в этом месяце + оставшиеся обязательные платежи месяца + повседневные траты в нынешнем темпе до конца месяца. Темп — повседневные расходы (без обязательных) с 1-го числа, делённые на прошедшие дни.': 'Ya gastado este mes + los pagos obligatorios restantes del mes + gastos diarios al ritmo actual hasta fin de mes. El ritmo son los gastos diarios (sin obligatorios) desde el día 1 divididos entre los días transcurridos.',
+  'Лимит месяца минус прогноз расходов за месяц.': 'El límite del mes menos el gasto previsto del mes.',
+  'Деньги на наличных и картах сейчас минус обязательные платежи до этой даты, минус повседневные траты в нынешнем темпе за оставшиеся дни, плюс ожидаемый доход.': 'Dinero en efectivo y en tarjetas ahora menos los pagos obligatorios hasta esa fecha, menos los gastos diarios al ritmo actual en los días restantes, más los ingresos esperados.',
+  'Как считается': 'Cómo se calcula',
+  'Распознано (без AI):': 'Reconocido (sin IA):',
+  'Валюта используется': 'Moneda en uso',
+  'В {code} ведётся счёт «{name}». Чтобы удалить валюту, смените валюту счёта или удалите счёт.': 'La cuenta «{name}» está en {code}. Para eliminar la moneda, cambia la moneda de la cuenta o elimina la cuenta.',
   'Исходная сумма: {amount}': 'Importe original: {amount}',
   'Нет курса {code}. Задайте его в «Настройки → Курс валют».': 'No hay tipo de cambio para {code}. Indícalo en «Ajustes → Tipos de cambio».',
   'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'Aún no hay otras monedas. Añade una con el botón de abajo.',

@@ -36,6 +36,10 @@ export function MonthPlanBar() {
   const accounts = useAccountsStore(s => s.accounts);
   const cats = useCategoriesStore(s => s.customCategories);
   const [open, setOpen] = useState(false);
+  const [paymentsOpen, setPaymentsOpen] = useState(false);
+  // The line whose «how it is counted» is shown (one at a time).
+  const [infoOf, setInfoOf] = useState<string | null>(null);
+  const info = (key: string) => ({ infoOpen: infoOf === key, onInfo: () => setInfoOf(infoOf === key ? null : key), iconColor: colors.textTertiary });
 
   const o = useMemo(
     () => monthOverview(settings, budgets, transactions, accounts),
@@ -78,7 +82,7 @@ export function MonthPlanBar() {
         )}
       </TouchableOpacity>
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} onShow={() => { setInfoOf(null); setPaymentsOpen(false); }}>
         <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setOpen(false)}>
           <View style={styles.sheet} onStartShouldSetResponder={() => true}>
             <View style={styles.grabber} />
@@ -88,24 +92,20 @@ export function MonthPlanBar() {
               <Text style={styles.section}>{tr('Свободно')} {untilLabel}</Text>
               <View style={styles.box}>
                 <Line label={tr('На счетах (наличные и карты)')} value={money(o.liquid)} styles={styles} />
-                <Line label={tr('Предстоящие обязательные платежи')} value={`− ${money(o.upcomingTotal)}`} styles={styles} />
-                <Line label={tr('Свободно')} value={money(o.freeUntilIncome)} strong color={o.freeUntilIncome < 0 ? colors.expense : colors.income} styles={styles} />
-                <Line label={tr('В день ({daysUntil} дн.)', { daysUntil: o.daysUntil })} value={`≈ ${money(Math.max(0, o.perDay))}`} styles={styles} last />
+                <Line label={tr('Предстоящие обязательные платежи')} value={`− ${money(o.upcomingTotal)}`} styles={styles}
+                  {...(o.upcoming.length > 0 ? { expanded: paymentsOpen, onPress: () => setPaymentsOpen(!paymentsOpen), iconColor: colors.textTertiary } : {})} />
+                {paymentsOpen && o.upcoming.map(p => (
+                  <Line key={`${p.category.id}_${p.date.toISOString()}`} sub
+                    label={`${p.name} · ${p.overdue ? tr('просрочен') : fmtDate(p.date)}`}
+                    value={money(p.amount)} color={p.overdue ? colors.expense : undefined} styles={styles} />
+                ))}
+                <Line label={tr('Свободно')} value={money(o.freeUntilIncome)} strong color={o.freeUntilIncome < 0 ? colors.expense : colors.income} styles={styles}
+                  info={tr('Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.', { until: untilLabel })
+                    + `\n${money(o.liquid)} − ${money(o.upcomingTotal)} = ${money(o.freeUntilIncome)}`} {...info('free')} />
+                <Line label={tr('В день ({daysUntil} дн.)', { daysUntil: o.daysUntil })} value={`≈ ${money(Math.max(0, o.perDay))}`} styles={styles} last
+                  info={tr('Свободные деньги, поделённые на дни {until}, включая сегодня.', { until: untilLabel })
+                    + `\n${money(o.freeUntilIncome)} ÷ ${o.daysUntil} ≈ ${money(Math.max(0, o.perDay))}`} {...info('perDay')} />
               </View>
-
-              {o.upcoming.length > 0 && (
-                <>
-                  <Text style={styles.section}>{tr('Обязательные платежи')} {untilLabel}</Text>
-                  <View style={styles.box}>
-                    {o.upcoming.map((p, i) => (
-                      <Line key={`${p.category.id}_${p.date.toISOString()}`}
-                        label={`${p.name} · ${p.overdue ? tr('просрочен') : fmtDate(p.date)}`}
-                        value={money(p.amount)} color={p.overdue ? colors.expense : undefined}
-                        styles={styles} last={i === o.upcoming.length - 1} />
-                    ))}
-                  </View>
-                </>
-              )}
 
               {o.limit > 0 && (
                 <>
@@ -113,7 +113,8 @@ export function MonthPlanBar() {
                   <View style={styles.box}>
                     <Line label={tr('Общий лимит')} value={money(o.limit)} styles={styles} />
                     <Line label={tr('Потрачено в этом месяце')} value={money(o.spent)} styles={styles} />
-                    <Line label={tr('Осталось')} value={money(o.limitLeft)} strong color={o.limitLeft < 0 ? colors.expense : colors.income} styles={styles} last />
+                    <Line label={tr('Осталось')} value={money(o.limitLeft)} strong color={o.limitLeft < 0 ? colors.expense : colors.income} styles={styles} last
+                      info={tr('Лимит месяца минус расходы с 1-го числа по сегодня.') + `\n${money(o.limit)} − ${money(o.spent)} = ${money(o.limitLeft)}`} {...info('left')} />
                   </View>
                 </>
               )}
@@ -146,16 +147,21 @@ export function MonthPlanBar() {
                 <Text style={styles.note}>{tr('Укажите дни получения дохода в «Бюджет / Лимит» — пока прогноз считается до конца месяца.')}</Text>
               )}
               <View style={styles.box}>
-                <Line label={tr('Расходы за месяц составят')} value={`≈ ${money(o.forecast.spend)}`} styles={styles} />
+                <Line label={tr('Расходы за месяц составят')} value={`≈ ${money(o.forecast.spend)}`} styles={styles}
+                  info={tr('Уже потрачено в этом месяце + оставшиеся обязательные платежи месяца + повседневные траты в нынешнем темпе до конца месяца. Темп — повседневные расходы (без обязательных) с 1-го числа, делённые на прошедшие дни.')
+                    + `\n${money(o.spent)} + ${money(o.forecast.monthMandatory)} + ${money(o.forecast.pace)} × ${o.forecast.daysLeft} ≈ ${money(o.forecast.spend)}`} {...info('spend')} />
                 {o.limit > 0 && (
                   <Line label={o.forecast.limitLeft >= 0 ? tr('Останется от лимита') : tr('Превышение лимита')}
-                    value={`≈ ${money(Math.abs(o.forecast.limitLeft))}`} color={o.forecast.limitLeft < 0 ? colors.expense : colors.income} styles={styles} />
+                    value={`≈ ${money(Math.abs(o.forecast.limitLeft))}`} color={o.forecast.limitLeft < 0 ? colors.expense : colors.income} styles={styles}
+                    info={tr('Лимит месяца минус прогноз расходов за месяц.') + `\n${money(o.limit)} − ${money(o.forecast.spend)} ≈ ${money(o.forecast.limitLeft)}`} {...info('limitLeft')} />
                 )}
                 <Line label={o.forecast.until.getDate() === new Date(o.forecast.until.getFullYear(), o.forecast.until.getMonth() + 1, 0).getDate() && o.forecast.until.getMonth() === new Date().getMonth()
                     ? tr('На счетах к концу месяца')
                     : tr('На счетах к {date}', { date: o.forecast.until.toLocaleDateString(localeTag(), { day: 'numeric', month: 'long' }) })}
                   value={`≈ ${money(o.forecast.balance)}`} strong
-                  color={o.forecast.balance < 0 ? colors.expense : undefined} styles={styles} last />
+                  color={o.forecast.balance < 0 ? colors.expense : undefined} styles={styles} last
+                  info={tr('Деньги на наличных и картах сейчас минус обязательные платежи до этой даты, минус повседневные траты в нынешнем темпе за оставшиеся дни, плюс ожидаемый доход.')
+                    + `\n${money(o.liquid)} − ${money(o.forecast.remainingMandatory)} − ${money(o.forecast.pace)} × ${o.forecast.horizonDays} + ${money(o.forecast.expectedIncome)} ≈ ${money(o.forecast.balance)}`} {...info('balance')} />
               </View>
               <Text style={styles.note}>
                 {tr('Прогноз продолжает нынешний темп повседневных трат до конца месяца и вычитает оставшиеся обязательные платежи')}
@@ -176,13 +182,32 @@ export function MonthPlanBar() {
   );
 }
 
-function Line({ label, value, strong, color, last, styles }: {
+/** A line of the sheet. `info`: how the line is counted, shown under it by the «i» sign;
+ *  `expanded`: the line opens a list under it (a tap on the line); `sub`: a line of that list. */
+function Line({ label, value, strong, color, last, styles, info, infoOpen, onInfo, expanded, onPress, sub, iconColor }: {
   label: string; value: string; strong?: boolean; color?: string; last?: boolean; styles: ReturnType<typeof makeStyles>;
+  info?: string; infoOpen?: boolean; onInfo?: () => void; expanded?: boolean; onPress?: () => void; sub?: boolean; iconColor?: string;
 }) {
+  const row = (
+    <View style={[styles.line, sub && styles.subLine]}>
+      <View style={styles.labelWrap}>
+        <Text style={[styles.lineLabel, sub && styles.subLabel, strong && styles.strong]} numberOfLines={2}>{label}</Text>
+        {!!info && (
+          <TouchableOpacity onPress={onInfo} hitSlop={12} accessibilityRole="button" accessibilityLabel={tr('Как считается')}>
+            <MaterialIcons name={infoOpen ? 'info' : 'info-outline'} size={16} color={iconColor} />
+          </TouchableOpacity>
+        )}
+      </View>
+      <Text style={[styles.lineValue, sub && styles.subLabel, strong && styles.strong, color ? { color } : null]}>{value}</Text>
+      {expanded !== undefined && <MaterialIcons name={expanded ? 'expand-less' : 'expand-more'} size={20} color={iconColor} />}
+    </View>
+  );
   return (
-    <View style={[styles.line, !last && styles.lineSep]}>
-      <Text style={[styles.lineLabel, strong && styles.strong]} numberOfLines={2}>{label}</Text>
-      <Text style={[styles.lineValue, strong && styles.strong, color ? { color } : null]}>{value}</Text>
+    <View style={!last && !sub ? styles.lineSep : undefined}>
+      {onPress
+        ? <TouchableOpacity onPress={onPress} activeOpacity={0.6} accessibilityRole="button" accessibilityState={{ expanded }}>{row}</TouchableOpacity>
+        : row}
+      {infoOpen && !!info && <Text style={styles.info}>{info}</Text>}
     </View>
   );
 }
@@ -206,7 +231,11 @@ function makeStyles(colors: ColorPalette) {
     box: { backgroundColor: colors.card, borderRadius: radius.lg, paddingHorizontal: spacing.md },
     line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, gap: spacing.md },
     lineSep: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    lineLabel: { flex: 1, ...T.subhead, color: colors.text },
+    labelWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+    lineLabel: { flexShrink: 1, ...T.subhead, color: colors.text },
+    subLine: { paddingVertical: 6, paddingLeft: spacing.md },
+    subLabel: { fontSize: fontSize.sm, color: colors.textSecondary },
+    info: { fontSize: fontSize.xs, color: colors.textSecondary, lineHeight: 17, paddingBottom: 10 },
     lineValue: { ...T.subhead, color: colors.text, fontVariant: ['tabular-nums'] },
     strong: { fontWeight: '700' },
     note: { fontSize: fontSize.xs, color: colors.textSecondary, marginTop: spacing.sm, lineHeight: 16 },

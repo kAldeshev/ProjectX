@@ -214,7 +214,7 @@ function makeStyles(colors: ColorPalette) {
     safe: { flex: 1, backgroundColor: colors.bg },
     scroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xl, gap: spacing.md },
     logo: {
-      width: 120, height: 120, borderRadius: 32, backgroundColor: '#E8534A',
+      width: 120, height: 120, borderRadius: 32, backgroundColor: '#2F72C4',
       alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md,
     },
     title: { fontSize: fontSize.h2, fontWeight: '700', color: colors.text, textAlign: 'center' },
