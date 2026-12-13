@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoneyControl",
     "slug": "moneycontrol",
-    "version": "1.8.8",
+    "version": "1.8.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
