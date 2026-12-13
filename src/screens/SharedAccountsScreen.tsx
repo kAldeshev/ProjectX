@@ -130,7 +130,7 @@ export function SharedAccountsScreen() {
                   <MaterialIcons name="schedule" size={18} color={colors.textTertiary} />
                   <Text style={[styles.text, { flex: 1, color: colors.textTertiary }]} numberOfLines={1}>{e} · {tr('приглашён')}</Text>
                   {owner && (
-                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={() => run(`ci-${e}`, () => cancelInvite(d.id, e))}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Отменить')} hitSlop={8} onPress={() => run(`ci-${e}`, () => cancelInvite(d.id, e))}>
                       <MaterialIcons name="close" size={20} color={colors.textTertiary} />
                     </TouchableOpacity>
                   )}

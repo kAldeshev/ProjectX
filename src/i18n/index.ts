@@ -25,16 +25,18 @@ export const LANGUAGES: { value: Lang; label: string }[] = [
   { value: 'ja', label: '日本語' },
 ];
 const DICTS: Partial<Record<Lang, Record<string, string>>> = { en: EN, zh: ZH, es: ES, kk: KK, it: IT, de: DE, tr: TR, ja: JA };
-const LOCALES: Record<Lang, { date: Locale; tag: string; speech: string }> = {
-  ru: { date: ru, tag: 'ru-RU', speech: 'ru-RU' },
-  en: { date: enUS, tag: 'en-US', speech: 'en-US' },
-  zh: { date: zhCN, tag: 'zh-CN', speech: 'zh-CN' },
-  es: { date: es, tag: 'es-ES', speech: 'es-ES' },
-  kk: { date: kk, tag: 'kk-KZ', speech: 'kk-KZ' },
-  it: { date: it, tag: 'it-IT', speech: 'it-IT' },
-  de: { date: de, tag: 'de-DE', speech: 'de-DE' },
-  tr: { date: trLocale, tag: 'tr-TR', speech: 'tr-TR' },
-  ja: { date: ja, tag: 'ja-JP', speech: 'ja-JP' },
+// weekday: the date-fns pattern of a short weekday as the language writes it — two letters in Russian,
+// German and Kazakh («пн», «Mo», «дс»), one character in Japanese («月»), three elsewhere («Mon», «lun», «周一»).
+const LOCALES: Record<Lang, { date: Locale; tag: string; speech: string; weekday: 'EEE' | 'EEEEEE' }> = {
+  ru: { date: ru, tag: 'ru-RU', speech: 'ru-RU', weekday: 'EEEEEE' },
+  en: { date: enUS, tag: 'en-US', speech: 'en-US', weekday: 'EEE' },
+  zh: { date: zhCN, tag: 'zh-CN', speech: 'zh-CN', weekday: 'EEE' },
+  es: { date: es, tag: 'es-ES', speech: 'es-ES', weekday: 'EEE' },
+  kk: { date: kk, tag: 'kk-KZ', speech: 'kk-KZ', weekday: 'EEEEEE' },
+  it: { date: it, tag: 'it-IT', speech: 'it-IT', weekday: 'EEE' },
+  de: { date: de, tag: 'de-DE', speech: 'de-DE', weekday: 'EEEEEE' },
+  tr: { date: trLocale, tag: 'tr-TR', speech: 'tr-TR', weekday: 'EEE' },
+  ja: { date: ja, tag: 'ja-JP', speech: 'ja-JP', weekday: 'EEEEEE' },
 };
 export const isLang = (l: unknown): l is Lang => typeof l === 'string' && l in LOCALES;
 /** Speech-recognition tag for a language. */
@@ -72,6 +74,8 @@ export function t(text: string, vars?: Record<string, string | number | undefine
 
 /** date-fns locale for the interface language. */
 export const dateLocale = (): Locale => LOCALES[current].date;
+/** date-fns pattern of a short weekday in the current language. */
+export const weekdayPattern = () => LOCALES[current].weekday;
 /** BCP 47 tag for toLocaleString and friends. */
 export const localeTag = () => LOCALES[current].tag;
 

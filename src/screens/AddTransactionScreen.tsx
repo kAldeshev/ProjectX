@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { Platform, Keyboard, View, TouchableOpacity, TextInput, Modal, ScrollView, FlatList, Image, StyleSheet, Vibration, ActivityIndicator } from 'react-native';
+import { Platform, Keyboard, View, TouchableOpacity, TextInput, Modal, ScrollView, FlatList, Image, StyleSheet, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
@@ -667,7 +667,7 @@ function TransactionForm() {
         {photoUri ? (
           <View style={styles.photoPreview}>
             <Image source={{ uri: photoUri }} style={styles.photoThumb} />
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} style={styles.photoRemoveBtn} onPress={() => setPhotoUri(undefined)}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Удалить')} hitSlop={8} style={styles.photoRemoveBtn} onPress={() => setPhotoUri(undefined)}>
               <MaterialIcons name="close" size={16} color={colors.white} />
             </TouchableOpacity>
           </View>

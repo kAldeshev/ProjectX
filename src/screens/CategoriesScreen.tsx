@@ -9,7 +9,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useCategoriesStore } from '../store/useCategoriesStore';
 import {
   DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryById,
-  isBuiltinCategory, getBuiltinCategory, getBuiltinCategories, getUserCategories,
+  isBuiltinCategory, getBuiltinCategory, getBuiltinCategories, getUserCategories, keepPickedColor,
 } from '../data/categories';
 import { fontSize, spacing, radius, type as T } from '../theme';
 import { sheetWidth } from '../theme/layout';
@@ -116,6 +116,7 @@ export function CategoriesScreen() {
     const mDay = parseInt(mDayStr, 10);
     if (isMandatory && !(mAmount > 0)) return Alert.alert(tr('Обязательный платёж'), tr('Укажите сумму платежа (можно примерную)'));
     if (isMandatory && !(mDay >= 1 && mDay <= 31)) return Alert.alert(tr('Обязательный платёж'), tr('Укажите день оплаты — число от 1 до 31'));
+    const savedColor = keepPickedColor(color);
     const pay = {
       mandatory: isMandatory || undefined,
       mandatoryAmount: isMandatory ? mAmount : undefined,
@@ -123,14 +124,14 @@ export function CategoriesScreen() {
     };
     if (editCat && editingBuiltin) {
       // Built-in categories stay top-level and keep their type.
-      update(editCat.id, { name: name.trim(), color, icon, ...pay });
+      update(editCat.id, { name: name.trim(), color: savedColor, icon, ...pay });
       setModalVisible(false);
       return;
     }
     if (editCat) {
-      update(editCat.id, { name: name.trim(), color, icon, type: effectiveType, parentId, ...pay });
+      update(editCat.id, { name: name.trim(), color: savedColor, icon, type: effectiveType, parentId, ...pay });
     } else {
-      add({ name: name.trim(), type: effectiveType, icon, color, parentId, ...pay });
+      add({ name: name.trim(), type: effectiveType, icon, color: savedColor, parentId, ...pay });
     }
     setModalVisible(false);
   };
@@ -368,7 +369,7 @@ export function CategoriesScreen() {
                 </View>
               ))}
               <View style={styles.hexRow}>
-                <View style={[styles.colorDot, { backgroundColor: isHex(hexDraft) ? hexDraft : color }]} />
+                <View style={[styles.colorDot, { backgroundColor: color }]} />
                 <TextInput style={[styles.smallInput, { flex: 1 }]} value={hexDraft} autoCapitalize="characters" autoCorrect={false} maxLength={7}
                   placeholder="#5C98C8" placeholderTextColor={colors.textTertiary}
                   onChangeText={v => {

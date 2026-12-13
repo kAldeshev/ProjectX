@@ -34,15 +34,33 @@ const NUM_WORDS: Record<string, number> = {
 const L = 'a-z0-9а-яёәғқңөұүһіçğıöşüßáéíóúñàèìòùâêîôûäëïœ';
 const WORD = new RegExp(`[${L}]+`, 'g');
 const B = `(?:^|[^${L}])`;
-const MULTIPLIERS = 'millionen|millones|milioni|milione|million|millón|milyon|млн|mln|тысяч[аи]?|тыс|thousand|tausend|mila|mil|bin|мың|万|千|k|к|м';
+// Thousand and million words of the app's languages and what they multiply by.
+const MULTIPLIER: Record<string, number> = {
+  millionen: 1e6, millones: 1e6, milioni: 1e6, milione: 1e6, million: 1e6, 'millón': 1e6, milyon: 1e6, 'млн': 1e6, mln: 1e6, 'м': 1e6,
+  'тысяча': 1e3, 'тысячи': 1e3, 'тысяч': 1e3, 'тыс': 1e3, thousand: 1e3, tausend: 1e3, mila: 1e3, mil: 1e3, bin: 1e3, 'мың': 1e3,
+  '千': 1e3, k: 1e3, 'к': 1e3, '万': 1e4,
+};
+const AMOUNT = new RegExp(`(\\d[\\d\\s,.]*)(?:(${Object.keys(MULTIPLIER).sort((x, y) => y.length - x.length).join('|')})(?![${L}]))?`, 'i');
+const IS_WORD = new RegExp(`^[${L}]+$`);
+const HAS_LETTER = new RegExp(`[${L}]`);
+// Short words that would start too many others («card» → «cardio», «kart» → «Kartoffeln»): whole words only.
+const WHOLE_WORD_ONLY = new Set(['card', 'kart']);
+const phrases = new Map<string, RegExp>();
 
 /** Where the text has the keyword: as a word or, for longer ones, the start of a word (an ending added);
- * anywhere for Chinese, Japanese and phrases. -1 when it is not there. */
+ * phrases as whole words; anywhere for Chinese and Japanese. -1 when it is not there. */
 function keywordAt(lower: string, kw: string): number {
-  if (!new RegExp(`^[${L}]+$`).test(kw)) return lower.indexOf(kw);
-  WORD.lastIndex = 0;
-  for (let m = WORD.exec(lower); m; m = WORD.exec(lower)) {
-    if (m[0] === kw || (kw.length >= 4 && m[0].startsWith(kw))) return m.index;
+  if (!IS_WORD.test(kw)) {
+    if (!HAS_LETTER.test(kw)) return lower.indexOf(kw);
+    let re = phrases.get(kw);
+    if (!re) phrases.set(kw, re = new RegExp(`(?:^|[^${L}])(${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?![${L}])`));
+    const m = re.exec(lower);
+    return m ? m.index + m[0].length - m[1].length : -1;
+  }
+  const prefix = kw.length >= 4 && !WHOLE_WORD_ONLY.has(kw);
+  // matchAll works on a copy of WORD, so the shared regex keeps lastIndex 0.
+  for (const m of lower.matchAll(WORD)) {
+    if (m[0] === kw || (prefix && m[0].startsWith(kw))) return m.index!;
   }
   return -1;
 }
@@ -51,13 +69,13 @@ const hasKeyword = (lower: string, kw: string) => keywordAt(lower, kw) >= 0;
 function parseAmount(text: string): number | null {
   // A suffix only counts when no letter follows it, so "500 кофе" is not 500 000.
   // «20k», «20 тыс», «20 bin», «20 mil», «2万»: thousands and millions in the app's languages.
-  const numMatch = text.match(new RegExp(`(\\d[\\d\\s,.]*)(?:(${MULTIPLIERS})(?![${L}]))?`, 'i'));
+  const numMatch = text.match(AMOUNT);
   if (numMatch) {
     const numStr = numMatch[1].replace(/[\s,]/g, '');
     const mult = numMatch[2]?.toLowerCase();
     let val = parseFloat(numStr);
     if (isNaN(val)) return null;
-    if (mult) val *= mult === '万' ? 10000 : /^(?:млн|м|mln|million|millionen|millón|millones|milioni|milione|milyon)$/.test(mult) ? 1000000 : 1000;
+    if (mult) val *= MULTIPLIER[mult] ?? 1;
     if (val > 0) return val;
   }
   const words = text.toLowerCase().split(/\s+/);
@@ -82,15 +100,21 @@ function parseAmount(text: string): number | null {
 // «saqué de la tarjeta», «kaspi'den nakite aktardım», «Kaspiから現金へ振替», «从Kaspi转到现金».
 const TRANSFER_WORDS: RegExp[] = [
   new RegExp(`${B}(?:перевод(?!\\s+от\\s)|перев[её]л(?!и)|перевела|перевести|переведи|перекинул|перекинула|перекинуть|перекинь|перебросил|перебросила|переложил|переложила)`),
-  new RegExp(`${B}(?:снял|сняла|снять|сними|обналичил|обналичила)[${L}]*\\s.*(?:налич|банкомат|\\sсо?\\s)`),
+  new RegExp(`${B}(?:снял|сняла|снять|сними|обналичил|обналичила)[${L}]*\\s(?:.*\\s)?(?:налич|банкомат|со?\\s+(?:карт|сч[её]т|депозит|вклад|копилк|банк|kaspi|halyk|jusan|forte|alfa|freedom|sber|bcc|tinkoff|каспи|халы|жусан|форте|альф|фридом|сбер|бцк|тинькоф))`),
   new RegExp(`${B}пополнил[аи]?\\s+(?:депозит|вклад|сч[её]т|карт|копилк|накоплен|кошел)`),
   new RegExp(`${B}(?:аудар|шештім|шешіп|ақша шеш)`),                                                       // Kazakh
-  new RegExp(`${B}(?:transfer(?:red|ring)?|moved?|withdr(?:ew|aw|awn)|took out|cash(?:ed)? out|top(?:ped)? up)(?![${L}])`), // English
-  new RegExp(`${B}(?:überw(?:ies|eis)|umgebucht|umbuch|übertrag|abgehoben|abheben|aufgeladen)`),            // German
-  new RegExp(`${B}(?:transfer[ií]|transferencia|pas[ée](?![${L}])|mov[ií](?![${L}])|retir[ée](?![${L}])|saqu[ée]|recargu[ée])`), // Spanish
-  new RegExp(`${B}(?:trasferit|trasferiment|spostat|prelevat|preliev|ricaricat|giroconto)`),                // Italian
-  new RegExp(`${B}(?:aktard|aktar|transfer|virman|para çek|çektim|yükledim)`),                             // Turkish
-  /振替|振り替|移動|移し|引き出|下ろし|おろし|チャージ|转账|转到|转入|转出|划转|取现|取款|提现|从.+转/,     // Japanese, Chinese
+  new RegExp(`${B}(?:transfer(?:red|ring)?|moved?|withdr(?:ew|aw|awn)|took out|cash(?:ed)? out)(?![${L}])`), // English
+  new RegExp(`${B}(?:überw(?:ies|eis)|umgebucht|umbuch|übertrag|abgehoben|abheben)`),                       // German
+  new RegExp(`${B}(?:transfer[ií]|transferencia|mov[ií](?![${L}])|retir[ée](?![${L}])|saqu[ée])`),         // Spanish
+  new RegExp(`${B}(?:trasferit|trasferiment|spostat|prelevat|preliev|giroconto)`),                          // Italian
+  new RegExp(`${B}(?:aktar|transfer|virman|para çek|çektim)`),                                             // Turkish
+  /振替|振り替|移し|引き出|下ろし|おろし|转账|转到|转入|转出|划转|取现|取款|提现|从.+转/,                  // Japanese, Chinese
+  // «Pasé» and «移動» are also «a pass» and «travel»: a transfer only with both accounts said.
+  new RegExp(`${B}pas[ée](?![${L}]).*\\s(?:de|del|desde)\\s.+\\s(?:a|al)\\s`),
+  /から.+(?:に|へ).*移動|移動.*から.+(?:に|へ)/,
+  // Topping up counts only when the money goes to an account: «topped up savings», not «topped up phone».
+  new RegExp(`${B}(?:top(?:ped)? up|aufgeladen|aufladen|recargu[ée]|recargar|ricaricat|yükledim|チャージ)[^.]*(?:deposit|savings|account|konto|cuenta|depósito|ahorro|conto|deposito|risparmi|hesab|mevduat|birikim|預金|口座)`),
+  new RegExp(`(?:deposit|savings|account|konto|cuenta|depósito|ahorro|conto|deposito|risparmi|hesab|mevduat|birikim|預金|口座)[^.]*(?:aufgeladen|yükledim|チャージ)`),
 ];
 
 // Money received: checked first, so «получил перевод», «received a transfer», «收到转账» are income.
@@ -139,9 +163,10 @@ const CATEGORY_KEYWORDS: Array<[string[], string]> = [
 // («картадан», «nakite», «Sparkonto»).
 const ACCOUNT_KEYWORDS: Array<[string[], string]> = [
   [['наличные', 'наличку', 'наличными', 'наличных', 'налички', 'нал', 'кэш', 'cash', 'карман', 'кошелек', 'кошелёк', 'кошелька',
-    'қолма', 'нақты', 'bargeld', 'bar', 'efectivo', 'contanti', 'contante', 'nakit', 'wallet', '現金', '现金'], 'Наличные'],
-  [['карта', 'картой', 'карту', 'карты', 'карте', 'карточка', 'карточки', 'банк', 'kaspi', 'каспи', 'halyk', 'халык', 'jusan', 'жусан', 'forte', 'форте',
-    'безнал', 'alfa', 'альфа', 'bcc', 'цеснабанк', 'card', 'karte', 'tarjeta', 'carta', 'kart', 'bank', 'banco', 'banca', 'banka',
+    'наличкой', 'налом', 'налик', 'кэшем', 'кошельком', 'кошельке',
+    'қолма', 'нақты', 'bargeld', 'in bar', 'bar bezahlt', 'bar gezahlt', 'efectivo', 'contanti', 'contante', 'nakit', 'wallet', '現金', '现金'], 'Наличные'],
+  [['карта', 'картой', 'карту', 'карты', 'карте', 'карточка', 'карточки', 'карточкой', 'банк', 'kaspi', 'каспи', 'halyk', 'халык', 'jusan', 'жусан', 'forte', 'форте',
+    'безнал', 'alfa', 'альфа', 'bcc', 'цеснабанк', 'card', 'cards', 'karte', 'tarjeta', 'con carta', 'con la carta', 'kart', 'kartla', 'kartı', 'karttan', 'kartım', 'bank', 'banco', 'banca', 'banka',
     'カード', '銀行', '银行卡', '银行', '卡'], 'Банк'],
   [['депозит', 'депозита', 'депозите', 'вклад', 'вклада', 'вкладе', 'сбережения', 'накопления', 'жинақ', 'deposit', 'savings',
     'sparkonto', 'tagesgeld', 'ersparnis', 'depósito', 'ahorro', 'deposito', 'risparmi', 'mevduat', 'birikim', 'vadeli',
@@ -214,18 +239,22 @@ export function findAccountInText(text: string, accounts: { id: string; name: st
   if (loose.length === 1) return loose[0].id;
   for (const [keywords, hint] of ACCOUNT_KEYWORDS) {
     if (!keywords.some(kw => hasKeyword(lower, kw)) && lower !== hint.toLowerCase()) continue;
-    const ofKind = accounts.filter(a => a.type === ACCOUNT_TYPE_BY_HINT[hint]);
-    return ofKind.length === 1 ? ofKind[0].id : null;
+    return soleOfKind(hint, accounts) ?? null;
   }
   return null;
+}
+
+/** The user's only account of a kind («cash», «card»…); undefined when there are none or several. */
+function soleOfKind(hint: string, accounts: { id: string; type: string }[]): string | undefined {
+  const ofKind = accounts.filter(a => a.type === ACCOUNT_TYPE_BY_HINT[hint]);
+  return ofKind.length === 1 ? ofKind[0].id : undefined;
 }
 
 /** The accounts the text names by their own names, in the order they are said. */
 function accountsInOrder(text: string, accounts: { id: string; name: string; type: string }[]): string[] {
   const lower = bankNorm(text);
   const words: { w: string; at: number }[] = [];
-  const re = new RegExp(`[${L}]+`, 'g');
-  for (let m = re.exec(lower); m; m = re.exec(lower)) words.push({ w: m[0], at: m.index });
+  for (const m of lower.matchAll(WORD)) words.push({ w: m[0], at: m.index! });   // a copy of WORD: its lastIndex stays 0
   const found = accounts.map(a => {
     const n = bankNorm(a.name).trim();
     let at = n ? lower.indexOf(n) : -1;
@@ -238,10 +267,10 @@ function accountsInOrder(text: string, accounts: { id: string; name: string; typ
   }).filter(x => x.at >= 0);
   // A kind of account («наличные», «cash», «現金») counts when the user has one account of that kind.
   for (const [keywords, hint] of ACCOUNT_KEYWORDS) {
-    const ofKind = accounts.filter(a => a.type === ACCOUNT_TYPE_BY_HINT[hint]);
-    if (ofKind.length !== 1 || found.some(f => f.id === ofKind[0].id)) continue;
+    const id = soleOfKind(hint, accounts);
+    if (!id || found.some(f => f.id === id)) continue;
     const at = Math.min(...keywords.map(kw => keywordAt(lower, kw)).filter(i => i >= 0));
-    if (Number.isFinite(at)) found.push({ id: ofKind[0].id, at, len: 0 });
+    if (Number.isFinite(at)) found.push({ id, at, len: 0 });
   }
   found.sort((x, y) => x.at - y.at || y.len - x.len);
   // «Kaspi Gold» and «Kaspi» found at the same place: the longer name is the one said.
@@ -268,14 +297,16 @@ export function findTransferAccounts(
 // «von … auf …», «de … a …», «da … a …»).
 const FROM_WORDS = 'с|со|из|изо|from|von|vom|aus|de|desde|del|da|dal|dalla|dallo|dai';
 const TO_WORDS = 'на|в|во|to|into|onto|auf|nach|zu|zum|zur|ins|in|a|al|hacia|ai|agli|alla|allo|su|sul|sulla|nel|nella|verso';
+const FROM_PART = new RegExp(`\\s(?:${FROM_WORDS})\\s+(.+?)(?=\\s(?:${TO_WORDS})\\s|$)`);
+const TO_PART = new RegExp(`\\s(?:${TO_WORDS})\\s+(.+?)(?=\\s(?:${FROM_WORDS})\\s|$)`);
 // Taking out cash: the money goes to the cash account.
 const WITHDRAW = /снял|сняла|снять|сними|обналич|шештім|шешіп|ақша шеш|withdr|took out|cash(?:ed)? out|abgehoben|abheben|retir[ée]|saqu[ée]|retirar|sacar|prelevat|preliev|çekt|para çek|引き出|下ろし|おろし|取现|取款|提现/;
 
 /** Where a transfer goes from and to, as said: «с каспи на депозит», «from Kaspi to cash», «kaspi'den», «Kaspiから現金へ». */
 function splitTransfer(text: string): { from: string | null; to: string | null } {
   const lower = ` ${text.toLowerCase().replace(/[,.!?;:]/g, ' ').replace(/['’]/g, '')} `;
-  let from = lower.match(new RegExp(`\\s(?:${FROM_WORDS})\\s+(.+?)(?=\\s(?:${TO_WORDS})\\s|$)`))?.[1].trim() || null;
-  let to = lower.match(new RegExp(`\\s(?:${TO_WORDS})\\s+(.+?)(?=\\s(?:${FROM_WORDS})\\s|$)`))?.[1].trim() || null;
+  let from = lower.match(FROM_PART)?.[1].trim() || null;
+  let to = lower.match(TO_PART)?.[1].trim() || null;
   // Japanese and Chinese: «Xから Yへ», «从X转到Y».
   if (!from) from = lower.match(/^(.+?)から/)?.[1].trim() || lower.match(/(?:从|由)(.+?)(?:转|到|至|给|取|$)/)?.[1].trim() || null;
   if (!to) to = lower.match(/から(.+?)(?:へ|に|まで)/)?.[1].trim() || lower.match(/(?:转到|转入|到|至)(.+)$/)?.[1].trim() || null;

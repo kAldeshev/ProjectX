@@ -9,7 +9,7 @@ import type { Transaction } from '../types';
 import { useTransactionsStore } from '../store/useTransactionsStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useCategoriesStore } from '../store/useCategoriesStore';
-import { getCategoryById } from '../data/categories';
+import { getCategoryById, topCategoryId as topId } from '../data/categories';
 import { useColors } from '../theme/ThemeContext';
 import { formatAmount } from '../utils/formatters';
 import { signedAmount } from '../utils/amounts';
@@ -23,7 +23,6 @@ import { PeriodControls, usePeriodKeys } from './PeriodControls';
 type Kind = 'expense' | 'income';
 const FALLBACK = ['#F0574D', '#FF9F0A', '#FFD60A', '#30D158', '#40C8E0', '#0A84FF', '#5E5CE6', '#BF5AF2', '#FF375F', '#AC8E68'];
 
-const topId = (categoryId: string) => getCategoryById(categoryId)?.parentId ?? categoryId;
 const num = (v: number) => Math.round(v).toLocaleString('ru-RU');
 
 interface Group { id: string; name: string; color: string; amount: number; prev: number }

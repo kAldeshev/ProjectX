@@ -15,11 +15,6 @@ import { tr } from '../i18n';
 import { weekdayNames } from '../utils/dateUtils';
 import { ReminderSettings } from '../types';
 
-const DAYS = [
-  { n: 1, label: 'Пн' }, { n: 2, label: 'Вт' }, { n: 3, label: 'Ср' }, { n: 4, label: 'Чт' },
-  { n: 5, label: 'Пт' }, { n: 6, label: 'Сб' }, { n: 7, label: 'Вс' },
-];
-
 const PRESETS: { label: string; days: number[] }[] = [
   { label: 'Каждый день', days: [1, 2, 3, 4, 5, 6, 7] },
   { label: 'По будням', days: [1, 2, 3, 4, 5] },
@@ -84,12 +79,13 @@ export function RemindersScreen() {
             </View>
             <Text style={[styles.blockTitle, { marginTop: spacing.md }]}>{tr('ИЛИ ВЫБЕРИТЕ ДНИ')}</Text>
             <View style={styles.daysRow}>
-              {DAYS.map(d => {
-                const active = r.days.includes(d.n);
+              {weekdayNames().map((label, i) => {
+                const n = i + 1;   // 1 = Monday … 7 = Sunday
+                const active = r.days.includes(n);
                 return (
-                  <TouchableOpacity key={d.n} style={[styles.day, active && styles.chipActive]} onPress={() => toggleDay(d.n)}
+                  <TouchableOpacity key={n} style={[styles.day, active && styles.chipActive]} onPress={() => toggleDay(n)}
                     accessibilityRole="checkbox" accessibilityState={{ checked: active }}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{weekdayNames()[d.n - 1]}</Text>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
                   </TouchableOpacity>
                 );
               })}

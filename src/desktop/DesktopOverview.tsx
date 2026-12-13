@@ -12,7 +12,7 @@ import { useAccountsStore } from '../store/useAccountsStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useBudgetsStore } from '../store/useBudgetsStore';
 import { useCategoriesStore } from '../store/useCategoriesStore';
-import { getCategoryById } from '../data/categories';
+import { getCategoryById, topCategoryId as topId } from '../data/categories';
 import { useColors } from '../theme/ThemeContext';
 import { formatAmount } from '../utils/formatters';
 import { withSymbol } from '../utils/currency';
@@ -26,7 +26,6 @@ import { categoryLabel } from './DesktopTransactions';
 import { txAccountName } from '../utils/accountNames';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
-const topId = (id: string) => getCategoryById(id)?.parentId ?? id;
 
 export function DesktopOverviewView() {
   const colors = useColors();

@@ -1,7 +1,7 @@
 import { budgetLimit } from './budgetPlan';
 import { toMain } from './currency';
 import { Account, AppSettings, Budget, BudgetMode, Category, Transaction } from '../types';
-import { getCategoryById, getExpenseCategories, isIncomeCategory } from '../data/categories';
+import { getCategoryById, getExpenseCategories, isIncomeCategory, inCategory } from '../data/categories';
 import { tr } from '../i18n';
 import { signedAmount } from './amounts';
 
@@ -35,11 +35,6 @@ export function nextIncomeDate(incomeDays: number[] | undefined, today: Date): D
     }
   }
   return null;
-}
-
-/** Whether the operation belongs to the category or one of its subcategories. */
-function inCategory(t: Transaction, categoryId: string) {
-  return t.categoryId === categoryId || getCategoryById(t.categoryId)?.parentId === categoryId;
 }
 
 /** Spending in a category (with subcategories) between two dates, refunds netted out. */

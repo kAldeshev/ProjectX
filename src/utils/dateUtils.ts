@@ -17,7 +17,7 @@ import {
   eachDayOfInterval,
   isSameWeek,
 } from 'date-fns';
-import { tr, dateLocale, getLang } from '../i18n';
+import { tr, dateLocale, getLang, weekdayPattern } from '../i18n';
 import { ru } from 'date-fns/locale';
 
 export { startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfYear, endOfYear };
@@ -67,21 +67,23 @@ export function formatDayNum(d: Date): string {
   return format(d, 'd');
 }
 
-// Short weekday names as each language writes them: two letters in Russian, German and Kazakh
-// («пн», «Mo», «дс»), three in English, Spanish, Italian and Turkish («Mon», «lun», «Pzt»),
-// «周一» in Chinese, one character in Japanese («月»).
-const weekdayPattern = () => (['ru', 'de', 'kk', 'ja'].includes(getLang()) ? 'EEEEEE' : 'EEE');
-
 export function formatWeekday(d: Date): string {
   return format(d, weekdayPattern(), { locale: dateLocale() });
 }
 
-/** The short weekday names from Monday to Sunday, capitalised. */
+/** The short weekday names from Monday to Sunday, capitalised; worked out once per language. */
+const weekdayCache = new Map<string, string[]>();
 export function weekdayNames(): string[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const s = formatWeekday(new Date(2024, 0, 1 + i));   // 1 January 2024 was a Monday
-    return s.charAt(0).toUpperCase() + s.slice(1);
-  });
+  const lang = getLang();
+  let names = weekdayCache.get(lang);
+  if (!names) {
+    names = Array.from({ length: 7 }, (_, i) => {
+      const s = formatWeekday(new Date(2024, 0, 1 + i));   // 1 January 2024 was a Monday
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    });
+    weekdayCache.set(lang, names);
+  }
+  return names;
 }
 
 export function formatFullWeekday(d: Date): string {

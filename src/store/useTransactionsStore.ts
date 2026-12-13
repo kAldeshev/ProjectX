@@ -4,7 +4,7 @@ import { Transaction } from '../types';
 import { parseISO, isSameMonth } from '../utils/dateUtils';
 import { stamp, stampMissing, addTombstones } from './syncMeta';
 import { useCategoryMemoryStore } from './useCategoryMemoryStore';
-import { getCategoryById } from '../data/categories';
+import { getCategoryById, inCategory } from '../data/categories';
 import { signedAmount } from '../utils/amounts';
 
 const TRANSACTIONS_KEY = '@transactions_v2';
@@ -223,8 +223,7 @@ export const useTransactionsStore = create<TransactionsState>((set, get) => ({
       .filter(t => {
         const d = parseISO(t.date);
         // A budget is set on a parent category, so its subcategories count towards it too.
-        const inCategory = t.categoryId === categoryId || getCategoryById(t.categoryId)?.parentId === categoryId;
-        return inCategory && t.type === kind && d >= start && d <= end;
+        return inCategory(t, categoryId) && t.type === kind && d >= start && d <= end;
       })
       .reduce((s, t) => s + signedAmount(t), 0);
   },

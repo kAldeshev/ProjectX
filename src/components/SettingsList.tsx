@@ -15,7 +15,7 @@ export function SettingsHeader({ title, colors, onBack }: { title: string; color
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.header}>
-      <TouchableOpacity onPress={onBack ?? (() => navigation.goBack())} style={styles.headerBtn} hitSlop={8} accessibilityLabel={tr('Назад')}>
+      <TouchableOpacity onPress={onBack ?? (() => navigation.goBack())} style={styles.headerBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('Назад')}>
         <MaterialIcons name="arrow-back" size={24} color={colors.text} />
       </TouchableOpacity>
       <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>

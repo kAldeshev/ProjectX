@@ -103,6 +103,13 @@ const visibleOfType = (type: 'expense' | 'income'): Category[] => {
 export const getExpenseCategories = (): Category[] => visibleOfType('expense');
 /** A budget on an income category is a plan of what should come in, not a spending limit. */
 export const isIncomeCategory = (id: string): boolean => getCategoryById(id)?.type === 'income';
+
+/** The top category a category belongs to: its parent, or itself when it has none. */
+export const topCategoryId = (id: string): string => getCategoryById(id)?.parentId ?? id;
+
+/** Whether an operation is in the category or one of its subcategories. */
+export const inCategory = (t: { categoryId: string }, categoryId: string): boolean =>
+  t.categoryId === categoryId || getCategoryById(t.categoryId)?.parentId === categoryId;
 export const getIncomeCategories = (): Category[] => visibleOfType('income');
 
 /**
@@ -136,4 +143,12 @@ const SOFTENED_COLORS: Record<string, string> = {
 
 export function softenCategoryColor(color: string): string {
   return SOFTENED_COLORS[color?.toUpperCase?.()] ?? color;
+}
+
+/** A colour the user picked, moved one step off an old palette colour so loading does not soften it. */
+export function keepPickedColor(color: string): string {
+  const c = color.toUpperCase();
+  if (!SOFTENED_COLORS[c]) return color;
+  const last = parseInt(c.slice(-1), 16);
+  return c.slice(0, -1) + (last === 15 ? 'E' : (last + 1).toString(16).toUpperCase());
 }

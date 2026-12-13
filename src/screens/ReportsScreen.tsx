@@ -17,7 +17,7 @@ import { MonthYearPicker } from '../components/MonthYearPicker';
 import { startOfDay, endOfDay } from 'date-fns';
 import { DatePicker } from '../components/DatePicker';
 import { mandatoryCategoryIds, isMandatoryTx } from '../utils/planning';
-import { getCategoryById } from '../data/categories';
+import { getCategoryById, topCategoryId, inCategory } from '../data/categories';
 import { TransactionType, Transaction, RootStackParamList } from '../types';
 import { useNavigation } from '@react-navigation/native';
 import { useTourTarget } from '../components/Tour';
@@ -184,24 +184,29 @@ export function ReportsScreen() {
     : periodTransactions).filter(drill.filter).sort((a, b) => b.date.localeCompare(a.date)), [drill, transactions, periodTransactions]);
   const hasMandatory = mandatoryIds.size > 0;
   // The «layer»: all spending, only mandatory payments, or only everyday spending.
-  const relevantTx = periodTransactions.filter(t => t.type === mode && (
+  const relevantTx = useMemo(() => periodTransactions.filter(t => t.type === mode && (
     mode !== 'expense' || layer === 'all' || (layer === 'mandatory' ? isMandatoryTx(t, mandatoryIds) : !isMandatoryTx(t, mandatoryIds))
-  ));
+  )), [periodTransactions, mode, layer, mandatoryIds]);
   const total = relevantTx.reduce((s, t) => s + signedAmount(t), 0);
   const incomeTotal = periodTransactions.filter(t => t.type === 'income').reduce((s, t) => s + signedAmount(t), 0);
   const expenseTotal = periodTransactions.filter(t => t.type === 'expense').reduce((s, t) => s + signedAmount(t), 0);
 
-  const sumBy = (key: (t: Transaction) => string) => {
-    const map = new Map<string, number>();
-    for (const t of relevantTx) map.set(key(t), (map.get(key(t)) ?? 0) + signedAmount(t));
-    return Array.from(map.entries())
-      .map(([id, amount]) => ({ id, amount, cat: getCategoryById(id) }))
+  // Sums per category as entered, then folded into the top categories; subcategories listed under their parent.
+  const { leafData, parentData, childrenOf } = useMemo(() => {
+    const byLeaf = new Map<string, number>();
+    for (const t of relevantTx) byLeaf.set(t.categoryId, (byLeaf.get(t.categoryId) ?? 0) + signedAmount(t));
+    const byTop = new Map<string, number>();
+    for (const [id, amount] of byLeaf) { const top = topCategoryId(id); byTop.set(top, (byTop.get(top) ?? 0) + amount); }
+    const rows = (m: Map<string, number>) => Array.from(m, ([id, amount]) => ({ id, amount, cat: getCategoryById(id) }))
       // A category whose refunds outweigh its purchases in the period has nothing to chart.
       .filter(d => d.cat && d.amount > 0)
       .sort((a, b) => b.amount - a.amount);
-  };
-  const leafData = sumBy(t => t.categoryId);
-  const parentData = sumBy(t => getCategoryById(t.categoryId)?.parentId ?? t.categoryId);
+    const leaves = rows(byLeaf);
+    const children = new Map<string, typeof leaves>();
+    for (const d of leaves) if (d.cat?.parentId) children.set(d.cat.parentId, [...(children.get(d.cat.parentId) ?? []), d]);
+    return { leafData: leaves, parentData: rows(byTop), childrenOf: children };
+  }, [relevantTx, cats]);
+  const pctOf = (amount: number) => total > 0 ? Math.round((amount / total) * 100) : 0;
   const catData = catView === 'sub' ? leafData : parentData;
   const hasSubs = leafData.some(d => d.cat?.parentId);
 
@@ -257,7 +262,7 @@ export function ReportsScreen() {
   const openCategory = (id: string, exact = catView === 'sub') => {
     const cat = getCategoryById(id);
     const m = mode, l = layer;
-    const inIt = (t: Transaction) => t.categoryId === id || (!exact && getCategoryById(t.categoryId)?.parentId === id);
+    const inIt = (t: Transaction) => exact ? t.categoryId === id : inCategory(t, id);
     setDrill({ name: cat?.name ?? '—', color: cat?.color ?? colors.textTertiary, filter: t => t.type === m && inIt(t) && (m !== 'expense' || layerOk(t, l)) });
   };
   const pick = (id: string) => { if (id === selId) openCategory(id); else setSelId(id); };
@@ -370,11 +375,13 @@ export function ReportsScreen() {
 
             <View style={styles.catList}>
               {catData.map((d) => {
-                const pct = total > 0 ? Math.round((d.amount / total) * 100) : 0;
+                const pct = pctOf(d.amount);
                 const parent = catView === 'sub' && d.cat?.parentId ? getCategoryById(d.cat.parentId) : undefined;
                 // «С подкатегориями»: the subcategories under their category, and what went to the category itself.
-                const children = catView === 'both' ? leafData.filter(x => x.cat?.parentId === d.id) : [];
+                const children = catView === 'both' ? childrenOf.get(d.id) ?? [] : [];
                 const own = children.length ? leafData.find(x => x.id === d.id) : undefined;
+                const subRows = [...children.map(c => ({ ...c, key: c.id, label: c.cat?.name ?? '—' })),
+                  ...(own ? [{ ...own, key: `${own.id}:own`, label: tr('Без подкатегории') }] : [])];
                 return (
                   <React.Fragment key={d.id}>
                     <TouchableOpacity
@@ -393,11 +400,11 @@ export function ReportsScreen() {
                       </Text>
                       <MaterialIcons name="chevron-right" size={16} color={colors.textTertiary} />
                     </TouchableOpacity>
-                    {[...children, ...(own ? [{ ...own, own: true }] : [])].map((c: any) => (
-                      <TouchableOpacity key={c.id + (c.own ? ':own' : '')} style={[styles.catRow, styles.subRow]} onPress={() => openCategory(c.id, true)}>
+                    {subRows.map(c => (
+                      <TouchableOpacity key={c.key} style={[styles.catRow, styles.subRow]} onPress={() => openCategory(c.id, true)}>
                         <View style={[styles.subDot, { backgroundColor: c.cat?.color ?? colors.textTertiary }]} />
-                        <Text style={styles.subName} numberOfLines={1}>{c.own ? tr('Без подкатегории') : c.cat?.name ?? '—'}</Text>
-                        <Text style={styles.subPct}>{total > 0 ? Math.round((c.amount / total) * 100) : 0}%</Text>
+                        <Text style={styles.subName} numberOfLines={1}>{c.label}</Text>
+                        <Text style={styles.subPct}>{pctOf(c.amount)}%</Text>
                         <Text style={[styles.subAmount, { color: mode === 'expense' ? colors.expense : colors.income }]}>
                           {formatAmount(c.amount, settings)}
                         </Text>
