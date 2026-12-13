@@ -158,6 +158,8 @@ export interface AppSettings {
   inputButtonsMode?: 'separate' | 'menu';
   /** After an operation is added, changed or deleted, offer to undo it for a few seconds. */
   undoEnabled?: boolean;
+  /** Vibration on presses and saves (on unless turned off). */
+  vibrationEnabled?: boolean;
   /** Ask for the PIN when the app opens (the PIN itself is kept apart, on this device only). */
   lockEnabled?: boolean;
   /** Let the fingerprint or face unlock the app instead of the PIN. */

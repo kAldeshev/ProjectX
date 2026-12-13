@@ -295,7 +295,7 @@ function TransactionForm() {
   };
 
   const handleNumpad = useCallback((key: string) => {
-    Vibration.vibrate(8);
+    haptic.key();
     setNumpadValue((prev: string) => {
       if (key === 'AC') return '';
       if (key === '⌫') return prev.slice(0, -1);

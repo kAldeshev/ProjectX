@@ -1,5 +1,8 @@
 // English texts by their Russian originals (see ./index.ts).
 export const EN: Record<string, string> = {
+  'Вибрация': 'Vibration',
+  'С подкатегориями': 'With subcategories',
+  'Свой цвет': 'Custom color',
   'перевёл 20000 с каспи на наличные': 'moved 20000 from kaspi to cash',
   'Будут удалены все операции ({count}), счета ({accounts}), бюджеты, свои категории и заметки — на этом устройстве и на синхронизированных.': 'All operations ({count}), accounts ({accounts}), budgets, your categories and notes will be deleted — on this device and on synced ones.',
   'Совместные счета и их операции не удаляются.': 'Shared accounts and their operations are not deleted.',

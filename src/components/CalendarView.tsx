@@ -5,7 +5,7 @@ import { fontSize, spacing, radius } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { Transaction, AppSettings } from '../types';
 import { formatAmount } from '../utils/formatters';
-import { getCalendarDays, parseISO, isSameDay, isSameMonth, localDayKey } from '../utils/dateUtils';
+import { getCalendarDays, parseISO, isSameDay, isSameMonth, localDayKey, weekdayNames } from '../utils/dateUtils';
 import { TransactionItem } from './TransactionItem';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -15,7 +15,6 @@ import { tr, localeTag } from '../i18n';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 interface Props {
   currentMonth: Date;
@@ -57,9 +56,9 @@ export function CalendarView({ currentMonth, transactions, selectedDay, onSelect
     <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
       {/* Weekday headers */}
       <View style={styles.weekdaysRow}>
-        {WEEKDAYS.map(w => (
-          <Text key={w} style={[styles.weekdayLabel, (w === 'Сб' || w === 'Вс') && styles.weekend]}>
-            {tr(w)}
+        {weekdayNames().map((w, i) => (
+          <Text key={i} style={[styles.weekdayLabel, i >= 5 && styles.weekend]}>
+            {w}
           </Text>
         ))}
       </View>

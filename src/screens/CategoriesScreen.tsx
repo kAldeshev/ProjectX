@@ -26,6 +26,21 @@ const PRESET_COLORS = [
   '#D0785C', '#8A7168', '#95959F', '#64B7B0', '#D3667C',
 ];
 
+/** «Свой цвет»: 12 hues from red round to pink, each in five shades from light to dark. */
+const hslHex = (h: number, s: number, l: number) => {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+};
+const PALETTE = [0.78, 0.66, 0.54, 0.42, 0.3].flatMap(l =>
+  Array.from({ length: 12 }, (_, i) => hslHex(i * 30, 0.62, l)));
+const GREYS = Array.from({ length: 12 }, (_, i) => hslHex(0, 0, 0.92 - i * 0.075));
+const PALETTE_ROWS = Array.from({ length: 6 }, (_, r) => [...PALETTE, ...GREYS].slice(r * 12, r * 12 + 12));
+const isHex = (s: string) => /^#[0-9A-F]{6}$/i.test(s);
+
 const PRESET_ICONS = [
   'star', 'favorite', 'local-cafe', 'sports-esports', 'music-note',
   'directions-bike', 'flight', 'hotel', 'local-taxi', 'build',
@@ -45,6 +60,8 @@ export function CategoriesScreen() {
   const [name, setName] = useState('');
   const [type, setType] = useState<'expense' | 'income'>('expense');
   const [color, setColor] = useState(PRESET_COLORS[0]);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [hexDraft, setHexDraft] = useState('');
   const [icon, setIcon] = useState(PRESET_ICONS[0]);
   const [parentId, setParentId] = useState<string | undefined>(undefined);
   // A mandatory monthly payment: the amount and the day are required with the mark.
@@ -64,6 +81,7 @@ export function CategoriesScreen() {
     setMandatory(false);
     setMAmountStr('');
     setMDayStr('');
+    setPaletteOpen(false);
     setModalVisible(true);
   };
 
@@ -77,6 +95,7 @@ export function CategoriesScreen() {
     setMandatory(!!cat.mandatory);
     setMAmountStr(cat.mandatoryAmount ? String(cat.mandatoryAmount) : '');
     setMDayStr(cat.mandatoryDay ? String(cat.mandatoryDay) : '');
+    setPaletteOpen(false);
     setModalVisible(true);
   };
 
@@ -329,10 +348,37 @@ export function CategoriesScreen() {
 
           <Text style={styles.sheetLabel}>{tr('Цвет')}</Text>
           <View style={styles.colorGrid}>
-            {PRESET_COLORS.map(c => (
-              <TouchableOpacity key={c} style={[styles.colorDot, { backgroundColor: c }, color === c && styles.colorDotActive]} onPress={() => setColor(c)} />
+            {(PRESET_COLORS.some(c => c.toUpperCase() === color.toUpperCase()) ? PRESET_COLORS : [color, ...PRESET_COLORS]).map(c => (
+              <TouchableOpacity key={c} style={[styles.colorDot, { backgroundColor: c }, color.toUpperCase() === c.toUpperCase() && styles.colorDotActive]} onPress={() => setColor(c)} />
             ))}
+            <TouchableOpacity style={[styles.colorDot, styles.colorMore]} onPress={() => { setHexDraft(color); setPaletteOpen(v => !v); }}
+              accessibilityRole="button" accessibilityLabel={tr('Свой цвет')}>
+              <MaterialIcons name={paletteOpen ? 'expand-less' : 'palette'} size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
           </View>
+          {paletteOpen && (
+            <View style={styles.palette}>
+              <Text style={styles.paletteTitle}>{tr('Свой цвет')}</Text>
+              {PALETTE_ROWS.map((row, r) => (
+                <View key={r} style={styles.paletteRow}>
+                  {row.map(c => (
+                    <TouchableOpacity key={c} style={[styles.paletteCell, { backgroundColor: c }, color.toUpperCase() === c && styles.paletteCellActive]}
+                      onPress={() => { setColor(c); setHexDraft(c); }} />
+                  ))}
+                </View>
+              ))}
+              <View style={styles.hexRow}>
+                <View style={[styles.colorDot, { backgroundColor: isHex(hexDraft) ? hexDraft : color }]} />
+                <TextInput style={[styles.smallInput, { flex: 1 }]} value={hexDraft} autoCapitalize="characters" autoCorrect={false} maxLength={7}
+                  placeholder="#5C98C8" placeholderTextColor={colors.textTertiary}
+                  onChangeText={v => {
+                    const s = ('#' + v.replace(/[^0-9a-f]/gi, '')).slice(0, 7).toUpperCase();
+                    setHexDraft(s);
+                    if (isHex(s)) setColor(s);
+                  }} />
+              </View>
+            </View>
+          )}
 
           <Text style={styles.sheetLabel}>{tr('Иконка')}</Text>
           <View style={styles.iconGrid}>
@@ -406,6 +452,13 @@ function makeStyles(colors: ColorPalette) {
   colorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   colorDot: { width: 32, height: 32, borderRadius: 16 },
   colorDotActive: { borderWidth: 3, borderColor: colors.text },
+  colorMore: { backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' },
+  palette: { backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: spacing.sm, marginBottom: spacing.md, gap: spacing.sm },
+  paletteTitle: { fontSize: fontSize.xs, color: colors.textSecondary },
+  paletteRow: { flexDirection: 'row', gap: 4 },
+  paletteCell: { flex: 1, aspectRatio: 1, borderRadius: 6 },
+  paletteCellActive: { borderWidth: 2, borderColor: colors.text },
+  hexRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
   iconBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   iconBtnActive: { backgroundColor: colors.primary },

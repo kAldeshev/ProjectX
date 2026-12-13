@@ -92,6 +92,9 @@ export function ReportsScreen() {
   const [draft, setDraft] = useState(range);
   const [picking, setPicking] = useState<'start' | 'end' | null>(null);
   const [layer, setLayer] = useState<'all' | 'mandatory' | 'variable'>('all');
+  // How spending is broken down: by top categories (subcategories added into them), by
+  // subcategories, or by categories with their subcategories listed under each.
+  const [catView, setCatView] = useState<'parent' | 'sub' | 'both'>('parent');
   // The category picked on the ring or in the list: its slice moves out; a second tap opens its operations.
   const [selId, setSelId] = useState<string | null>(null);
   useEffect(() => setSelId(null), [mode, period, currentDate, layer]);
@@ -188,15 +191,19 @@ export function ReportsScreen() {
   const incomeTotal = periodTransactions.filter(t => t.type === 'income').reduce((s, t) => s + signedAmount(t), 0);
   const expenseTotal = periodTransactions.filter(t => t.type === 'expense').reduce((s, t) => s + signedAmount(t), 0);
 
-  const catMap = new Map<string, number>();
-  for (const t of relevantTx) {
-    catMap.set(t.categoryId, (catMap.get(t.categoryId) ?? 0) + signedAmount(t));
-  }
-  const catData = Array.from(catMap.entries())
-    .map(([id, amount]) => ({ id, amount, cat: getCategoryById(id) }))
-    // A category whose refunds outweigh its purchases in the period has nothing to chart.
-    .filter(d => d.cat && d.amount > 0)
-    .sort((a, b) => b.amount - a.amount);
+  const sumBy = (key: (t: Transaction) => string) => {
+    const map = new Map<string, number>();
+    for (const t of relevantTx) map.set(key(t), (map.get(key(t)) ?? 0) + signedAmount(t));
+    return Array.from(map.entries())
+      .map(([id, amount]) => ({ id, amount, cat: getCategoryById(id) }))
+      // A category whose refunds outweigh its purchases in the period has nothing to chart.
+      .filter(d => d.cat && d.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+  };
+  const leafData = sumBy(t => t.categoryId);
+  const parentData = sumBy(t => getCategoryById(t.categoryId)?.parentId ?? t.categoryId);
+  const catData = catView === 'sub' ? leafData : parentData;
+  const hasSubs = leafData.some(d => d.cat?.parentId);
 
   const barMonths = useMemo(() => {
     const result = [];
@@ -246,10 +253,12 @@ export function ReportsScreen() {
 
   // Every chart opens the operations behind the part that was tapped.
   const layerOk = (t: Transaction, l = layer) => l === 'all' || (l === 'mandatory' ? isMandatoryTx(t, mandatoryIds) : !isMandatoryTx(t, mandatoryIds));
-  const openCategory = (id: string) => {
+  // A top category takes in its subcategories, except where one subcategory is opened on its own.
+  const openCategory = (id: string, exact = catView === 'sub') => {
     const cat = getCategoryById(id);
     const m = mode, l = layer;
-    setDrill({ name: cat?.name ?? '—', color: cat?.color ?? colors.textTertiary, filter: t => t.type === m && t.categoryId === id && (m !== 'expense' || layerOk(t, l)) });
+    const inIt = (t: Transaction) => t.categoryId === id || (!exact && getCategoryById(t.categoryId)?.parentId === id);
+    setDrill({ name: cat?.name ?? '—', color: cat?.color ?? colors.textTertiary, filter: t => t.type === m && inIt(t) && (m !== 'expense' || layerOk(t, l)) });
   };
   const pick = (id: string) => { if (id === selId) openCategory(id); else setSelId(id); };
   const sel = slices.find(s => s.id === selId);
@@ -317,6 +326,17 @@ export function ReportsScreen() {
           </View>
         ) : (
           <>
+            {hasSubs && (
+              <View style={[styles.layerRow, { paddingTop: spacing.sm, flexWrap: 'wrap' }]}>
+                {(['parent', 'sub', 'both'] as const).map(v => (
+                  <TouchableOpacity key={v} style={[styles.layerChip, catView === v && styles.layerChipActive]} onPress={() => { setCatView(v); setSelId(null); }}>
+                    <Text style={[styles.layerText, catView === v && styles.layerTextActive]}>
+                      {v === 'parent' ? tr('Категории') : v === 'sub' ? tr('Подкатегории') : tr('С подкатегориями')}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
             <View style={styles.pieWrap} ref={chartRef} collapsable={false}>
               <Svg width={280} height={280}>
                 {slices.map((s, i) => {
@@ -351,21 +371,40 @@ export function ReportsScreen() {
             <View style={styles.catList}>
               {catData.map((d) => {
                 const pct = total > 0 ? Math.round((d.amount / total) * 100) : 0;
+                const parent = catView === 'sub' && d.cat?.parentId ? getCategoryById(d.cat.parentId) : undefined;
+                // «С подкатегориями»: the subcategories under their category, and what went to the category itself.
+                const children = catView === 'both' ? leafData.filter(x => x.cat?.parentId === d.id) : [];
+                const own = children.length ? leafData.find(x => x.id === d.id) : undefined;
                 return (
-                  <TouchableOpacity
-                    key={d.id}
-                    style={[styles.catRow, d.id === selId && { backgroundColor: colors.primaryBg }]}
-                    onPress={() => pick(d.id)}
-                  >
-                    <View style={[styles.catColorBadge, { backgroundColor: d.cat?.color ?? colors.textTertiary }]}>
-                      <Text style={styles.catPctText}>{pct}%</Text>
-                    </View>
-                    <Text style={styles.catName}>{d.cat?.name ?? '—'}</Text>
-                    <Text style={[styles.catAmount, { color: mode === 'expense' ? colors.expense : colors.income }]}>
-                      {formatAmount(d.amount, settings)}
-                    </Text>
-                    <MaterialIcons name="chevron-right" size={16} color={colors.textTertiary} />
-                  </TouchableOpacity>
+                  <React.Fragment key={d.id}>
+                    <TouchableOpacity
+                      style={[styles.catRow, d.id === selId && { backgroundColor: colors.primaryBg }]}
+                      onPress={() => pick(d.id)}
+                    >
+                      <View style={[styles.catColorBadge, { backgroundColor: d.cat?.color ?? colors.textTertiary }]}>
+                        <Text style={styles.catPctText}>{pct}%</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.catName, children.length > 0 && { fontWeight: '600' }]}>{d.cat?.name ?? '—'}</Text>
+                        {parent ? <Text style={styles.catParent} numberOfLines={1}>{parent.name}</Text> : null}
+                      </View>
+                      <Text style={[styles.catAmount, { color: mode === 'expense' ? colors.expense : colors.income }]}>
+                        {formatAmount(d.amount, settings)}
+                      </Text>
+                      <MaterialIcons name="chevron-right" size={16} color={colors.textTertiary} />
+                    </TouchableOpacity>
+                    {[...children, ...(own ? [{ ...own, own: true }] : [])].map((c: any) => (
+                      <TouchableOpacity key={c.id + (c.own ? ':own' : '')} style={[styles.catRow, styles.subRow]} onPress={() => openCategory(c.id, true)}>
+                        <View style={[styles.subDot, { backgroundColor: c.cat?.color ?? colors.textTertiary }]} />
+                        <Text style={styles.subName} numberOfLines={1}>{c.own ? tr('Без подкатегории') : c.cat?.name ?? '—'}</Text>
+                        <Text style={styles.subPct}>{total > 0 ? Math.round((c.amount / total) * 100) : 0}%</Text>
+                        <Text style={[styles.subAmount, { color: mode === 'expense' ? colors.expense : colors.income }]}>
+                          {formatAmount(c.amount, settings)}
+                        </Text>
+                        <MaterialIcons name="chevron-right" size={16} color={colors.textTertiary} />
+                      </TouchableOpacity>
+                    ))}
+                  </React.Fragment>
                 );
               })}
             </View>
@@ -642,6 +681,12 @@ function makeStyles(colors: ColorPalette) {
   catColorBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3, marginRight: spacing.sm + 4, minWidth: 44, alignItems: 'center' },
   catPctText: { ...T.caption, color: colors.white, fontWeight: '700', fontVariant: ['tabular-nums'] },
   catName: { flex: 1, ...T.body, color: colors.text },
+  catParent: { ...T.footnote, color: colors.textSecondary },
+  subRow: { minHeight: 40, paddingLeft: spacing.lg },
+  subDot: { width: 10, height: 10, borderRadius: 5, marginRight: spacing.sm + 4 },
+  subName: { flex: 1, ...T.subhead, color: colors.textSecondary },
+  subPct: { ...T.footnote, color: colors.textTertiary, marginRight: spacing.sm, fontVariant: ['tabular-nums'] },
+  subAmount: { ...T.subhead, fontVariant: ['tabular-nums'] },
   catAmount: { ...T.subhead, fontWeight: '600', fontVariant: ['tabular-nums'] },
   catModalOverlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
   catModal: { ...sheetWidth, backgroundColor: colors.surface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, maxHeight: '65%' },

@@ -1,5 +1,8 @@
 // Turkish texts by their Russian originals (see ./index.ts).
 export const TR: Record<string, string> = {
+  'Вибрация': 'Titreşim',
+  'С подкатегориями': 'Alt kategorilerle',
+  'Свой цвет': 'Özel renk',
   'перевёл 20000 с каспи на наличные': 'kaspiden nakite 20000 aktardım',
   'Будут удалены все операции ({count}), счета ({accounts}), бюджеты, свои категории и заметки — на этом устройстве и на синхронизированных.': 'Tüm işlemler ({count}), hesaplar ({accounts}), bütçeler, kendi kategorileriniz ve notlar silinecek — bu cihazda ve eşitlenen cihazlarda.',
   'Совместные счета и их операции не удаляются.': 'Ortak hesaplar ve işlemleri silinmez.',

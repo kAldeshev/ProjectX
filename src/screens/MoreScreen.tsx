@@ -194,6 +194,8 @@ export function MoreScreen() {
         </Group>
 
         <Group colors={colors}>
+          {!isWeb && <Row icon="vibration" tint="#FF9F0A" label={tr('Вибрация')} toggle={settings.vibrationEnabled !== false}
+            onToggle={v => updateSettings({ vibrationEnabled: v })} colors={colors} />}
           {!isWeb && <Row icon="lock" tint="#30D158" label={tr('Защита')} value={settings.lockEnabled ? tr('PIN-код') : tr('Выкл.')} onPress={() => navigation.navigate('Security')} colors={colors} />}
           {!desktop && <Row tourId="more-onboarding" icon="school" tint="#FF9F0A" label={tr('Обучение')} onPress={() => handleItemPress('onboarding')} colors={colors} />}
           <Row icon="help-outline" tint="#30B0C7" label={tr('Вопросы и ответы')} onPress={() => navigation.navigate('Faq')} colors={colors} last={!updatesConfigured} />

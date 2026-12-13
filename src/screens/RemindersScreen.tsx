@@ -12,6 +12,7 @@ import { spacing, radius, type as T } from '../theme';
 import { haptic } from '../utils/haptics';
 import { applyReminders, requestReminderPermission, DEFAULT_REMINDER } from '../utils/reminders';
 import { tr } from '../i18n';
+import { weekdayNames } from '../utils/dateUtils';
 import { ReminderSettings } from '../types';
 
 const DAYS = [
@@ -88,7 +89,7 @@ export function RemindersScreen() {
                 return (
                   <TouchableOpacity key={d.n} style={[styles.day, active && styles.chipActive]} onPress={() => toggleDay(d.n)}
                     accessibilityRole="checkbox" accessibilityState={{ checked: active }}>
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{tr(d.label)}</Text>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{weekdayNames()[d.n - 1]}</Text>
                   </TouchableOpacity>
                 );
               })}

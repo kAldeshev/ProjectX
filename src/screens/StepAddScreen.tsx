@@ -22,6 +22,7 @@ import { withSymbol } from '../utils/currency';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { fontSize, spacing, radius } from '../theme';
 import { tr, dateLocale } from '../i18n';
+import { weekdayNames } from '../utils/dateUtils';
 import { haptic } from '../utils/haptics';
 
 type StepKey = 'type' | 'date' | 'category' | 'account' | 'toAccount' | 'amount' | 'note' | 'detail' | 'confirm';
@@ -38,7 +39,6 @@ const STEP_TITLES: Record<StepKey, string> = {
   confirm: 'Проверьте и сохраните',
 };
 
-const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 // Vertical offsets that make a row of buttons look scattered rather than lined up.
 const OFFSETS = [0, 16, 6, 22, 10, 2, 18, 8];
 
@@ -183,7 +183,7 @@ export function StepAddScreen() {
     setNumpadOpen(true);
   };
   const onNumpadKey = useCallback((key: string) => {
-    if (Platform.OS !== 'web') Vibration.vibrate(8);
+    haptic.key();
     if (key === tr('Готово')) {
       setNumpadValue(prev => {
         const v = parseFloat(safeEvalExpr(prev)) || 0;
@@ -331,7 +331,7 @@ export function StepAddScreen() {
             </View>
             <Text style={styles.groupTitle}>{tr('Эта неделя')}</Text>
             <View style={styles.dayRow}>
-              {WEEKDAYS.map((wd, i) => {
+              {weekdayNames().map((wd, i) => {
                 const d = addDays(weekStart, i);
                 const future = isAfter(d, today);
                 const sel = isSameDay(d, date);
@@ -342,7 +342,7 @@ export function StepAddScreen() {
                     style={[styles.dayBtn, styles.dayBtnSmall, sel && styles.daySel, future && styles.dayFuture, isSameDay(d, today) && !sel && styles.dayToday]}
                     onPress={() => chooseDate(d)}
                   >
-                    <Text style={[styles.dayLabel, sel && styles.dayLabelSel, future && styles.dayFutureText]}>{tr(wd)}</Text>
+                    <Text style={[styles.dayLabel, sel && styles.dayLabelSel, future && styles.dayFutureText]}>{wd}</Text>
                     <Text style={[styles.dayNum, sel && styles.dayLabelSel, future && styles.dayFutureText]}>{format(d, 'd')}</Text>
                   </TouchableOpacity>
                 );
