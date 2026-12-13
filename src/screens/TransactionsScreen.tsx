@@ -224,7 +224,7 @@ export function TransactionsScreen() {
       {/* Account bar: only when showing one account's operations */}
       {accountId && (
         <View style={styles.accountBar}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={() => navigation.goBack()} style={styles.iconBtn}>
             <MaterialIcons name="arrow-back" size={24} color={colors.text} />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
@@ -251,7 +251,7 @@ export function TransactionsScreen() {
       <View style={styles.header} ref={tourMonth} collapsable={false}>
         {searchMode ? (
           <>
-            <TouchableOpacity onPress={closeSearch} style={styles.arrow}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={closeSearch} style={styles.arrow}>
               <MaterialIcons name="arrow-back" size={24} color={colors.text} />
             </TouchableOpacity>
             <TextInput
@@ -264,28 +264,28 @@ export function TransactionsScreen() {
               autoCorrect={false}
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.iconBtn}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Очистить')} hitSlop={8} onPress={() => setSearchQuery('')} style={styles.iconBtn}>
                 <MaterialIcons name="cancel" size={20} color={colors.textTertiary} />
               </TouchableOpacity>
             )}
           </>
         ) : (
           <>
-            <TouchableOpacity onPress={goBack} style={styles.arrow}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Предыдущий период')} hitSlop={8} onPress={goBack} style={styles.arrow}>
               <MaterialIcons name="chevron-left" size={28} color={colors.text} />
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setMonthPicker(true)} style={styles.monthBtn} accessibilityRole="button">
               <Text style={styles.monthTitle}>{headerTitle}</Text>
               <MaterialIcons name="arrow-drop-down" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={goForward} style={styles.arrowRight}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Следующий период')} hitSlop={8} onPress={goForward} style={styles.arrowRight}>
               <MaterialIcons name="chevron-right" size={28} color={colors.text} />
             </TouchableOpacity>
             <View style={styles.headerIcons} ref={tourTools} collapsable={false}>
-              <TouchableOpacity style={styles.iconBtn} onPress={openSearch}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Поиск')} hitSlop={8} style={styles.iconBtn} onPress={openSearch}>
                 <MaterialIcons name="search" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.iconBtn, { position: 'relative' }]} onPress={() => setFilterModal(true)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Фильтр')} hitSlop={8} style={[styles.iconBtn, { position: 'relative' }]} onPress={() => setFilterModal(true)}>
                 <MaterialIcons name="tune" size={22} color={filterType !== 'all' ? colors.primary : colors.textSecondary} />
                 {filterType !== 'all' && <View style={styles.filterDot} />}
               </TouchableOpacity>
@@ -522,7 +522,7 @@ export function TransactionsScreen() {
             <View style={styles.grabber} />
             <View style={styles.favHeader}>
               <Text style={styles.favTitle}>{tr('Избранное')}</Text>
-              <TouchableOpacity onPress={() => setFavModal(false)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={() => setFavModal(false)}>
                 <MaterialIcons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>

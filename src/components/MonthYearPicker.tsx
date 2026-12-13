@@ -30,9 +30,9 @@ export function MonthYearPicker({ visible, value, onSelect, onClose, yearOnly }:
         <View style={styles.box} onStartShouldSetResponder={() => true}>
           {!yearOnly && (
             <View style={styles.yearRow}>
-              <TouchableOpacity onPress={() => setYear(y => y - 1)} hitSlop={10}><MaterialIcons name="chevron-left" size={26} color={colors.text} /></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Предыдущий период')} onPress={() => setYear(y => y - 1)} hitSlop={10}><MaterialIcons name="chevron-left" size={26} color={colors.text} /></TouchableOpacity>
               <Text style={styles.year}>{year}</Text>
-              <TouchableOpacity onPress={() => setYear(y => y + 1)} hitSlop={10}><MaterialIcons name="chevron-right" size={26} color={colors.text} /></TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Следующий период')} onPress={() => setYear(y => y + 1)} hitSlop={10}><MaterialIcons name="chevron-right" size={26} color={colors.text} /></TouchableOpacity>
             </View>
           )}
           <View style={styles.grid}>

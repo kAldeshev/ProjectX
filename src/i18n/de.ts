@@ -1,5 +1,10 @@
 // German texts by their Russian originals (see ./index.ts).
 export const DE: Record<string, string> = {
+  'Предыдущий период': 'Vorheriger Zeitraum',
+  'Следующий период': 'Nächster Zeitraum',
+  'Уменьшить': 'Verringern',
+  'Увеличить': 'Erhöhen',
+  'Показать ключ': 'Schlüssel anzeigen',
   'Вибрация': 'Vibration',
   'С подкатегориями': 'Mit Unterkategorien',
   'Свой цвет': 'Eigene Farbe',

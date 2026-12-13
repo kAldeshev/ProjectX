@@ -339,14 +339,14 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
             <MaterialIcons name={textOnly ? 'short-text' : 'mic'} size={22} color={colors.primary} />
             <Text style={styles.title}>{textOnly ? tr('Ввод одной строкой') : tr('Быстрый ввод')}</Text>
             {hasAI && <View style={styles.aiBadge}><Text style={styles.aiBadgeText}>AI</Text></View>}
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={onClose} style={styles.closeBtn}>
               <MaterialIcons name="close" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
           <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {SPEECH_SUPPORTED && !textOnly && (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Голосовой ввод')} hitSlop={8}
                 style={[styles.micBig, listeningForCommand && { backgroundColor: colors.primary }]}
                 onPress={listeningForCommand ? stopListening : startListening}
                 activeOpacity={0.8}
@@ -376,7 +376,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
                 autoCorrect={false}
               />
               {text.length > 0 && (
-                <TouchableOpacity onPress={() => { setText(''); setParsed(null); }}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Очистить')} hitSlop={8} onPress={() => { setText(''); setParsed(null); }}>
                   <MaterialIcons name="cancel" size={18} color={colors.textTertiary} />
                 </TouchableOpacity>
               )}
@@ -476,7 +476,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
                     {asking === 'category' ? tr('К какой категории отнести?') : asking === 'toAccount' ? tr('На какой счёт?') : tr('С какого счёта?')}
                   </Text>
                   {ASK_BY_VOICE && SPEECH_SUPPORTED && (
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Голосовой ввод')} hitSlop={8}
                       style={[styles.askMic, listeningForAnswer && { backgroundColor: colors.primary }]}
                       onPress={listeningForAnswer ? stopListening : () => startAnswerListening(asking)}
                     >

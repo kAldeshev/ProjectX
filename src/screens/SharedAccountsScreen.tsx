@@ -116,7 +116,7 @@ export function SharedAccountsScreen() {
                     {d.people[uid]?.email ?? uid}{uid === user.uid ? ` (${tr('вы')})` : ''}{uid === d.ownerUid ? ` · ${tr('владелец')}` : ''}
                   </Text>
                   {owner && uid !== user.uid && (
-                    <TouchableOpacity hitSlop={8} onPress={() => Alert.alert(tr('Убрать участника?'), d.people[uid]?.email ?? '', [
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Удалить')} hitSlop={8} onPress={() => Alert.alert(tr('Убрать участника?'), d.people[uid]?.email ?? '', [
                       { text: tr('Отмена'), style: 'cancel' },
                       { text: tr('Убрать'), style: 'destructive', onPress: () => run(`rm-${uid}`, () => removeMember(d.id, uid)) },
                     ])}>
@@ -130,7 +130,7 @@ export function SharedAccountsScreen() {
                   <MaterialIcons name="schedule" size={18} color={colors.textTertiary} />
                   <Text style={[styles.text, { flex: 1, color: colors.textTertiary }]} numberOfLines={1}>{e} · {tr('приглашён')}</Text>
                   {owner && (
-                    <TouchableOpacity hitSlop={8} onPress={() => run(`ci-${e}`, () => cancelInvite(d.id, e))}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={() => run(`ci-${e}`, () => cancelInvite(d.id, e))}>
                       <MaterialIcons name="close" size={20} color={colors.textTertiary} />
                     </TouchableOpacity>
                   )}

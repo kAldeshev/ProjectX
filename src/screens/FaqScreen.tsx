@@ -43,7 +43,7 @@ export function FaqScreen() {
         <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder={tr('Поиск по вопросам')}
           placeholderTextColor={colors.textTertiary} />
         {!!query && (
-          <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}><MaterialIcons name="close" size={18} color={colors.textTertiary} /></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} onPress={() => setQuery('')} hitSlop={8}><MaterialIcons name="close" size={18} color={colors.textTertiary} /></TouchableOpacity>
         )}
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">

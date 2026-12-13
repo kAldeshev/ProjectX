@@ -93,10 +93,10 @@ export function AssetsScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{tr('Счета')}</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('Statistics')} style={styles.iconBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Статистика')} hitSlop={8} onPress={() => navigation.navigate('Statistics')} style={styles.iconBtn}>
           <MaterialIcons name="bar-chart" size={24} color={colors.primary} />
         </TouchableOpacity>
-        <TouchableOpacity ref={addRef} onPress={() => navigation.navigate('AddAccount')} style={styles.iconBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Добавить')} hitSlop={8} ref={addRef} onPress={() => navigation.navigate('AddAccount')} style={styles.iconBtn}>
           <MaterialIcons name="add" size={26} color={colors.primary} />
         </TouchableOpacity>
       </View>

@@ -1,5 +1,10 @@
 // Spanish interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ES: Record<string, string> = {
+  'Предыдущий период': 'Periodo anterior',
+  'Следующий период': 'Periodo siguiente',
+  'Уменьшить': 'Disminuir',
+  'Увеличить': 'Aumentar',
+  'Показать ключ': 'Mostrar clave',
   'Вибрация': 'Vibración',
   'С подкатегориями': 'Con subcategorías',
   'Свой цвет': 'Color propio',

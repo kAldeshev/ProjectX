@@ -1,5 +1,10 @@
 // Kazakh interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const KK: Record<string, string> = {
+  'Предыдущий период': 'Алдыңғы кезең',
+  'Следующий период': 'Келесі кезең',
+  'Уменьшить': 'Азайту',
+  'Увеличить': 'Көбейту',
+  'Показать ключ': 'Кілтті көрсету',
   'Вибрация': 'Діріл',
   'С подкатегориями': 'Ішкі санаттармен',
   'Свой цвет': 'Өз түсі',

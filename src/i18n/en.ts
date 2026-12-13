@@ -1,5 +1,10 @@
 // English texts by their Russian originals (see ./index.ts).
 export const EN: Record<string, string> = {
+  'Предыдущий период': 'Previous period',
+  'Следующий период': 'Next period',
+  'Уменьшить': 'Decrease',
+  'Увеличить': 'Increase',
+  'Показать ключ': 'Show key',
   'Вибрация': 'Vibration',
   'С подкатегориями': 'With subcategories',
   'Свой цвет': 'Custom color',

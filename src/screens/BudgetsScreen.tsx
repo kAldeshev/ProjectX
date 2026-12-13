@@ -122,7 +122,7 @@ export function BudgetsScreen() {
       <View style={styles.header}>
         {/* On the desktop this is a sidebar page (a tab), with nothing to go back to. */}
         {!navigation.getParent() && (
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={() => navigation.goBack()} style={styles.backBtn}>
             <MaterialIcons name="arrow-back" size={24} color={colors.text} />
           </TouchableOpacity>
         )}

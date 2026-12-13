@@ -240,7 +240,7 @@ export function TourOverlay() {
             <View style={[st.progressFill, { width: `${((step + 1) / STEPS.length) * 100}%`, backgroundColor: colors.primary }]} />
           </View>
           <View style={st.buttons}>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8}
               style={[st.btn, st.btnBack, { borderColor: colors.border, opacity: step === 0 ? 0.35 : 1 }]}
               onPress={() => go(-1)} disabled={step === 0}
             >

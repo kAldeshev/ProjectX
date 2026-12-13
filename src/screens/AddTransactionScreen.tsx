@@ -97,7 +97,7 @@ function AdjustmentView({ tx }: { tx: Transaction }) {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={() => navigation.goBack()}>
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>{tr('Корректировка остатка')}</Text>
@@ -476,7 +476,7 @@ function TransactionForm() {
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
 
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={() => navigation.goBack()} style={styles.headerBtn}>
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
         {isRefund ? (
@@ -608,7 +608,7 @@ function TransactionForm() {
             </View>
           )}
           {noteDictation.supported && !noteCleaning && (
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Голосовой ввод')}
               style={[styles.noteMicBtn, noteDictation.listening && { backgroundColor: colors.primary }]}
               onPress={handleNoteMic}
               hitSlop={8}
@@ -659,7 +659,7 @@ function TransactionForm() {
             placeholderTextColor={colors.textTertiary}
             multiline
           />
-          <TouchableOpacity style={styles.cameraBtn} onPress={handlePickPhoto}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Фото')} hitSlop={8} style={styles.cameraBtn} onPress={handlePickPhoto}>
             <MaterialIcons name={photoUri ? 'photo' : 'camera-alt'} size={22} color={photoUri ? typeColor : colors.textSecondary} />
           </TouchableOpacity>
         </View>
@@ -667,7 +667,7 @@ function TransactionForm() {
         {photoUri ? (
           <View style={styles.photoPreview}>
             <Image source={{ uri: photoUri }} style={styles.photoThumb} />
-            <TouchableOpacity style={styles.photoRemoveBtn} onPress={() => setPhotoUri(undefined)}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} style={styles.photoRemoveBtn} onPress={() => setPhotoUri(undefined)}>
               <MaterialIcons name="close" size={16} color={colors.white} />
             </TouchableOpacity>
           </View>
@@ -845,7 +845,7 @@ function BottomSheet({ visible, onClose, title, children, action }: { visible: b
               <Text style={styles.sheetTitle}>{title}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
                 {action}
-                <TouchableOpacity onPress={onClose}><MaterialIcons name="close" size={22} color={colors.textSecondary} /></TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={onClose}><MaterialIcons name="close" size={22} color={colors.textSecondary} /></TouchableOpacity>
               </View>
             </View>
           ) : null}

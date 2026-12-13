@@ -539,7 +539,7 @@ export function StepAddScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <View style={styles.header}>
-        <TouchableOpacity onPress={back} style={styles.headerBtn} accessibilityLabel={tr('Назад')}>
+        <TouchableOpacity hitSlop={8} onPress={back} style={styles.headerBtn} accessibilityLabel={tr('Назад')}>
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{tr('Пошаговый ввод')}</Text>
@@ -580,7 +580,7 @@ export function StepAddScreen() {
           <View style={styles.sheet} onStartShouldSetResponder={() => true}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>{tr('Все категории')}</Text>
-              <TouchableOpacity onPress={() => setShowAllCats(false)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={() => setShowAllCats(false)}>
                 <MaterialIcons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>

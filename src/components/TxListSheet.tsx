@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Text } from './AppText';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, radius, fontSize } from '../theme';
-import { localeTag } from '../i18n';
+import { localeTag, tr } from '../i18n';
 import { Transaction } from '../types';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { formatAmount } from '../utils/formatters';
@@ -28,7 +28,7 @@ export function TxListSheet({ data, onClose }: {
           <View style={styles.header}>
             <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: data?.color }} />
             <Text style={styles.title} numberOfLines={1}>{data?.title}</Text>
-            <TouchableOpacity onPress={onClose}><MaterialIcons name="close" size={20} color={colors.textSecondary} /></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={onClose}><MaterialIcons name="close" size={20} color={colors.textSecondary} /></TouchableOpacity>
           </View>
           <FlatList
             data={txs}

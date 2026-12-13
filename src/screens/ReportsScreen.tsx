@@ -274,14 +274,14 @@ export function ReportsScreen() {
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
 
       <View style={styles.header} ref={periodRef} collapsable={false}>
-        <TouchableOpacity onPress={() => navigate(-1)} style={styles.arrow}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Предыдущий период')} hitSlop={8} onPress={() => navigate(-1)} style={styles.arrow}>
           <MaterialIcons name="chevron-left" size={28} color={colors.text} />
         </TouchableOpacity>
         <TouchableOpacity onPress={openTitle} style={styles.titleBtn} accessibilityRole="button">
           <Text style={styles.monthTitle} numberOfLines={1}>{periodTitle}</Text>
           <MaterialIcons name={period === 'period' ? 'date-range' : 'arrow-drop-down'} size={18} color={colors.textSecondary} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => navigate(1)} style={styles.arrow}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Следующий период')} hitSlop={8} onPress={() => navigate(1)} style={styles.arrow}>
           <MaterialIcons name="chevron-right" size={28} color={colors.text} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.periodSelector} onPress={() => setPeriodModalVisible(true)}>
@@ -517,14 +517,14 @@ export function ReportsScreen() {
         <TouchableOpacity style={styles.catModalOverlay} onPress={() => setDrill(null)} activeOpacity={1}>
             {/* Right above the sheet: the period can be changed without closing the list. */}
             <View style={[styles.drillPeriod, sheetWidth]} onStartShouldSetResponder={() => true}>
-              <TouchableOpacity hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: subMonths(drill.month, 1) }) : navigate(-1)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Предыдущий период')} hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: subMonths(drill.month, 1) }) : navigate(-1)}>
                 <MaterialIcons name="chevron-left" size={32} color="#fff" />
               </TouchableOpacity>
               <TouchableOpacity style={styles.titleBtn} onPress={() => drill?.month ? setDrillMonthPicker(true) : openTitle()}>
                 <Text style={styles.drillTitle}>{drill?.month ? formatMonthYearShort(drill.month) : periodTitle}</Text>
                 <MaterialIcons name="arrow-drop-down" size={22} color="#fff" />
               </TouchableOpacity>
-              <TouchableOpacity hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: addMonths(drill.month, 1) }) : navigate(1)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Следующий период')} hitSlop={8} onPress={() => drill?.month ? setDrill({ ...drill, month: addMonths(drill.month, 1) }) : navigate(1)}>
                 <MaterialIcons name="chevron-right" size={32} color="#fff" />
               </TouchableOpacity>
               {!drill?.month && (
@@ -541,7 +541,7 @@ export function ReportsScreen() {
               <Text style={[styles.catModalAmt, { color: drill?.color }]}>
                 {formatAmount(drillTxs.reduce((s, t) => s + signedAmount(t), 0), settings)}
               </Text>
-              <TouchableOpacity onPress={() => setDrill(null)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={() => setDrill(null)}>
                 <MaterialIcons name="close" size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>

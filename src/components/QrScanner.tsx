@@ -42,7 +42,7 @@ export function QrScanner({ visible, onScanned, onClose }: QrScannerProps) {
 
         <SafeAreaView style={styles.overlay} edges={['top', 'bottom']}>
           <View style={styles.top}>
-            <TouchableOpacity onPress={onClose} style={styles.close} hitSlop={12}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} onPress={onClose} style={styles.close} hitSlop={12}>
               <MaterialIcons name="close" size={28} color="#fff" />
             </TouchableOpacity>
           </View>

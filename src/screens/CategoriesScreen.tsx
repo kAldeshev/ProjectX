@@ -196,7 +196,7 @@ export function CategoriesScreen() {
         )}
       </View>
       <MaterialIcons name="edit" size={18} color={colors.textTertiary} />
-      <TouchableOpacity onPress={() => handleDelete(cat)} style={styles.deleteBtn}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Удалить')} hitSlop={8} onPress={() => handleDelete(cat)} style={styles.deleteBtn}>
         <MaterialIcons name="delete-outline" size={20} color={colors.textTertiary} />
       </TouchableOpacity>
     </TouchableOpacity>
@@ -212,11 +212,11 @@ export function CategoriesScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={() => navigation.goBack()} style={styles.backBtn}>
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>{tr('Категории')}</Text>
-        <TouchableOpacity onPress={openAdd} style={styles.addBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Добавить')} hitSlop={8} onPress={openAdd} style={styles.addBtn}>
           <MaterialIcons name="add" size={22} color={colors.primary} />
         </TouchableOpacity>
       </View>

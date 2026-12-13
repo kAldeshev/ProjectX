@@ -133,11 +133,11 @@ export function MonthPlanBar() {
               </View>
               {settings.forecastTo === 'day' && (
                 <View style={styles.dayStepper}>
-                  <TouchableOpacity hitSlop={8} onPress={() => updateSettings({ forecastDay: Math.max(1, (settings.forecastDay ?? 10) - 1) })}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Уменьшить')} hitSlop={8} onPress={() => updateSettings({ forecastDay: Math.max(1, (settings.forecastDay ?? 10) - 1) })}>
                     <MaterialIcons name="remove-circle-outline" size={24} color={colors.primary} />
                   </TouchableOpacity>
                   <Text style={styles.fChipText}>{tr('{d}-е число следующего месяца', { d: settings.forecastDay ?? 10 })}</Text>
-                  <TouchableOpacity hitSlop={8} onPress={() => updateSettings({ forecastDay: Math.min(28, (settings.forecastDay ?? 10) + 1) })}>
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Увеличить')} hitSlop={8} onPress={() => updateSettings({ forecastDay: Math.min(28, (settings.forecastDay ?? 10) + 1) })}>
                     <MaterialIcons name="add-circle-outline" size={24} color={colors.primary} />
                   </TouchableOpacity>
                 </View>

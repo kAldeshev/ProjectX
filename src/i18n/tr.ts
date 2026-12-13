@@ -1,5 +1,10 @@
 // Turkish texts by their Russian originals (see ./index.ts).
 export const TR: Record<string, string> = {
+  'Предыдущий период': 'Önceki dönem',
+  'Следующий период': 'Sonraki dönem',
+  'Уменьшить': 'Azalt',
+  'Увеличить': 'Artır',
+  'Показать ключ': 'Anahtarı göster',
   'Вибрация': 'Titreşim',
   'С подкатегориями': 'Alt kategorilerle',
   'Свой цвет': 'Özel renk',

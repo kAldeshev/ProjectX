@@ -1,5 +1,10 @@
 // Italian texts by their Russian originals (see ./index.ts).
 export const IT: Record<string, string> = {
+  'Предыдущий период': 'Periodo precedente',
+  'Следующий период': 'Periodo successivo',
+  'Уменьшить': 'Diminuisci',
+  'Увеличить': 'Aumenta',
+  'Показать ключ': 'Mostra chiave',
   'Вибрация': 'Vibrazione',
   'С подкатегориями': 'Con sottocategorie',
   'Свой цвет': 'Colore personalizzato',

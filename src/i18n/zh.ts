@@ -1,5 +1,10 @@
 // Chinese (Simplified) interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ZH: Record<string, string> = {
+  'Предыдущий период': '上一期',
+  'Следующий период': '下一期',
+  'Уменьшить': '减少',
+  'Увеличить': '增加',
+  'Показать ключ': '显示密钥',
   'Вибрация': '振动',
   'С подкатегориями': '含子类别',
   'Свой цвет': '自定义颜色',

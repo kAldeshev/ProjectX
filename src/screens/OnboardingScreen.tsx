@@ -234,7 +234,7 @@ function makeStyles(colors: ColorPalette) {
       backgroundColor: colors.primary, borderRadius: radius.round, paddingVertical: spacing.md,
     },
     primaryText: { color: '#fff', fontWeight: '700', fontSize: fontSize.md },
-    secondary: { alignItems: 'center', paddingVertical: spacing.sm },
+    secondary: { alignItems: 'center', justifyContent: 'center', minHeight: 48 },
     secondaryText: { color: colors.textSecondary, fontSize: fontSize.md },
   });
 }

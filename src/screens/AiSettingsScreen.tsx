@@ -181,7 +181,7 @@ export function AiSettingsScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={() => navigation.goBack()} style={styles.backBtn}>
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>{tr('ИИ для голосового ввода')}</Text>
@@ -234,7 +234,7 @@ export function AiSettingsScreen() {
           <TextInput style={[styles.input, { flex: 1 }]} value={apiKey} onChangeText={setApiKey}
             placeholder={tr('Вставьте ключ...')} placeholderTextColor={colors.textTertiary}
             secureTextEntry={!showKey} autoCorrect={false} autoCapitalize="none" />
-          <TouchableOpacity style={styles.eyeBtn} onPress={() => setShowKey(v => !v)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Показать ключ')} hitSlop={8} style={styles.eyeBtn} onPress={() => setShowKey(v => !v)}>
             <MaterialIcons name={showKey ? 'visibility-off' : 'visibility'} size={22} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>

@@ -90,12 +90,12 @@ export function AddBudgetScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={() => navigation.goBack()} style={styles.headerBtn}>
           <MaterialIcons name="close" size={24} color={colors.textSecondary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{existing ? tr('Редактировать') : tr('Новый бюджет')}</Text>
         {existing ? (
-          <TouchableOpacity onPress={handleDelete} style={styles.headerBtn}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Удалить')} hitSlop={8} onPress={handleDelete} style={styles.headerBtn}>
             <MaterialIcons name="delete-outline" size={24} color={colors.expense} />
           </TouchableOpacity>
         ) : <View style={styles.headerBtn} />}
