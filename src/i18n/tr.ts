@@ -1,5 +1,8 @@
 // Turkish texts by their Russian originals (see ./index.ts).
 export const TR: Record<string, string> = {
+  'Исходная сумма: {amount}': 'Orijinal tutar: {amount}',
+  'Нет курса {code}. Задайте его в «Настройки → Курс валют».': '{code} için kur yok. «Ayarlar → Döviz kurları» bölümünden girin.',
+  'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'Henüz başka para birimi yok. Aşağıdaki düğmeyle ekleyin.',
   'Предыдущий период': 'Önceki dönem',
   'Следующий период': 'Sonraki dönem',
   'Уменьшить': 'Azalt',

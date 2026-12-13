@@ -20,7 +20,7 @@ import { RootStackParamList } from '../types';
 import { APP_VERSION, checkForUpdate, installUpdate, updatesConfigured, useUpdateStore } from '../utils/updates';
 import { tr, LANGUAGES, localeTag, speechTag } from '../i18n';
 import { CurrencyPicker } from '../components/CurrencyPicker';
-import { userCurrencies, currencySymbol, refreshRates, rateToMain, setRateToMain, setMainCurrency } from '../utils/currency';
+import { userCurrencies, currencySymbol, refreshRates, rateToMain, setRateToMain, setMainCurrency, addCurrency } from '../utils/currency';
 import { SCALE_STEPS, stepIndex } from '../theme/textScale';
 import { formatAmount } from '../utils/formatters';
 import { voiceLanguageName, voiceLanguageOptions } from '../data/voiceLanguages';
@@ -70,6 +70,7 @@ export function MoreScreen() {
   const settingsRef = useTourTarget('more-settings');
   const [ratesInput, setRatesInput] = useState<Record<string, string>>({});
   const [ratesBusy, setRatesBusy] = useState(false);
+  const [addRatePick, setAddRatePick] = useState(false);
   const ratesForInput = () => Object.fromEntries(
     userCurrencies().filter(c => c !== useSettingsStore.getState().settings.currency)
       .map(c => { const r = rateToMain(c); return [c, r ? String(Math.round(r * 10000) / 10000) : '']; }),
@@ -187,7 +188,6 @@ export function MoreScreen() {
             value={isWeb ? undefined : (settings.backup?.enabled ?? true) ? { daily: tr('Ежедневно'), weekly: tr('Еженедельно'), monthly: tr('Ежемесячно') }[settings.backup?.frequency ?? 'daily'] : tr('Выкл.')}
             onPress={() => navigation.navigate('Backup')} colors={colors} />
           <Row tourId="more-data" icon="import-export" tint="#0A84FF" label={tr('Экспорт и импорт')} onPress={() => handleItemPress('data')} colors={colors} />
-          <Row icon="auto-awesome" tint="#BF5AF2" label={tr('Спросить ИИ о финансах')} onPress={() => navigation.navigate('AskAI')} colors={colors} />
           {/* The AI keys are set up on the phone and reach the desktop with sync. */}
           {!desktop && <Row tourId="more-ai" icon="psychology" tint="#64D2FF" label={tr('ИИ / API')} onPress={() => handleItemPress('ai')} colors={colors} />}
           <Row tourId="more-sync" icon="sync" tint="#0A84FF" label={tr('Связь с ПК')} onPress={() => handleItemPress('sync')} colors={colors} last />
@@ -328,10 +328,15 @@ export function MoreScreen() {
               ))}
               {userCurrencies(settings).length < 2 && (
                 <Text style={{ fontSize: fontSize.sm, color: colors.textSecondary, textAlign: 'center', marginVertical: spacing.sm }}>
-                  {tr('Других валют пока нет. Добавьте валюту кнопкой «+» при создании счёта или в калькуляторе операции.')}
+                  {tr('Других валют пока нет. Добавьте валюту кнопкой ниже.')}
                 </Text>
               )}
             </ScrollView>
+            <TouchableOpacity style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: spacing.sm }}
+              onPress={() => setAddRatePick(true)} accessibilityRole="button">
+              <MaterialIcons name="add" size={18} color={colors.primary} />
+              <Text style={{ color: colors.primary, fontWeight: '600' }}>{tr('Добавить валюту')}</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingVertical: spacing.sm }}
               onPress={() => {
                 setRatesBusy(true);
@@ -363,6 +368,14 @@ export function MoreScreen() {
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
+        <CurrencyPicker visible={addRatePick} title={tr('Добавить валюту')} onClose={() => setAddRatePick(false)}
+          onPick={code => {
+            setAddRatePick(false);
+            // The new row starts with the fetched rate (if any); rates typed meanwhile are kept.
+            const fill = () => setRatesInput(prev => ({ ...ratesForInput(), ...prev, ...(prev[code] ? {} : { [code]: ratesForInput()[code] ?? '' }) }));
+            fill();
+            addCurrency(code).then(fill, fill);
+          }} />
       </Modal>
     </SafeAreaView>
   );

@@ -1,5 +1,8 @@
 // Italian texts by their Russian originals (see ./index.ts).
 export const IT: Record<string, string> = {
+  'Исходная сумма: {amount}': 'Importo originale: {amount}',
+  'Нет курса {code}. Задайте его в «Настройки → Курс валют».': 'Nessun tasso per {code}. Impostalo in «Impostazioni → Tassi di cambio».',
+  'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'Non ci sono ancora altre valute. Aggiungine una con il pulsante qui sotto.',
   'Предыдущий период': 'Periodo precedente',
   'Следующий период': 'Periodo successivo',
   'Уменьшить': 'Diminuisci',

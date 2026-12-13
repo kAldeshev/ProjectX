@@ -1,5 +1,8 @@
 // German texts by their Russian originals (see ./index.ts).
 export const DE: Record<string, string> = {
+  'Исходная сумма: {amount}': 'Ursprünglicher Betrag: {amount}',
+  'Нет курса {code}. Задайте его в «Настройки → Курс валют».': 'Kein Kurs für {code}. Legen Sie ihn unter „Einstellungen → Wechselkurse“ fest.',
+  'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'Noch keine anderen Währungen. Fügen Sie eine mit der Schaltfläche unten hinzu.',
   'Предыдущий период': 'Vorheriger Zeitraum',
   'Следующий период': 'Nächster Zeitraum',
   'Уменьшить': 'Verringern',

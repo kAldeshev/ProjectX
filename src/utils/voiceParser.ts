@@ -2,9 +2,12 @@
 import { useCategoryMemoryStore } from '../store/useCategoryMemoryStore';
 import { startOfDay, subDays, format, isValid } from 'date-fns';
 import { Platform } from 'react-native';
+import { currencyNear, isCurrencyCode } from './currencyWords';
 
 export interface ParsedTransaction {
   amount: number | null;
+  /** The currency said with the amount («5 долларов» → USD); null: not said (the account's one). */
+  currency: string | null;
   type: 'expense' | 'income' | 'transfer';
   categoryId: string | null;
   /** The account the text names; for a transfer, the words after «с» / «из» (where the money leaves). */
@@ -66,33 +69,35 @@ function keywordAt(lower: string, kw: string): number {
 }
 const hasKeyword = (lower: string, kw: string) => keywordAt(lower, kw) >= 0;
 
-function parseAmount(text: string): number | null {
+/** The amount and where it stands in the text (for the currency said next to it). */
+function findAmount(text: string): { value: number; start: number; end: number } | null {
   // A suffix only counts when no letter follows it, so "500 кофе" is not 500 000.
   // «20k», «20 тыс», «20 bin», «20 mil», «2万»: thousands and millions in the app's languages.
-  const numMatch = text.match(AMOUNT);
+  const numMatch = AMOUNT.exec(text);
   if (numMatch) {
     const numStr = numMatch[1].replace(/[\s,]/g, '');
     const mult = numMatch[2]?.toLowerCase();
     let val = parseFloat(numStr);
     if (isNaN(val)) return null;
     if (mult) val *= MULTIPLIER[mult] ?? 1;
-    if (val > 0) return val;
+    if (val > 0) return { value: val, start: numMatch.index, end: numMatch.index + numMatch[0].length };
   }
-  const words = text.toLowerCase().split(/\s+/);
   let total = 0;
   let current = 0;
-  let found = false;
-  for (const word of words) {
-    const stripped = word.replace(/[^\wа-яёА-ЯЁ]/gi, '');
+  let start = -1, end = -1;
+  for (const m of text.toLowerCase().matchAll(/\S+/g)) {
+    const stripped = m[0].replace(/[^\wа-яёА-ЯЁ]/gi, '');
     if (NUM_WORDS[stripped] !== undefined) {
       const v = NUM_WORDS[stripped];
-      found = true;
+      if (start < 0) start = m.index!;
+      end = m.index! + m[0].length;
       if (v >= 1000) { if (current === 0) current = 1; total += current * v; current = 0; }
       else current += v;
     }
   }
-  if (found) { total += current; return total > 0 ? total : null; }
-  return null;
+  if (start < 0) return null;
+  total += current;
+  return total > 0 ? { value: total, start, end } : null;
 }
 
 // Money moved between the user's own accounts, in every language of the app: «перевёл с каспи на
@@ -339,9 +344,23 @@ const MONTH_NAMES: Record<string, number> = {
   'июн': 5, 'июл': 6, 'август': 7, 'сентябр': 8, 'октябр': 9, 'ноябр': 10, 'декабр': 11,
 };
 
+// A date in figures: «12.12.26», «12/12/2026», «2026-12-12».
+const NUM_DATE = /(?:^|[^\d.,])((\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})|(\d{4})-(\d{2})-(\d{2}))(?![\d.,]?\d)/;
+
+function numericDate(text: string): { date: string; at: number; len: number } | null {
+  const m = NUM_DATE.exec(text);
+  if (!m) return null;
+  const [y, mo, d] = m[5] ? [+m[5], +m[6], +m[7]] : [m[4].length === 2 ? 2000 + +m[4] : +m[4], +m[3], +m[2]];
+  const dt = new Date(y, mo - 1, d);
+  if (mo < 1 || mo > 12 || dt.getDate() !== d) return null;
+  return { date: format(dt, 'yyyy-MM-dd'), at: m.index + m[0].length - m[1].length, len: m[1].length };
+}
+
 function parseDate(text: string): string {
   const lower = text.toLowerCase();
   const today = new Date();
+  const num = numericDate(text);
+  if (num) return num.date;
   if (lower.includes('сегодня') || lower.includes('сейчас')) return format(today, 'yyyy-MM-dd');
   if (lower.includes('вчера')) return format(subDays(today, 1), 'yyyy-MM-dd');
   if (lower.includes('позавчера')) return format(subDays(today, 2), 'yyyy-MM-dd');
@@ -374,14 +393,19 @@ export function splitNote(text: string): { main: string; note: string } {
 
 export function parseVoiceInput(
   text: string,
-  options: { accountNames?: string[]; customCategoryNames?: string[] } = {}
+  options: { accountNames?: string[]; customCategoryNames?: string[]; currencies?: string[] } = {}
 ): ParsedTransaction {
   if (!text.trim()) {
-    return { amount: null, type: 'expense', categoryId: null, accountHint: null, toAccountHint: null,
+    return { amount: null, currency: null, type: 'expense', categoryId: null, accountHint: null, toAccountHint: null,
       date: format(new Date(), 'yyyy-MM-dd'), note: '', confidence: 0 };
   }
   const { main, note } = splitNote(text);
-  const amount = parseAmount(main);
+  // A date in figures is not the amount: «5 долларов на еду 12.12.26».
+  const num = numericDate(main);
+  const forAmount = num ? main.slice(0, num.at) + ' '.repeat(num.len) + main.slice(num.at + num.len) : main;
+  const found = findAmount(forAmount);
+  const amount = found ? found.value : null;
+  const currency = found ? currencyNear(forAmount, found.start, found.end, options.currencies) : null;
   const type = parseType(main);
   const date = parseDate(main);
   // A transfer has no category, only the two accounts.
@@ -396,7 +420,7 @@ export function parseVoiceInput(
   if (accountHint) confidence += 0.1;
   if (date !== format(new Date(), 'yyyy-MM-dd')) confidence += 0.1;
 
-  return { amount, type, categoryId, accountHint, toAccountHint, date, note, confidence };
+  return { amount, currency, type, categoryId, accountHint, toAccountHint, date, note, confidence };
 }
 
 export interface AIOptions {
@@ -551,7 +575,8 @@ export async function parseVoiceInputWithAI(
 ${NOTE_RULES}
 
 Ответь только JSON-объектом без пояснений, в таком виде:
-{"amount": число или null, "type": "expense", "income" или "transfer", "category": название категории или null, "account": название счёта или null, "toAccount": название счёта или null, "date": "YYYY-MM-DD", "note": исправленная заметка или ""}
+{"amount": число или null, "currency": трёхбуквенный код ISO 4217 или null, "type": "expense", "income" или "transfer", "category": название категории или null, "account": название счёта или null, "toAccount": название счёта или null, "date": "YYYY-MM-DD", "note": исправленная заметка или ""}
+"currency" — валюта, названная вместе с суммой («5 долларов» — "USD", «20 евро» — "EUR", «100 лир» — "TRY", «5ドル» — "USD"). Если валюта у суммы не названа, ставь null: название счёта (например, «Т-доллары») — не валюта суммы.
 Названия категории и счёта пиши точно так, как они даны в списках выше. Если подходящих нет, ставь null.
 "transfer" — перевод между счетами пользователя: «перевёл с Каспи на депозит», «перекинул 5000 на карту», «снял наличные с карты», «пополнил депозит».
 Для перевода "account" — счёт, с которого деньги ушли, "toAccount" — счёт, на который пришли, "category" — null. Снятие наличных — перевод на счёт наличных.
@@ -577,6 +602,7 @@ ${NOTE_RULES}
 
   return {
     amount: typeof parsed.amount === 'number' && parsed.amount > 0 ? parsed.amount : null,
+    currency: isCurrencyCode(parsed.currency) ? parsed.currency : null,
     type: parsed.type === 'income' || parsed.type === 'transfer' ? parsed.type : 'expense',
     categoryId: parsed.type === 'transfer' ? null : byName(parsed.category),
     accountHint: typeof parsed.account === 'string' ? parsed.account : null,

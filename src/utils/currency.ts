@@ -46,12 +46,13 @@ export function setMainCurrency(code: string) {
   if (!hasRate(code)) refreshRates().catch(() => {});
 }
 
-/** Adds a currency to the user's list and fetches its rate in the background. */
-export function addCurrency(code: string) {
+/** Adds a currency to the user's list and fetches its rate in the background (the promise settles
+ *  when the fetch is over; it never rejects). */
+export function addCurrency(code: string): Promise<void> {
   const st = useSettingsStore.getState();
   const list = st.settings.currencies ?? [];
   if (code !== st.settings.currency && !list.includes(code)) st.update({ currencies: [...list, code] });
-  if (!rate(code, useSettingsStore.getState().settings)) refreshRates().catch(() => {});
+  return rate(code, useSettingsStore.getState().settings) ? Promise.resolve() : refreshRates().catch(() => {});
 }
 
 function rate(code: string, s: AppSettings): number | null {

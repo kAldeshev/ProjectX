@@ -1,5 +1,8 @@
 // Spanish interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ES: Record<string, string> = {
+  'Исходная сумма: {amount}': 'Importe original: {amount}',
+  'Нет курса {code}. Задайте его в «Настройки → Курс валют».': 'No hay tipo de cambio para {code}. Indícalo en «Ajustes → Tipos de cambio».',
+  'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'Aún no hay otras monedas. Añade una con el botón de abajo.',
   'Предыдущий период': 'Periodo anterior',
   'Следующий период': 'Periodo siguiente',
   'Уменьшить': 'Disminuir',

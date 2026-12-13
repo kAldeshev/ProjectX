@@ -1,5 +1,8 @@
 // English texts by their Russian originals (see ./index.ts).
 export const EN: Record<string, string> = {
+  'Исходная сумма: {amount}': 'Original amount: {amount}',
+  'Нет курса {code}. Задайте его в «Настройки → Курс валют».': 'No rate for {code}. Set it in “Settings → Exchange rates”.',
+  'Других валют пока нет. Добавьте валюту кнопкой ниже.': 'No other currencies yet. Add one with the button below.',
   'Предыдущий период': 'Previous period',
   'Следующий период': 'Next period',
   'Уменьшить': 'Decrease',

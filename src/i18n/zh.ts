@@ -1,5 +1,8 @@
 // Chinese (Simplified) interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ZH: Record<string, string> = {
+  'Исходная сумма: {amount}': '原始金额：{amount}',
+  'Нет курса {code}. Задайте его в «Настройки → Курс валют».': '没有 {code} 的汇率。请在“设置 → 汇率”中设置。',
+  'Других валют пока нет. Добавьте валюту кнопкой ниже.': '暂无其他货币。请用下方按钮添加。',
   'Предыдущий период': '上一期',
   'Следующий период': '下一期',
   'Уменьшить': '减少',

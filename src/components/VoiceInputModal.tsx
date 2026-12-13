@@ -13,7 +13,7 @@ import {
   parseVoiceInput, parseVoiceInputWithAI, ParsedTransaction, findCategoryInText, findAccountInText, pickFromListWithAI,
   aiOptionsFrom, findTransferAccounts, splitNote,
 } from '../utils/voiceParser';
-import { convert } from '../utils/currency';
+import { convert, hasRate, withSymbol, userCurrencies, addCurrency } from '../utils/currency';
 import { getCategoryById, getExpenseCategories, getIncomeCategories } from '../data/categories';
 import { useAccountsStore } from '../store/useAccountsStore';
 import { useTransactionsStore } from '../store/useTransactionsStore';
@@ -233,7 +233,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   }, [visible]);
 
   const runLocalParse = (val: string): Parsed => {
-    const result = withAccount(parseVoiceInput(val, { accountNames, customCategoryNames: customCategories.map(c => c.name) }), val);
+    const result = withAccount(parseVoiceInput(val, { accountNames, customCategoryNames: customCategories.map(c => c.name), currencies: userCurrencies(settings) }), val);
     setParsed(result);
     return result;
   };
@@ -254,11 +254,12 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
     try {
       const result = await parseVoiceInputWithAI(value, { ...aiOptions(), accountNames, categories });
       // Whatever the model left empty is filled from the local parse.
-      const local = parseVoiceInput(value, { accountNames, customCategoryNames: customCategories.map(c => c.name) });
+      const local = parseVoiceInput(value, { accountNames, customCategoryNames: customCategories.map(c => c.name), currencies: userCurrencies(settings) });
       const same = result.type === local.type;
       const merged = withAccount({
         ...result,
         amount: result.amount ?? local.amount,
+        currency: result.currency ?? (!result.amount || result.amount === local.amount ? local.currency : null),
         categoryId: result.type === 'transfer' ? null : result.categoryId ?? (same ? local.categoryId : null),
         accountHint: result.accountHint ?? (same ? local.accountHint : null),
         toAccountHint: result.toAccountHint ?? (same ? local.toAccountHint : null),
@@ -275,22 +276,23 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
 
   const handleSave = () => {
     if (!parsed || !parsed.amount || !parsed.accountId || missingField(parsed)) return;
+    const money = moneyOf(parsed);
+    if (!money.rateKnown) return;
     const transfer = parsed.type === 'transfer';
-    // Amounts are in the account's currency; a transfer into another currency is converted by the rates.
-    const curOf = (id: string | null) => accounts.find(a => a.id === id)?.currency || settings.currency;
-    const accCur = curOf(parsed.accountId);
+    // Amounts are kept in the account's currency; a transfer into another currency is converted by the rates.
+    const accCur = money.accCur;
     const toCur = transfer ? curOf(parsed.toAccountId) : accCur;
     haptic.success();
     addTransaction({
       type: parsed.type,
-      amount: parsed.amount,
+      amount: money.value,
       categoryId: transfer ? '' : parsed.categoryId!,
       accountId: parsed.accountId,
       ...(transfer ? { toAccountId: parsed.toAccountId! } : {}),
       currency: accCur !== settings.currency ? accCur : undefined,
-      toAmount: toCur !== accCur ? convert(parsed.amount, accCur, toCur) : undefined,
+      toAmount: toCur !== accCur ? convert(money.value, accCur, toCur) : undefined,
       date: parsed.date,
-      note: parsed.note,
+      note: money.note,
       detail: '',
       tags: [],
       recurring: 'none',
@@ -301,21 +303,45 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
     setParsed(null);
   };
 
+  const curOf = (id: string | null) => accounts.find(a => a.id === id)?.currency || settings.currency;
+  /** The amount as said and as kept on the account: «5 долларов» on a tenge account is 5 $ ≈ 2 600 ₸,
+   *  and the note keeps the amount said. */
+  const moneyOf = (p: Parsed) => {
+    const amount = p.amount ?? 0;
+    const accCur = curOf(p.accountId);
+    const said = p.currency ?? accCur;
+    const fmt = (v: number, code: string) => formatAmount(v, { ...withSymbol(settings, code), showCents: settings.showCents || !Number.isInteger(v) });
+    if (said === accCur) return { accCur, said, rateKnown: true, value: amount, saidText: fmt(amount, said), keptText: '', note: p.note };
+    const rateKnown = hasRate(said, settings) && hasRate(accCur, settings);
+    const value = convert(amount, said, accCur, settings);
+    const origin = tr('Исходная сумма: {amount}', { amount: fmt(amount, said) });
+    return { accCur, said, rateKnown, value, saidText: fmt(amount, said), keptText: rateKnown ? fmt(value, accCur) : '',
+      note: p.note ? `${p.note}\n${origin}` : origin };
+  };
+
   const handleOpenFull = () => {
     if (!parsed) return;
+    const money = parsed.amount ? moneyOf(parsed) : null;
     onClose();
     navigation.navigate('AddTransaction', {
       prefill: {
         type: parsed.type,
-        amount: parsed.amount ?? undefined,
+        amount: money?.rateKnown ? money.value : parsed.amount ?? undefined,
         categoryId: parsed.categoryId ?? undefined,
         accountId: parsed.accountId ?? defaultAccountId,
         toAccountId: parsed.toAccountId ?? undefined,
         date: parsed.date,
-        note: parsed.note,
+        note: money?.rateKnown ? money.note : parsed.note,
       },
     });
   };
+
+  // A currency said with the amount and not known by its rate yet: add it and fetch today's rate.
+  const saidCurrency = parsed?.currency;
+  useEffect(() => {
+    if (saidCurrency && !hasRate(saidCurrency, settings)) addCurrency(saidCurrency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saidCurrency]);
 
   const cat = parsed?.categoryId ? getCategoryById(parsed.categoryId) : null;
   const account = parsed?.accountId ? accounts.find(a => a.id === parsed.accountId) ?? null : null;
@@ -323,7 +349,8 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   const isTransfer = parsed?.type === 'transfer';
   const typeColor = isTransfer ? colors.transfer : parsed?.type === 'income' ? colors.income : colors.expense;
   const asking = missingField(parsed);
-  const canSave = !!(parsed && parsed.amount && parsed.amount > 0 && !asking);
+  const money = parsed?.amount ? moneyOf(parsed) : null;
+  const canSave = !!(parsed && parsed.amount && parsed.amount > 0 && !asking && money?.rateKnown);
   const listeningForAnswer = listening && listenMode !== 'command' && listenMode === asking;
   const listeningForCommand = listening && listenMode === 'command';
 
@@ -431,9 +458,14 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
                 <View style={styles.previewRow}>
                   <Text style={styles.previewLabel}>{tr('Сумма')}</Text>
                   <Text style={[styles.previewValue, { color: typeColor, fontWeight: '700' }]}>
-                    {formatAmount(parsed.amount, settings)}
+                    {money?.saidText}{money?.keptText ? ` ≈ ${money.keptText}` : ''}
                   </Text>
                 </View>
+                {money && !money.rateKnown && (
+                  <Text style={[styles.previewValue, { color: colors.expense, fontSize: fontSize.sm }]}>
+                    {tr('Нет курса {code}. Задайте его в «Настройки → Курс валют».', { code: money.said })}
+                  </Text>
+                )}
                 {cat && (
                   <View style={styles.previewRow}>
                     <Text style={styles.previewLabel}>{tr('Категория')}</Text>
