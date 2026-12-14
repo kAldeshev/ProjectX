@@ -9,6 +9,7 @@ service cloud.firestore {
 
     // Anonymous usage statistics (src/utils/usage.ts): one record per installation and month.
     // Anyone may add to the counters; nobody reads, replaces or deletes records from the app.
+    // Records expire by themselves (TTL policy on expireAt, 25 months).
     match /usage/{doc} {
       function counters() {
         return ['app_open', 'add_form', 'add_voice', 'add_line', 'add_receipt', 'add_step', 'add_favorite',
@@ -18,7 +19,7 @@ service cloud.firestore {
       function valid() {
         let d = request.resource.data;
         return doc.matches('^[a-z0-9]{24}_[0-9]{4}-[0-9]{2}$')
-          && d.keys().hasOnly(['month', 'platform', 'version', 'lang', 'plan', 'lastDay', 'days', 'c'])
+          && d.keys().hasOnly(['month', 'platform', 'version', 'lang', 'plan', 'lastDay', 'expireAt', 'days', 'c'])
           && d.month is string && d.month == doc.split('_')[1]
           && d.platform in ['android', 'ios', 'web', 'desktop']
           && d.version is string && d.version.size() <= 16
@@ -26,6 +27,7 @@ service cloud.firestore {
           && (!('plan' in d) || d.plan in ['free', 'subscription', 'onetime'])
           && d.lastDay is string && d.lastDay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && d.days is int && d.days >= 1 && d.days <= 62
+          && (!('expireAt' in d) || d.expireAt is timestamp)
           && (!('c' in d) || (d.c is map && d.c.keys().hasOnly(counters())));
       }
       allow create: if valid();

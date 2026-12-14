@@ -4,14 +4,12 @@ import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialIcons } from '@expo/vector-icons';
-import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SettingsHeader, Group, Row } from '../components/SettingsList';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, type as T } from '../theme';
 import { tr } from '../i18n';
-import { Alert } from '../components/AppAlert';
 import { RootStackParamList } from '../types';
 import { APP_VERSION } from '../utils/updates';
 import { useUsage, setUsageEnabled } from '../utils/usage';
@@ -22,13 +20,6 @@ export function AboutScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const usageOn = useUsage(s => !!s.enabled);
-  const installId = useUsage(s => s.id);
-
-  const copyId = () => {
-    if (!installId) return;
-    Clipboard.setStringAsync(installId).catch(() => {});
-    Alert.alert(tr('Номер установки скопирован'), tr('Чтобы удалить уже отправленную статистику, отправьте этот номер на почту поддержки.'));
-  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
@@ -56,10 +47,7 @@ export function AboutScreen() {
         </Group>
 
         <Group footer={tr('Только сколько раз используются функции — без сумм, текстов и данных о вас.')} colors={colors}>
-          <Row icon="insights" tint="#5E5CE6" label={tr('Анонимная статистика')} toggle={usageOn} onToggle={setUsageEnabled} colors={colors} last={!usageOn || !installId} />
-          {usageOn && installId ? (
-            <Row icon="tag" tint="#8E8E93" label={tr('Номер установки')} value={installId.slice(0, 8) + '…'} onPress={copyId} colors={colors} last />
-          ) : null}
+          <Row icon="insights" tint="#5E5CE6" label={tr('Анонимная статистика')} toggle={usageOn} onToggle={setUsageEnabled} colors={colors} last />
         </Group>
         {Platform.OS === 'web' ? null : <View style={{ height: spacing.md }} />}
       </ScrollView>

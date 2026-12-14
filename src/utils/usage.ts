@@ -6,12 +6,14 @@
 // e-mail or any account. The counts of each day are kept on the device; completed days are sent once
 // a day as one record per month:
 //
-//   usage/{installId}_{YYYY-MM}   { month, platform, version, lang, lastDay, days, c: { <counter>: n } }
+//   usage/{user_id}_{YYYY-MM}   { month, platform, version, lang, plan, lastDay, days, expireAt, c: { <counter>: n } }
 //
-// installId is a random number made when statistics are turned on. It is not linked to the person,
-// the phone or a Google account, and it is dropped when statistics are turned off (turning them on
-// again makes a new one). The server rules (firebase/firestore.rules) accept only these fields and
-// counters, only adding to them; nobody can read the records from the app.
+// user_id is this app's own random identifier, made on the device when statistics are turned on and
+// never shown. It is not linked to the person, the phone, a Google account or any advertising id, and
+// nothing else (no Firebase Analytics, no ad SDK) is involved. The id stays when statistics are turned
+// off (only sending stops), so turning them on again continues under it. Records carry expireAt so the
+// server removes them after 25 months (a TTL policy on that field in the Firebase console). The server
+// rules (firebase/firestore.rules) accept only these fields and counters; nobody can read records from the app.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
@@ -39,7 +41,8 @@ type DayCounts = Partial<Record<UsageCounter, number>>;
 interface Stored {
   /** null: not asked yet; false: declined (asked again later). */
   enabled: boolean | null;
-  id?: string;
+  /** Our own random user_id (not shown anywhere). */
+  userId?: string;
   days: Record<string, DayCounts>;
   /** When the question was last answered «no», and how many times. */
   declinedAt?: string;
@@ -60,10 +63,15 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-function newId() {
+/** 24 random characters from the system's secure generator when there is one. */
+function newUserId() {
   const abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = new Uint8Array(24);
+  const c: any = (globalThis as any).crypto;
+  if (c?.getRandomValues) c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
   let s = '';
-  for (let i = 0; i < 24; i++) s += abc[Math.floor(Math.random() * abc.length)];
+  for (const b of bytes) s += abc[b % abc.length];
   return s;
 }
 
@@ -71,8 +79,8 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function save() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const { enabled, id, days, declinedAt, declines } = useUsage.getState();
-    AsyncStorage.setItem(KEY, JSON.stringify({ enabled, id, days, declinedAt, declines })).catch(() => {});
+    const { enabled, userId, days, declinedAt, declines } = useUsage.getState();
+    AsyncStorage.setItem(KEY, JSON.stringify({ enabled, userId, days, declinedAt, declines })).catch(() => {});
   }, 500);
 }
 
@@ -87,7 +95,10 @@ function dueToAsk(s: Stored) {
 /** Loads the state. `onboarded`: the welcome screens are done (new users are asked right after them). */
 export async function loadUsage(onboarded: boolean) {
   let s: Stored = { enabled: null, days: {} };
-  try { const raw = await AsyncStorage.getItem(KEY); if (raw) s = { ...s, ...JSON.parse(raw) }; } catch {}
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    if (raw) { const j = JSON.parse(raw); s = { ...s, ...j, userId: j.userId ?? j.id }; delete (s as any).id; }
+  } catch {}
   useUsage.setState({ ...s, loaded: true, ask: onboarded && dueToAsk(s) });
   if (s.enabled) { track('app_open'); flushUsage(); }
 }
@@ -98,13 +109,23 @@ export function askUsageAfterOnboarding() {
   if (s.loaded && dueToAsk(s)) useUsage.setState({ ask: true });
 }
 
-/** Turns statistics on (with a new random number) or off (dropping the number and unsent counts). */
+/**
+ * Turns statistics on or off. The user_id is made once and kept when statistics are turned off;
+ * off only stops sending and drops the counts not sent yet.
+ */
 export function setUsageEnabled(on: boolean) {
+  const st = useUsage.getState();
   useUsage.setState(on
-    ? { enabled: true, id: useUsage.getState().id ?? newId(), ask: false }
-    : { enabled: false, id: undefined, days: {}, ask: false, declinedAt: new Date().toISOString(), declines: (useUsage.getState().declines ?? 0) + 1 });
+    ? { enabled: true, userId: st.userId ?? newUserId(), ask: false }
+    : { enabled: false, days: {}, ask: false, declinedAt: new Date().toISOString(), declines: (st.declines ?? 0) + 1 });
   save();
   if (on) track('app_open');
+}
+
+/** The server deletes a month's record 25 months after the month began (Firestore TTL on expireAt). */
+function expireAt(month: string) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + 25, 1)).toISOString();
 }
 
 /** Counts one use of a feature today. Does nothing unless statistics are on. */
@@ -136,7 +157,7 @@ let flushing = false;
 /** Sends the completed days (not today) and forgets them once the server has them. */
 export async function flushUsage() {
   const st = useUsage.getState();
-  if (!st.enabled || !st.id || flushing || !FIREBASE.apiKey || !FIREBASE.projectId) return;
+  if (!st.enabled || !st.userId || flushing || !FIREBASE.apiKey || !FIREBASE.projectId) return;
   const now = today();
   const done = Object.keys(st.days).filter(d => d < now).sort();
   if (!done.length) return;
@@ -150,7 +171,7 @@ export async function flushUsage() {
       for (const d of days) for (const [k, v] of Object.entries(st.days[d])) if ((USAGE_COUNTERS as readonly string[]).includes(k) && v) sum[k] = (sum[k] ?? 0) + v;
       return {
         update: {
-          name: `${db}/usage/${st.id}_${month}`,
+          name: `${db}/usage/${st.userId}_${month}`,
           fields: {
             month: { stringValue: month },
             platform: { stringValue: platform() },
@@ -158,9 +179,10 @@ export async function flushUsage() {
             lang: { stringValue: String(useSettingsStore.getState().settings.language ?? '').slice(0, 5) },
             plan: { stringValue: usagePlan() },
             lastDay: { stringValue: days[days.length - 1] },
+            expireAt: { timestampValue: expireAt(month) },
           },
         },
-        updateMask: { fieldPaths: ['month', 'platform', 'version', 'lang', 'plan', 'lastDay'] },
+        updateMask: { fieldPaths: ['month', 'platform', 'version', 'lang', 'plan', 'lastDay', 'expireAt'] },
         updateTransforms: [
           { fieldPath: 'days', increment: { integerValue: String(days.length) } },
           ...Object.entries(sum).map(([k, v]) => ({ fieldPath: `c.${k}`, increment: { integerValue: String(Math.min(v, 100000)) } })),

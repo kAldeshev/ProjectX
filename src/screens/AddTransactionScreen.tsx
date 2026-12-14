@@ -630,14 +630,6 @@ function TransactionForm() {
           )}
         </View>
 
-        {author ? (
-          <View style={styles.fieldRow}>
-            <MaterialIcons name="person-outline" size={20} color={colors.textSecondary} />
-            <Text style={[styles.fieldLabel, { flex: 1 }]}>{tr('Добавил(а)')}</Text>
-            <Text style={styles.fieldValue} numberOfLines={1}>{author}</Text>
-          </View>
-        ) : null}
-
         {isAutoCopy ? (
           <View style={styles.fieldRow}>
             <MaterialIcons name="autorenew" size={20} color={colors.textSecondary} />
@@ -686,6 +678,14 @@ function TransactionForm() {
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Удалить')} hitSlop={8} style={styles.photoRemoveBtn} onPress={() => setPhotoUri(undefined)}>
               <MaterialIcons name="close" size={16} color={colors.white} />
             </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {author ? (
+          <View style={styles.fieldRow}>
+            <MaterialIcons name="person-outline" size={20} color={colors.textSecondary} />
+            <Text style={[styles.fieldLabel, { flex: 1 }]}>{tr('Добавил(а)')}</Text>
+            <Text style={styles.fieldValue} numberOfLines={1}>{author}</Text>
           </View>
         ) : null}
 
