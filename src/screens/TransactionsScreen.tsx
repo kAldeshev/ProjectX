@@ -71,6 +71,8 @@ export function TransactionsScreen() {
   const insets = useSafeAreaInsets();
   // Inside the tabs the tab bar sits under the screen; an account's page has no tab bar.
   const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
+  // The add buttons are placed absolutely, so the screen's bottom padding does not move them.
+  const fabLift = inTabs ? null : { bottom: spacing.lg + insets.bottom };
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<Nav>();
   const accountId = (useRoute().params as { accountId?: string } | undefined)?.accountId;
@@ -476,7 +478,7 @@ export function TransactionsScreen() {
           return (
             <>
               {fabOpen && <TouchableOpacity style={styles.fabScrim} activeOpacity={1} onPress={() => setFabOpen(false)} accessibilityLabel={tr('Закрыть')} />}
-              <View style={styles.fabArea} pointerEvents="box-none">
+              <View style={[styles.fabArea, fabLift]} pointerEvents="box-none">
                 {fabOpen && [...all].reverse().map(m => (
                   <TouchableOpacity key={m.key} style={styles.fabMenuItem} activeOpacity={0.7} onPress={() => run(m)}
                     accessibilityRole="button" accessibilityLabel={m.label}>
@@ -499,7 +501,7 @@ export function TransactionsScreen() {
         if (fav) extras.push(fav);
         const [beside, ...above] = extras;
         return (
-          <View style={styles.fabArea} pointerEvents="box-none">
+          <View style={[styles.fabArea, fabLift]} pointerEvents="box-none">
             {above.map(b => <View key={b.key} style={styles.fabAbove}>{button(b)}</View>)}
             <View style={styles.fabRow} pointerEvents="box-none">
               {beside && button(beside)}

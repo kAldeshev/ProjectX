@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Modal, TextInput } from 'react-native';
 import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -38,6 +38,7 @@ const MODES: { value: BudgetMode; label: string; desc: string }[] = [
  */
 export function BudgetsScreen() {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<Nav>();
   const budgets = useBudgetsStore(s => s.budgets);
@@ -130,11 +131,6 @@ export function BudgetsScreen() {
           <Text style={styles.title}>{tr('Бюджет / Лимит')}</Text>
           <Text style={styles.subtitle}>{formatMonthYear(now)}</Text>
         </View>
-        {mode !== 'limit' && (
-          <TouchableOpacity style={styles.addBtn} onPress={() => navigation.navigate('AddBudget')} accessibilityLabel={tr('Новый бюджет')}>
-            <MaterialIcons name="add" size={22} color={colors.primary} />
-          </TouchableOpacity>
-        )}
       </View>
 
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -249,9 +245,6 @@ export function BudgetsScreen() {
               <MaterialIcons name="pie-chart" size={48} color={colors.textTertiary} />
               <Text style={styles.emptyTitle}>{tr('Нет бюджетов')}</Text>
               <Text style={styles.emptyHint}>{tr('Лимит расходов или план доходов по категории')}</Text>
-              <TouchableOpacity style={styles.createBtn} onPress={() => navigation.navigate('AddBudget')}>
-                <Text style={styles.createBtnText}>{tr('Создать бюджет')}</Text>
-              </TouchableOpacity>
             </View>
           ) : (
             <View>
@@ -315,7 +308,7 @@ export function BudgetsScreen() {
       </Modal>
 
       {mode !== 'limit' && (
-        <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('AddBudget')} activeOpacity={0.85} accessibilityLabel={tr('Новый бюджет')}>
+        <TouchableOpacity style={[styles.fab, { bottom: spacing.xl + insets.bottom }]} onPress={() => navigation.navigate('AddBudget')} activeOpacity={0.85} accessibilityLabel={tr('Новый бюджет')}>
           <MaterialIcons name="add" size={28} color={colors.white} />
         </TouchableOpacity>
       )}
@@ -339,7 +332,6 @@ function makeStyles(colors: ColorPalette) {
     backBtn: { padding: spacing.xs, marginRight: spacing.sm },
     title: { ...T.title2, color: colors.text },
     subtitle: { fontSize: fontSize.sm, color: colors.textSecondary, marginTop: 2 },
-    addBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primaryBg, alignItems: 'center', justifyContent: 'center' },
     scroll: { flex: 1, paddingHorizontal: spacing.lg },
     intro: { backgroundColor: colors.primaryBg, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.md },
     introText: { fontSize: fontSize.sm, color: colors.text, lineHeight: 19 },
@@ -378,8 +370,6 @@ function makeStyles(colors: ColorPalette) {
     empty: { alignItems: 'center', paddingTop: spacing.xl, gap: spacing.sm },
     emptyTitle: { fontSize: fontSize.lg, fontWeight: '700', color: colors.textSecondary },
     emptyHint: { fontSize: fontSize.sm, color: colors.textTertiary },
-    createBtn: { marginTop: spacing.md, backgroundColor: colors.primary, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, borderRadius: radius.round },
-    createBtnText: { color: colors.white, fontWeight: '700', fontSize: fontSize.md },
     overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', alignItems: 'center' },
     modalBox: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg, width: 360, maxWidth: '92%' },
     modalTitle: { ...T.headline, color: colors.text, textAlign: 'center', marginBottom: spacing.md },
