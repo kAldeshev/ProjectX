@@ -1,6 +1,7 @@
 ﻿import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { padBottom } from '../utils/insets';
+import { track, trackAdd } from '../utils/usage';
 import { View, Modal, TextInput, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -253,6 +254,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
 
   const handleAIParse = async (value: string = text): Promise<Parsed | null> => {
     if (!value.trim() || !hasAI) return null;
+    track('ai_refine');
     setLoading(true);
     setAiError('');
     try {
@@ -303,6 +305,8 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
       recurring: 'none',
       createdAt: new Date().toISOString(),
     });
+    trackAdd(textOnly ? 'line' : 'voice');
+    if (parsed.byAI) track('add_voice_ai');
     onClose();
     setText('');
     setParsed(null);
@@ -337,6 +341,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
         toAccountId: parsed.toAccountId ?? undefined,
         date: parsed.date,
         note: money?.rateKnown ? money.note : parsed.note,
+        from: textOnly ? 'line' : 'voice',
       },
     });
   };

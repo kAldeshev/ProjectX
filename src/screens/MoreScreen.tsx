@@ -197,13 +197,14 @@ export function MoreScreen() {
             onToggle={v => updateSettings({ vibrationEnabled: v })} colors={colors} />}
           {!isWeb && <Row icon="lock" tint="#30D158" label={tr('Защита')} value={settings.lockEnabled ? tr('PIN-код') : tr('Выкл.')} onPress={() => navigation.navigate('Security')} colors={colors} />}
           {!desktop && <Row tourId="more-onboarding" icon="school" tint="#FF9F0A" label={tr('Обучение')} onPress={() => handleItemPress('onboarding')} colors={colors} />}
-          <Row icon="help-outline" tint="#30B0C7" label={tr('Вопросы и ответы')} onPress={() => navigation.navigate('Faq')} colors={colors} last={!updatesConfigured} />
+          <Row icon="help-outline" tint="#30B0C7" label={tr('Вопросы и ответы')} onPress={() => navigation.navigate('Faq')} colors={colors} />
           {updatesConfigured && (
             <Row icon="system-update" tint="#0A84FF" label={tr('Обновления')}
               value={updateChecking ? tr('Проверка…') : latestUpdate ? tr('Есть {version}', { version: latestUpdate.version }) : tr('Версия {APP_VERSION}', { APP_VERSION })}
               onPress={() => navigation.navigate('Updates')}
-              colors={colors} last />
+              colors={colors} />
           )}
+          <Row icon="info-outline" tint="#8E8E93" label={tr('О программе')} onPress={() => navigation.navigate('About')} colors={colors} last />
         </Group>
       </ScrollView>
 

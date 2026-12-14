@@ -6,6 +6,7 @@ import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { padBottom } from '../utils/insets';
+import { trackAdd } from '../utils/usage';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -385,6 +386,7 @@ function TransactionForm() {
         ...(favoriteNew ? { isFavorite: true } : {}),
         ...schedule,
       });
+      trackAdd(isRefund ? 'refund' : isCopy ? 'copy' : prefill?.from ?? 'form');
     }
 
     haptic.success();
@@ -445,6 +447,7 @@ function TransactionForm() {
         ...refund, detail: '', date: when, tags: [], recurring: 'none',
         createdAt: new Date().toISOString(), isRefund: true, refundOf: existingTx.id,
       });
+      trackAdd('refund');
       haptic.success();
       navigation.goBack();
     };

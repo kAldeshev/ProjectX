@@ -14,6 +14,7 @@ import { useAccountsStore } from '../store/useAccountsStore';
 import { useBudgetsStore } from '../store/useBudgetsStore';
 import { SettingsHeader } from '../components/SettingsList';
 import { AIMessage, aiOptionsFrom, askAIChat } from '../utils/voiceParser';
+import { track } from '../utils/usage';
 import { buildFinanceContext, FINANCE_SYSTEM } from '../utils/aiContext';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, radius, fontSize, type as T } from '../theme';
@@ -60,6 +61,7 @@ export function AskAIScreen() {
     try {
       // The data is rebuilt for each question, so a follow-up sees operations added meanwhile.
       const system = FINANCE_SYSTEM(buildFinanceContext(transactions, accounts, budgets, settings));
+      track('ai_ask');
       const reply = await askAIChat(ai, system, history.slice(-12), { maxTokens: 8000, effort: 'medium' });
       setMessages([...history, { role: 'assistant', text: reply.trim() }]);
     } catch (e: any) {

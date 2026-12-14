@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Modal, TextInput } from 'react-native';
 import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
@@ -18,6 +18,7 @@ import { budgetLimit, budgetActive } from '../utils/budgetPlan';
 import { budgetMode, limitAllocation, mandatoryCategories, monthlyLimit, categorySpent, dueDate } from '../utils/planning';
 import { isIncomeCategory } from '../data/categories';
 import { fontSize, spacing, radius, type as T } from '../theme';
+import { track } from '../utils/usage';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { formatAmount } from '../utils/formatters';
 import { signedAmount } from '../utils/amounts';
@@ -38,6 +39,7 @@ const MODES: { value: BudgetMode; label: string; desc: string }[] = [
  */
 export function BudgetsScreen() {
   const colors = useColors();
+  useEffect(() => { track('budget_open'); }, []);
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<Nav>();
@@ -72,6 +74,7 @@ export function BudgetsScreen() {
       updateSettings({ incomeDays: days, incomeAmount: num(incomeStr) });
     } else if (edit === 'limit') {
       updateSettings({ monthlyLimit: num(limitStr) });
+      if (num(limitStr)) track('limit_set');
     }
     setEdit(null);
   };

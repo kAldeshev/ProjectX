@@ -216,7 +216,9 @@ export type RootStackParamList = {
   Main: undefined;
   AddTransaction: {
     type?: TransactionType; accountId?: string;
-    prefill?: { type?: TransactionType; amount?: number; categoryId?: string; accountId?: string; toAccountId?: string; date?: string; note?: string; isCopy?: boolean; isRefund?: boolean; refundOf?: string };
+    prefill?: { type?: TransactionType; amount?: number; categoryId?: string; accountId?: string; toAccountId?: string; date?: string; note?: string; isCopy?: boolean; isRefund?: boolean; refundOf?: string;
+      /** Opened from favourites or from the voice / one-line sheet (for the usage statistics). */
+      from?: 'favorite' | 'voice' | 'line' };
   } | undefined;
   EditTransaction: { transactionId: string };
   /** copyFrom: an account whose settings fill the new one. */
@@ -240,6 +242,8 @@ export type RootStackParamList = {
   Faq: undefined;
   TextScale: undefined;
   Updates: undefined;
+  About: undefined;
+  Licenses: undefined;
   SharedAccounts: { accountId?: string } | undefined;
   AskAI: undefined;
   Receipt: { accountId?: string } | undefined;

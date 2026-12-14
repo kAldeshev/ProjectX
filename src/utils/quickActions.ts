@@ -2,6 +2,7 @@
 import { Linking } from 'react-native';
 import { create } from 'zustand';
 import { navigationRef } from '../components/Tour';
+import { track } from './usage';
 
 /** The input sheet on the Операции tab that a widget asked to open. */
 export const useQuickAction = create<{ pending: 'voice' | 'line' | null }>(() => ({ pending: null }));
@@ -16,6 +17,7 @@ async function handle(url: string | null | undefined) {
   for (let i = 0; i < 100 && !navigationRef.isReady(); i++) await wait(100);
   if (!navigationRef.isReady()) return;
   const [, target, mode] = m;
+  track('widget_open');
   if (target === 'budgets') { navigationRef.navigate('Budgets'); return; }
   if (target !== 'add') return;
   switch (mode) {

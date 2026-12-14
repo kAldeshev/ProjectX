@@ -23,6 +23,7 @@ import { formatAmount } from '../utils/formatters';
 import { withSymbol } from '../utils/currency';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { fontSize, spacing, radius } from '../theme';
+import { trackAdd } from '../utils/usage';
 import { tr, dateLocale } from '../i18n';
 import { weekdayNames } from '../utils/dateUtils';
 import { haptic } from '../utils/haptics';
@@ -203,6 +204,7 @@ export function StepAddScreen() {
   const save = () => {
     if (missing.length) return;
     haptic.success();
+    trackAdd('step');
     addTransaction({
       type,
       amount,

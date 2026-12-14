@@ -16,6 +16,7 @@ import { DEFAULT_REMINDER, applyReminders, requestReminderPermission } from '../
 import { Alert } from '../components/AppAlert';
 import { DEFAULT_BACKUP } from '../utils/backup';
 import { useIsDesktop } from '../desktop';
+import { askUsageAfterOnboarding } from '../utils/usage';
 
 export const ONBOARDING_KEY = '@onboarding_v1';
 
@@ -48,6 +49,7 @@ export function OnboardingScreen({ onFinish }: { onFinish: (startTour: boolean) 
   const back = () => { savedStep = stepIdx - 1; setStepIdx(stepIdx - 1); };
 
   const finish = async (tour: boolean) => {
+    askUsageAfterOnboarding();
     await AsyncStorage.setItem(ONBOARDING_KEY, 'done');
     savedStep = 0;
     // Daily reminder at 21:00 is on from the start; it can be changed in Settings → Reminders.

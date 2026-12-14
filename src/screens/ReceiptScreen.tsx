@@ -5,6 +5,7 @@ import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { padBottom } from '../utils/insets';
+import { track, trackAdd } from '../utils/usage';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -75,6 +76,7 @@ export function ReceiptScreen() {
     setPhase('reading');
     try {
       const mime = asset.mimeType && /^image\/(jpeg|png|webp|gif)$/.test(asset.mimeType) ? asset.mimeType : 'image/jpeg';
+      track('ai_receipt');
       const r = await parseReceiptWithAI({ base64: asset.base64, mime }, ai, categories.map(c => ({ id: c.id, name: c.name })));
       if (r.items.length === 0) {
         Alert.alert(tr('Чек не распознан'), tr('Не удалось прочитать покупки. Сфотографируйте чек ровно, целиком и при хорошем свете.'));
@@ -122,7 +124,9 @@ export function ReceiptScreen() {
     if (single) {
       const main = groups.find(g => g.categoryId !== NONE)?.categoryId ?? fallbackCategory;
       addTransaction({ ...base, amount: round(itemsSum), categoryId: main, note, detail: detailOf(items) });
+      trackAdd('receipt');
     } else {
+      trackAdd('receipt', groups.length);
       for (const g of groups) {
         addTransaction({
           ...base,

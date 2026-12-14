@@ -26,6 +26,10 @@ import { markLoaded, refreshWidgets } from './src/widgets/widgetTaskHandler';
 import { AppState } from 'react-native';
 import { UpdateBanner } from './src/components/UpdateBanner';
 import { WhatsNewModal } from './src/components/WhatsNewModal';
+import { UsageConsentModal } from './src/components/UsageConsentModal';
+import { loadUsage, flushUsage } from './src/utils/usage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ONBOARDING_KEY } from './src/screens/OnboardingScreen';
 import { checkWhatsNew } from './src/utils/whatsNew';
 import { AppScale } from './src/theme/textScale';
 import { migrateBudgets } from './src/utils/budgetMigration';
@@ -52,6 +56,8 @@ export default function App() {
       startShared();
       // After an update: «Что нового» (before the update check, which is not needed for it).
       checkWhatsNew();
+      // Anonymous statistics: asked once the welcome screens are done (new users: right after them).
+      AsyncStorage.getItem(ONBOARDING_KEY).then(v => loadUsage(v === 'done')).catch(() => loadUsage(false));
       // Every launch looks for a new version at once; returns to the app are throttled.
       checkForUpdate(true);
       // Widgets show the data: redraw them when it changes, and once now.
@@ -69,7 +75,7 @@ export default function App() {
     });
     // Auto-operations due while the app sat in the background are recorded when it comes back.
     const stopQuick = startQuickActions();
-    const sub = AppState.addEventListener('change', s => { if (s === 'active') { runAutoOperations(); runAutoBackup(); checkForUpdate(); } });
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') { runAutoOperations(); runAutoBackup(); checkForUpdate(); flushUsage(); } });
     return () => { sub.remove(); stopQuick(); };
   }, []);
 
@@ -83,6 +89,7 @@ export default function App() {
           <AppNavigator key={language} />
           <UpdateBanner />
           <WhatsNewModal />
+          <UsageConsentModal />
           <UndoBar />
           <LockScreen />
           <AlertHost />

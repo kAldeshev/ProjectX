@@ -12,6 +12,7 @@ import { getExpenseCategories, getIncomeCategories, getCategoryById } from '../d
 import { Category } from '../types';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { fontSize, spacing, radius, type as T } from '../theme';
+import { track } from '../utils/usage';
 import { tr } from '../i18n';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 
@@ -75,7 +76,7 @@ export function AddBudgetScreen() {
       months: undefined,
     };
     if (existing) updateBudget(editId!, data);
-    else addBudget(data);
+    else { addBudget(data); track('budget_add'); }
     navigation.goBack();
   }
 

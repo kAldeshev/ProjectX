@@ -558,6 +558,7 @@ export function TransactionsScreen() {
                             categoryId: tx.categoryId,
                             accountId: tx.accountId,
                             note: tx.note,
+                            from: 'favorite',
                           },
                         });
                       }}
