@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { padBottom } from '../utils/insets';
 import { trackAdd } from '../utils/usage';
+import { useSharedStore, operationAuthor } from '../sync/shared';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -142,6 +143,9 @@ function TransactionForm() {
   const isCopy = !!prefill?.isCopy;
   // A refund is an expense in the purchase's category that gives the money back.
   const isRefund = !!(existingTx?.isRefund ?? prefill?.isRefund);
+  // On a shared account: who added this operation (only when the owner shows it).
+  const sharedDocs = useSharedStore(s => s.docs);
+  const author = useMemo(() => (existingTx ? operationAuthor(existingTx) : null), [existingTx, sharedDocs]);
 
   const [type, setType] = useState<TransactionType>(existingTx?.type ?? prefill?.type ?? params.type ?? 'expense');
   const [amount, setAmount] = useState(existingTx ? existingTx.amount.toString() : (prefill?.amount ? prefill.amount.toString() : ''));
@@ -625,6 +629,14 @@ function TransactionForm() {
             </TouchableOpacity>
           )}
         </View>
+
+        {author ? (
+          <View style={styles.fieldRow}>
+            <MaterialIcons name="person-outline" size={20} color={colors.textSecondary} />
+            <Text style={[styles.fieldLabel, { flex: 1 }]}>{tr('Добавил(а)')}</Text>
+            <Text style={styles.fieldValue} numberOfLines={1}>{author}</Text>
+          </View>
+        ) : null}
 
         {isAutoCopy ? (
           <View style={styles.fieldRow}>

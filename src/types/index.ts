@@ -103,6 +103,8 @@ export interface Transaction {
   /** The amount as typed, when it was in another currency and converted to the account's one. */
   origAmount?: number;
   origCurrency?: string;
+  /** On a shared account: who added the operation (Firebase uid; see src/sync/shared.ts). */
+  authorUid?: string;
   updatedAt?: number;
 }
 

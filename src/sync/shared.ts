@@ -2,7 +2,8 @@
 // go to the cloud (Firebase Firestore); everything else stays on the phone.
 //
 //   sharedAccounts/{sid}            the account: owner, members (uids), people (uid → email, name),
-//                                   invites (emails), account fields, accountUpdatedAt
+//                                   invites (emails), account fields, accountUpdatedAt,
+//                                   names (the owner's names for people, by e-mail key), showAuthors
 //   sharedAccounts/{sid}/ops/{txId} its operations; serverAt is set by the server on every write
 //
 // Sign-in: Google (the same as for Drive) → Firebase Auth over REST (signInWithIdp), kept with its
@@ -47,6 +48,10 @@ export interface SharedDoc {
   invites: string[];
   account: Partial<Account>;
   accountUpdatedAt: number;
+  /** Names the owner gave people (key: nameKey(email)). */
+  names: Record<string, string>;
+  /** Operations show who added them (the owner can turn it off). */
+  showAuthors: boolean;
 }
 
 interface User { uid: string; email: string; name?: string }
@@ -58,6 +63,8 @@ interface Persisted {
   pushed: Record<string, { u: number; s: string[]; d?: 1 }>;
   /** Per shared account: the latest serverAt already received. */
   cursor: Record<string, string>;
+  /** 1: operations were fetched again once to learn who added them. */
+  authorsV?: number;
 }
 
 interface Store {
@@ -210,6 +217,7 @@ function toDoc(id: string, d: any): SharedDoc {
   return {
     id, name: d.name ?? '', ownerUid: d.ownerUid, ownerEmail: d.ownerEmail ?? '', members: d.members ?? [],
     people: d.people ?? {}, invites: d.invites ?? [], account: d.account ?? {}, accountUpdatedAt: d.accountUpdatedAt ?? 0,
+    names: d.names ?? {}, showAuthors: d.showAuthors !== false,
   };
 }
 
@@ -256,6 +264,8 @@ function toOp(t: Transaction, map: Map<string, string>, user: User) {
   const cat = catInfo(t.categoryId);
   o.cat = cat;
   o.parentCat = cat?.parentId ? catInfo(cat.parentId) : undefined;
+  // authorUid / authorName: the last one who wrote it; creatorUid: who added it.
+  o.creatorUid = t.authorUid ?? user.uid;
   o.authorUid = user.uid;
   o.authorName = user.name ?? user.email;
   o.deleted = false;
@@ -434,7 +444,13 @@ async function pull(docs: SharedDoc[], user: User) {
       P.pushed[op.id] = { u, s: sids, d: 1 };
       continue;
     }
-    if (cur && (cur.updatedAt ?? 0) >= u) { if (!rec) P.pushed[op.id] = { u: cur.updatedAt ?? 0, s: sids }; continue; }
+    const author = op.creatorUid ?? op.authorUid;
+    if (cur && (cur.updatedAt ?? 0) >= u) {
+      if (!rec) P.pushed[op.id] = { u: cur.updatedAt ?? 0, s: sids };
+      // Known already: only learn who added it (operations received before this was kept).
+      if (author && cur.authorUid !== author) { local.set(op.id, { ...cur, authorUid: author }); changed = true; }
+      continue;
+    }
     if (!cur && (dead[op.id] ?? 0) > u) continue; // deleted here later: the deletion goes up on push
     const tx: Transaction = {
       ...(cur ?? { recurring: 'none' as const, tags: [] }),
@@ -442,7 +458,7 @@ async function pull(docs: SharedDoc[], user: User) {
       accountId: toLocalId(op.accountId, user.uid) ?? '', toAccountId: toLocalId(op.toAccountId ?? undefined, user.uid),
       note: op.note ?? '', detail: op.detail ?? '', date: op.date, tags: op.tags ?? [], createdAt: op.createdAt ?? new Date().toISOString(),
       isRefund: op.isRefund ?? undefined, refundOf: op.refundOf ?? undefined, person: op.person ?? undefined,
-      autoFrom: op.autoFrom ?? undefined, updatedAt: u,
+      autoFrom: op.autoFrom ?? undefined, authorUid: author ?? undefined, updatedAt: u,
     };
     if (!tx.toAccountId) delete tx.toAccountId;
     local.set(op.id, tx);
@@ -561,6 +577,49 @@ function updateDoc(sid: string, fields: Record<string, any>, transforms: any[] =
 
 const strings = (xs: string[]) => ({ values: xs.map(x => ({ stringValue: x })) });
 
+/** Firestore map key for an e-mail (dots and @ are not allowed in a plain field path). */
+export const nameKey = (email: string) => `e_${email.trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+
+/** The owner names a member or an invited person; an empty name removes it. */
+export async function setSharedName(sid: string, email: string, name: string) {
+  const key = nameKey(email);
+  const n = name.trim().slice(0, 40);
+  await updateDoc(sid, n ? { names: { [key]: n } } : {}, [], [`names.${key}`]);
+  await syncShared();
+}
+
+/** The owner turns «who added the operation» on or off for everyone. */
+export async function setShowAuthors(sid: string, on: boolean) {
+  await updateDoc(sid, { showAuthors: on }, [], ['showAuthors']);
+  await syncShared();
+}
+
+/** How a person is shown: the owner's name for them, else their Google name, else the e-mail. */
+export function personName(d: SharedDoc, uid: string) {
+  const p = d.people[uid];
+  if (!p) return '';
+  return d.names[nameKey(p.email)] || p.name || p.email;
+}
+
+/** The shared account of a local one, if it shows who added operations. */
+export function authorsDoc(accountId: string | undefined): SharedDoc | null {
+  if (!accountId) return null;
+  const sid = useAccountsStore.getState().accounts.find(a => a.id === accountId)?.shared?.id;
+  const d = sid ? useSharedStore.getState().docs.find(x => x.id === sid) : undefined;
+  return d && d.showAuthors ? d : null;
+}
+
+/** Who added an operation on a shared account (null when not shown). Operations without a mark were added here. */
+export function operationAuthor(t: Transaction): string | null {
+  const d = authorsDoc(t.accountId) ?? authorsDoc(t.toAccountId);
+  const me = P.user?.uid;
+  if (!d || !me) return null;
+  const uid = t.authorUid ?? me;
+  return personName(d, uid) || (uid === me ? (P.user?.name || P.user?.email || '') : tr('Бывший участник'));
+}
+
+export const myUid = () => P.user?.uid ?? null;
+
 export async function inviteToShared(sid: string, email: string) {
   const e = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error(tr('Введите адрес почты Google'));
@@ -627,6 +686,8 @@ export async function startShared() {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) P = { pushed: {}, cursor: {}, ...JSON.parse(raw) };
   } catch {}
+  // Once: fetch all operations again to learn who added the ones received earlier.
+  if (!P.authorsV) { P.cursor = {}; P.authorsV = 1; save(); }
   if (P.user && P.refreshToken) useSharedStore.setState({ user: P.user });
   if (!sharedConfigured) return;
   syncShared();

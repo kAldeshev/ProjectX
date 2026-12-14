@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, ScrollView, TouchableOpacity, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, TextInput, ActivityIndicator, Switch } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { useAccountsStore } from '../store/useAccountsStore';
 import {
   useSharedStore, sharedConfigured, sharedSupported, signInShared, signOutShared, shareAccount, inviteToShared,
   cancelInvite, removeMember, acceptInvite, declineInvite, leaveShared, stopSharing, syncShared, sharedErrorText, SharedDoc,
+  setSharedName, setShowAuthors, nameKey,
 } from '../sync/shared';
 import { tr } from '../i18n';
 
@@ -28,6 +29,8 @@ export function SharedAccountsScreen() {
   const accounts = useAccountsStore(s => s.accounts);
   const [working, setWorking] = useState<string | null>(null);
   const [emails, setEmails] = useState<Record<string, string>>({});
+  // The owner naming someone: which account and e-mail, and the name being typed.
+  const [naming, setNaming] = useState<{ sid: string; email: string; text: string } | null>(null);
 
   const run = async (key: string, fn: () => Promise<unknown>) => {
     setWorking(key);
@@ -52,6 +55,39 @@ export function SharedAccountsScreen() {
     { text: tr('Отмена'), style: 'cancel' },
     { text: tr('Выйти из счёта'), style: 'destructive', onPress: () => run(`leave-${d.id}`, () => leaveShared(d.id)) },
   ]);
+
+  /** A person's line: the owner's name for them (if any) over the e-mail; the owner can rename. */
+  const personLine = (d: SharedDoc, email: string, suffix: string, muted: boolean, owner: boolean) => {
+    const name = d.names[nameKey(email)];
+    if (naming && naming.sid === d.id && naming.email === email) {
+      const saveName = () => { const n = naming; setNaming(null); run(`name-${email}`, () => setSharedName(d.id, email, n.text)); };
+      return (
+        <View style={[styles.rowBetween, { flex: 1, gap: spacing.sm }]}>
+          <TextInput style={styles.input} value={naming.text} autoFocus maxLength={40} placeholder={tr('Имя')} placeholderTextColor={colors.textTertiary}
+            onChangeText={text => setNaming({ ...naming, text })} onSubmitEditing={saveName} returnKeyType="done" />
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Сохранить')} hitSlop={8} onPress={saveName}>
+            <MaterialIcons name="check" size={22} color={colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Отмена')} hitSlop={8} onPress={() => setNaming(null)}>
+            <MaterialIcons name="close" size={22} color={colors.textTertiary} />
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return (
+      <>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.text, muted && { color: colors.textTertiary }]} numberOfLines={1}>{(name || email) + suffix}</Text>
+          {name ? <Text style={styles.label} numberOfLines={1}>{email}</Text> : null}
+        </View>
+        {owner && (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Задать имя')} hitSlop={8} onPress={() => setNaming({ sid: d.id, email, text: name ?? '' })}>
+            <MaterialIcons name="edit" size={18} color={colors.textSecondary} />
+          </TouchableOpacity>
+        )}
+      </>
+    );
+  };
 
   const body = () => {
     if (!sharedSupported) return <Text style={styles.note}>{tr('Совместные счета работают в приложении на телефоне. На компьютер они приходят через синхронизацию с телефоном.')}</Text>;
@@ -112,9 +148,7 @@ export function SharedAccountsScreen() {
               {d.members.map(uid => (
                 <View key={uid} style={styles.person}>
                   <MaterialIcons name={uid === d.ownerUid ? 'star' : 'person'} size={18} color={colors.textSecondary} />
-                  <Text style={[styles.text, { flex: 1 }]} numberOfLines={1}>
-                    {d.people[uid]?.email ?? uid}{uid === user.uid ? ` (${tr('вы')})` : ''}{uid === d.ownerUid ? ` · ${tr('владелец')}` : ''}
-                  </Text>
+                  {personLine(d, d.people[uid]?.email ?? uid, `${uid === user.uid ? ` (${tr('вы')})` : ''}${uid === d.ownerUid ? ` · ${tr('владелец')}` : ''}`, false, owner)}
                   {owner && uid !== user.uid && (
                     <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Удалить')} hitSlop={8} onPress={() => Alert.alert(tr('Убрать участника?'), d.people[uid]?.email ?? '', [
                       { text: tr('Отмена'), style: 'cancel' },
@@ -128,7 +162,7 @@ export function SharedAccountsScreen() {
               {d.invites.map(e => (
                 <View key={e} style={styles.person}>
                   <MaterialIcons name="schedule" size={18} color={colors.textTertiary} />
-                  <Text style={[styles.text, { flex: 1, color: colors.textTertiary }]} numberOfLines={1}>{e} · {tr('приглашён')}</Text>
+                  {personLine(d, e, ` · ${tr('приглашён')}`, true, owner)}
                   {owner && (
                     <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Отменить')} hitSlop={8} onPress={() => run(`ci-${e}`, () => cancelInvite(d.id, e))}>
                       <MaterialIcons name="close" size={20} color={colors.textTertiary} />
@@ -148,6 +182,16 @@ export function SharedAccountsScreen() {
                 </View>
               )}
               {owner && <Text style={styles.hint}>{tr('Участник откроет «Настройки → Совместные счета», войдёт через эту почту Google и примет приглашение.')}</Text>}
+              {owner && <Text style={styles.hint}>{tr('Карандаш рядом с участником задаёт ему имя — его увидят все участники в операциях и статистике.')}</Text>}
+
+              <View style={[styles.rowBetween, { marginTop: spacing.md, gap: spacing.sm }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.text}>{tr('Показывать, кто добавил операцию')}</Text>
+                  <Text style={styles.label}>{owner ? tr('В операции и в «Счета → Статистика». Меняет только владелец.') : tr('Включает и выключает владелец счёта.')}</Text>
+                </View>
+                <Switch value={d.showAuthors} disabled={!owner || !!working} onValueChange={v => run(`authors-${d.id}`, () => setShowAuthors(d.id, v))}
+                  trackColor={{ false: colors.fill, true: colors.success }} thumbColor="#FFFFFF" />
+              </View>
 
               <TouchableOpacity style={{ marginTop: spacing.md }} onPress={() => (owner ? stop(d) : leave(d))}>
                 <Text style={[styles.link, { color: colors.expense }]}>{owner ? tr('Сделать обычным счётом') : tr('Выйти из совместного счёта')}</Text>

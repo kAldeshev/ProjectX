@@ -8,15 +8,7 @@ import { tr } from '../i18n';
 import { useLockState } from '../utils/appLock';
 import { useWhatsNew } from '../utils/whatsNew';
 import { useUsage, setUsageEnabled } from '../utils/usage';
-
-/** What the anonymous statistics count and what they never send. Shared with the consent window. */
-export const USAGE_SENT = [
-  'Какими способами добавляют операции и сколько раз',
-  'Сколько раз пользуются ИИ: уточнение операции, чек по фото, вопросы о финансах',
-  'Сколько раз открывают бюджет и задают лимит',
-  'Версия приложения и тариф (бесплатно, подписка, разовая покупка), Android или компьютер, язык',
-];
-export const USAGE_NEVER = 'Никогда не отправляются суммы, тексты операций и заметок, названия категорий и счетов, вопросы к ИИ, почта и аккаунты.';
+import { openPrivacy } from '../utils/about';
 
 /** «Помочь улучшить приложение?» — right after the welcome screens; after a «no» again in 3 months, then every 12. */
 export function UsageConsentModal() {
@@ -35,14 +27,14 @@ export function UsageConsentModal() {
             <View style={styles.icon}><MaterialIcons name="insights" size={24} color={colors.primary} /></View>
             <Text style={[styles.title, { flex: 1 }]}>{tr('Помочь улучшить приложение?')}</Text>
           </View>
-          <Text style={styles.text}>{tr('Разрешите отправлять анонимную статистику: какими функциями вы пользуетесь и как часто.')}</Text>
-          {/* The small print: what exactly is meant. */}
-          <View style={styles.small}>
-            <Text style={styles.smallTitle}>{tr('Что отправляется')}</Text>
-            {USAGE_SENT.map(s => <Text key={s} style={styles.muted}>• {tr(s)}</Text>)}
-            <Text style={styles.muted}>{tr(USAGE_NEVER)}</Text>
-          </View>
-          <Text style={styles.muted}>{tr('Изменить решение можно в Настройки → О программе.')}</Text>
+          <Text style={styles.text}>{tr('Разрешите отправлять анонимную статистику: сколько раз используются функции приложения, а также версию приложения, платформу и язык. Это помогает понять, что улучшать.')}</Text>
+          {/* The small print: what is never sent, where the details are, how to change the decision. */}
+          <Text style={styles.muted}>
+            {tr('Суммы, тексты, названия категорий и счетов, вопросы к ИИ, почта и аккаунты не отправляются никогда.')}{' '}
+            {tr('Подробнее — в')}{' '}
+            <Text style={styles.link} onPress={openPrivacy} accessibilityRole="link">{tr('политике конфиденциальности')}</Text>.{' '}
+            {tr('Изменить решение: Настройки → О программе.')}
+          </Text>
           <TouchableOpacity style={styles.btn} onPress={() => setUsageEnabled(true)} accessibilityRole="button">
             <Text style={styles.btnText}>{tr('Разрешить')}</Text>
           </TouchableOpacity>
@@ -63,8 +55,7 @@ const makeStyles = (colors: ColorPalette) => StyleSheet.create({
   title: { ...T.headline, fontSize: 20, color: colors.text },
   text: { ...T.subhead, color: colors.text },
   muted: { ...T.caption, color: colors.textSecondary },
-  small: { gap: 2, marginTop: spacing.xs },
-  smallTitle: { ...T.caption, fontWeight: '700', color: colors.textSecondary },
+  link: { color: colors.primary, textDecorationLine: 'underline' },
   btn: { alignItems: 'center', backgroundColor: colors.primary, borderRadius: radius.lg, paddingVertical: spacing.sm + 4, marginTop: spacing.sm },
   btnText: { ...T.headline, color: '#fff' },
   btn2: { alignItems: 'center', paddingVertical: spacing.sm + 2 },

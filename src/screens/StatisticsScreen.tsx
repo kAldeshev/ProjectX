@@ -21,6 +21,8 @@ import { useCategoriesStore } from '../store/useCategoriesStore';
 import { upcomingMandatory } from '../utils/planning';
 import { debtReturnStats } from '../utils/debts';
 import { signedAmount } from '../utils/amounts';
+import { useSharedStore, personName, myUid } from '../sync/shared';
+import { PeriodBar, usePeriod } from '../components/PeriodBar';
 
 
 export function StatisticsScreen() {
@@ -112,6 +114,33 @@ export function StatisticsScreen() {
       .filter(x => x.days === null || x.days >= 60)
       .sort((x, y) => (y.days ?? 99999) - (x.days ?? 99999));
   }, [accounts, transactions]);
+
+  // Shared accounts that show who added operations: who spent how much in the chosen period.
+  const sharedDocs = useSharedStore(s => s.docs);
+  const [sharedOpen, setSharedOpen] = useState(false);
+  const sharedPeriod = usePeriod();
+  const shared = useMemo(() => {
+    const me = myUid();
+    const { start, end } = sharedPeriod.bounds;
+    return accounts.flatMap(a => {
+      const d = a.shared ? sharedDocs.find(x => x.id === a.shared!.id) : undefined;
+      if (!d || !d.showAuthors || !me) return [];
+      const by = new Map<string, { uid: string; sum: number; txs: Transaction[] }>();
+      for (const t of transactions) {
+        if (t.type !== 'expense' || t.accountId !== a.id) continue;
+        const at = parseISO(t.date);
+        if (at < start || at > end) continue;
+        const uid = t.authorUid ?? me;
+        const row = by.get(uid) ?? { uid, sum: 0, txs: [] };
+        row.sum += signedAmount(t);
+        row.txs.push(t);
+        by.set(uid, row);
+      }
+      const people = [...by.values()].sort((x, y) => y.sum - x.sum)
+        .map(r => ({ ...r, name: personName(d, r.uid) || (r.uid === me ? tr('Вы') : tr('Бывший участник')) }));
+      return [{ account: a, people, total: people.reduce((x, r) => x + r.sum, 0) }];
+    });
+  }, [accounts, sharedDocs, transactions, sharedPeriod.bounds]);
 
   const returns = useMemo(() => {
     const since = new Date(); since.setFullYear(since.getFullYear() - 1);
@@ -236,6 +265,39 @@ export function StatisticsScreen() {
           ))}
         </View>
 
+        {/* Shared accounts: who spent how much (only accounts that show who added operations) */}
+        {shared.length > 0 && (
+          <View style={styles.chartCard}>
+            <TouchableOpacity style={styles.rowCenter} onPress={() => setSharedOpen(o => !o)} accessibilityRole="button" accessibilityState={{ expanded: sharedOpen }}>
+              <Text style={[styles.chartTitle, { flex: 1, marginBottom: 0 }]}>{tr('Совместные счета')}</Text>
+              <MaterialIcons name={sharedOpen ? 'expand-less' : 'expand-more'} size={24} color={colors.textSecondary} />
+            </TouchableOpacity>
+            {sharedOpen && (
+              <>
+                <PeriodBar state={sharedPeriod.state} setState={sharedPeriod.setState} />
+                {shared.map(({ account, people, total }) => (
+                  <View key={account.id} style={{ marginTop: spacing.md }}>
+                    <View style={styles.accountRow}>
+                      <Text style={[styles.accountName, { fontWeight: '700', flex: 1 }]} numberOfLines={1}>{account.name}</Text>
+                      <Text style={styles.accountBalance}>{formatAmount(total, withSymbol(settings, account.currency))}</Text>
+                    </View>
+                    {people.length === 0 ? (
+                      <Text style={styles.hint}>{tr('Расходов нет.')}</Text>
+                    ) : people.map(p => (
+                      <TouchableOpacity key={p.uid} style={styles.accountRow} onPress={() => setDrill({ title: `${account.name} · ${p.name}`, color: colors.expense, txs: p.txs })}>
+                        <Text style={[styles.accountName, { flex: 1 }]} numberOfLines={1}>{p.name}</Text>
+                        <Text style={[styles.accountBalance, { color: colors.expense }]}>{formatAmount(p.sum, withSymbol(settings, account.currency))}</Text>
+                        <MaterialIcons name="chevron-right" size={18} color={colors.textTertiary} />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ))}
+                <Text style={[styles.hint, { marginTop: spacing.sm }]}>{tr('Расходы по тому, кто их добавил. Нажмите на человека, чтобы увидеть операции.')}</Text>
+              </>
+            )}
+          </View>
+        )}
+
         {/* How quickly debts come back */}
         <View style={styles.chartCard}>
           <Text style={styles.chartTitle}>{tr('Как быстро возвращают долги')}</Text>
@@ -296,6 +358,7 @@ function makeStyles(colors: ColorPalette) {
   big: { ...T.title2, marginBottom: spacing.xs },
   hint: { fontSize: fontSize.xs, color: colors.textSecondary },
   col: { width: 110, textAlign: 'right' },
+  rowCenter: { flexDirection: 'row', alignItems: 'center' },
 });
 }
 
