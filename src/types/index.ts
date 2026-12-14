@@ -187,6 +187,8 @@ export interface AppSettings {
   receiptInputEnabled?: boolean;
   /** Automatic backups on this device. */
   backup?: BackupSettings;
+  /** After an update, show «Что нового» on the first launch (on unless turned off). */
+  whatsNewEnabled?: boolean;
 }
 
 export interface BackupSettings {

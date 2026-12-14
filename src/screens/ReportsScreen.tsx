@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { padBottom } from '../utils/insets';
 import { View, ScrollView, TouchableOpacity, StyleSheet, Modal, FlatList } from 'react-native';
 import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
@@ -75,6 +77,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 export function ReportsScreen() {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [mode, setMode] = useState<TransactionType>('expense');
@@ -541,7 +544,7 @@ export function ReportsScreen() {
                 </TouchableOpacity>
               )}
             </View>
-          <View style={styles.catModal} onStartShouldSetResponder={() => true}>
+          <View style={[styles.catModal, padBottom(styles.catModal, insets.bottom)]} onStartShouldSetResponder={() => true}>
             <View style={styles.catModalHeader}>
               <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: drill?.color }} />
               <Text style={styles.catModalTitle}>{drill?.name}</Text>

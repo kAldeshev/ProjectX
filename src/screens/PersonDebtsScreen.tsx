@@ -41,7 +41,7 @@ export function PersonDebtsScreen() {
   const title = person || tr('Без имени');
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <SettingsHeader title={title} colors={colors} />
       <View style={styles.summary}>

@@ -172,7 +172,7 @@ export function SharedAccountsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <SettingsHeader title={tr('Совместные счета')} colors={colors} />
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }} keyboardShouldPersistTaps="handled">

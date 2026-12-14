@@ -1350,4 +1350,13 @@ export const ES: Record<string, string> = {
   'Банк': 'Banco',
   'Депозит': 'Depósito',
   'Кредиты': 'Préstamos',
+  "Что и когда?": "¿Qué y cuándo?",
+  "Счёт зачисления": "Cuenta de destino",
+  "Заметка и детали": "Nota y detalles",
+  "Что нового": "Novedades",
+  "Приложение обновлено до версии {version}": "La app se ha actualizado a la versión {version}",
+  "Отключить это окно можно в Настройки → Обновления": "Puedes desactivar esta ventana en Ajustes → Actualizaciones",
+  "Понятно": "Entendido",
+  "После обновления при первом запуске приложение покажет, что изменилось.": "Tras una actualización, la app muestra qué ha cambiado al abrirse por primera vez.",
+  "Показывать «Что нового»": "Mostrar «Novedades»",
 };

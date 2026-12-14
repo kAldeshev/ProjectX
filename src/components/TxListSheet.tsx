@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { padBottom } from '../utils/insets';
 import { View, Modal, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -18,13 +20,14 @@ export function TxListSheet({ data, onClose }: {
 }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const settings = useSettingsStore(s => s.settings);
   const navigation = useNavigation<any>();
   const txs = useMemo(() => [...(data?.txs ?? [])].sort((a, b) => b.date.localeCompare(a.date)), [data]);
   return (
     <Modal visible={!!data} transparent animationType="slide" onRequestClose={onClose}>
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onClose}>
-        <View style={styles.sheet} onStartShouldSetResponder={() => true}>
+        <View style={[styles.sheet, padBottom(styles.sheet, insets.bottom)]} onStartShouldSetResponder={() => true}>
           <View style={styles.header}>
             <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: data?.color }} />
             <Text style={styles.title} numberOfLines={1}>{data?.title}</Text>

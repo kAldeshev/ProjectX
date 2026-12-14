@@ -4,7 +4,8 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { padBottom } from '../utils/insets';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -834,11 +835,12 @@ function FieldRow({ label, onPress, children }: { label: string; onPress: () => 
 
 function BottomSheet({ visible, onClose, title, children, action }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode; action?: React.ReactNode }) {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <TouchableOpacity style={styles.sheetOverlay} onPress={onClose} activeOpacity={1}>
-        <View style={styles.sheetContainer} onStartShouldSetResponder={() => true}>
+        <View style={[styles.sheetContainer, padBottom(styles.sheetContainer, insets.bottom)]} onStartShouldSetResponder={() => true}>
           <View style={styles.grabber} />
           {title ? (
             <View style={styles.sheetHeader}>

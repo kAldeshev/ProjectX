@@ -4,7 +4,8 @@ import { Text } from '../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialIcons } from '@expo/vector-icons';
-import { SettingsHeader } from '../components/SettingsList';
+import { SettingsHeader, Group, Row } from '../components/SettingsList';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, radius, type as T } from '../theme';
 import { tr, localeTag } from '../i18n';
@@ -16,6 +17,8 @@ export function UpdatesScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const latest = useUpdateStore(s => s.latest);
   const checking = useUpdateStore(s => s.checking);
+  const whatsNew = useSettingsStore(s => s.settings.whatsNewEnabled !== false);
+  const updateSettings = useSettingsStore(s => s.update);
   const [list, setList] = useState<ReleaseEntry[] | null>(null);
   const [error, setError] = useState('');
 
@@ -35,7 +38,7 @@ export function UpdatesScreen() {
     .map(l => l.replace(/^#+\s*/, '').replace(/^[-*]\s+/, '• ').replace(/\*\*(.+?)\*\*/g, '$1'));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <SettingsHeader title={tr('Обновления')} colors={colors} />
       <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.md }} showsVerticalScrollIndicator={false}>
@@ -49,6 +52,14 @@ export function UpdatesScreen() {
           ) : (
             <Text style={styles.muted}>{checking ? tr('Проверка…') : tr('У вас последняя версия.')}</Text>
           )}
+        </View>
+
+        {/* Group brings its own outer margins; the cards here already sit in a padded column. */}
+        <View style={{ marginHorizontal: -spacing.md, marginTop: -(spacing.lg - 4) }}>
+        <Group footer={tr('После обновления при первом запуске приложение покажет, что изменилось.')} colors={colors}>
+          <Row icon="auto-awesome" tint="#BF5AF2" label={tr('Показывать «Что нового»')} toggle={whatsNew}
+            onToggle={v => updateSettings({ whatsNewEnabled: v })} colors={colors} last />
+        </Group>
         </View>
 
         {list === null && <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.lg }} />}

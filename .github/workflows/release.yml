@@ -63,6 +63,10 @@ jobs:
       - name: Install packages
         run: npm ci
 
+      # The app shows «Что нового» from notes bundled into it; take the latest edits of release-notes/.
+      - name: Bundle release notes
+        run: node scripts/release.js notes
+
       - name: Release key
         env:
           KEYSTORE: ${{ secrets.PROJECTX_KEYSTORE_BASE64 }}

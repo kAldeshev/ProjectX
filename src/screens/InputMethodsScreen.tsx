@@ -43,7 +43,7 @@ export function InputMethodsScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <SettingsHeader title={tr('Способы заполнения')} colors={colors} />
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>

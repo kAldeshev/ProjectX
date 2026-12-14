@@ -35,7 +35,7 @@ export function FaqScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <SettingsHeader title={tr('Вопросы и ответы')} colors={colors} />
       <View style={styles.search}>

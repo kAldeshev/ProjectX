@@ -3,7 +3,8 @@ import { View, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Moda
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { padBottom } from '../utils/insets';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -138,7 +139,7 @@ export function ReceiptScreen() {
 
   if (!ai) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <SettingsHeader title={tr('Чек по фото')} colors={colors} />
         <View style={styles.center}>
           <MaterialIcons name="receipt-long" size={56} color={colors.textTertiary} />
@@ -280,11 +281,12 @@ function ItemEditor({ item, categories, styles, colors, onClose, onSave, onDelet
   const [name, setName] = useState(item.name);
   const [amount, setAmount] = useState(String(item.amount));
   const [categoryId, setCategoryId] = useState(item.categoryId);
+  const insets = useSafeAreaInsets();
   const value = parseFloat(amount.replace(/\s/g, '').replace(',', '.'));
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={onClose}>
-        <View style={styles.sheet} onStartShouldSetResponder={() => true}>
+        <View style={[styles.sheet, padBottom(styles.sheet, insets.bottom)]} onStartShouldSetResponder={() => true}>
           <TextInput style={styles.sheetInput} value={name} onChangeText={setName} placeholder={tr('Название')} placeholderTextColor={colors.textTertiary} />
           <TextInput style={styles.sheetInput} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={tr('Сумма')} placeholderTextColor={colors.textTertiary} />
           <ScrollView style={{ maxHeight: 260 }} contentContainerStyle={styles.catGrid}>

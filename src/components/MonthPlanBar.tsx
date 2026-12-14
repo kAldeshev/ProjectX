@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { padBottom } from '../utils/insets';
 import { View, TouchableOpacity, StyleSheet, Modal, ScrollView } from 'react-native';
 import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -28,6 +30,7 @@ const fmtDate = (d: Date) => d.toLocaleDateString(localeTag(), { day: 'numeric',
 export function MonthPlanBar() {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
   const settings = useSettingsStore(s => s.settings);
   const updateSettings = useSettingsStore(s => s.update);
@@ -84,7 +87,7 @@ export function MonthPlanBar() {
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} onShow={() => { setInfoOf(null); setPaymentsOpen(false); }}>
         <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setOpen(false)}>
-          <View style={styles.sheet} onStartShouldSetResponder={() => true}>
+          <View style={[styles.sheet, padBottom(styles.sheet, insets.bottom)]} onStartShouldSetResponder={() => true}>
             <View style={styles.grabber} />
             <ScrollView showsVerticalScrollIndicator={false}>
               <Text style={styles.sheetTitle}>{tr('Деньги на месяц')}</Text>

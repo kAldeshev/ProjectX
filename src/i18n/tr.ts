@@ -1350,4 +1350,13 @@ export const TR: Record<string, string> = {
   'Кредиты': "Krediler",
   "Приложению не выдан доступ к Google Диску. Отключите Google Диск, подключите заново и разрешите доступ к файлам.": "Uygulamaya Google Drive erişimi verilmedi. Google Drive bağlantısını kesin, yeniden bağlayın ve dosyalara erişime izin verin.",
   "Не удалось скачать обновление": "Güncelleme indirilemedi",
+  "Что и когда?": "Ne ve ne zaman?",
+  "Счёт зачисления": "Alıcı hesap",
+  "Заметка и детали": "Not ve ayrıntılar",
+  "Что нового": "Yenilikler",
+  "Приложение обновлено до версии {version}": "Uygulama {version} sürümüne güncellendi",
+  "Отключить это окно можно в Настройки → Обновления": "Bu pencereyi Ayarlar → Güncellemeler bölümünden kapatabilirsiniz",
+  "Понятно": "Anladım",
+  "После обновления при первом запуске приложение покажет, что изменилось.": "Güncellemeden sonra ilk açılışta uygulama nelerin değiştiğini gösterir.",
+  "Показывать «Что нового»": "«Yenilikler» penceresini göster",
 };

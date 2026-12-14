@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useColors } from '../theme/ThemeContext';
 import { useIsWide, CONTENT_MAX_WIDTH, FORM_MAX_WIDTH } from '../theme/layout';
@@ -69,6 +70,8 @@ function CenteredColumn({ maxWidth, children }: { maxWidth: number; children: Re
 
 function MainTabs() {
   const colors = useColors();
+  // The system navigation bar on Android (and the home indicator on iOS) lies under the tab bar.
+  const bottomInset = useSafeAreaInsets().bottom;
   const wide = useIsWide();
   const desktop = useIsDesktop();
   const tabStyle = useMemo(() => (wide
@@ -96,11 +99,11 @@ function MainTabs() {
         borderTopWidth: StyleSheet.hairlineWidth,
         elevation: 0,
         paddingTop: 4,
-        paddingBottom: 6,
-        height: 62,
+        paddingBottom: 6 + bottomInset,
+        height: 62 + bottomInset,
       },
       tabBarLabelStyle: { fontSize: 10, fontWeight: '600' as const, letterSpacing: 0.1 },
-    }), [colors, wide]);
+    }), [colors, wide, bottomInset]);
 
   return (
     <Tab.Navigator

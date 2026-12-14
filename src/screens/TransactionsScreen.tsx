@@ -1,9 +1,11 @@
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef, useContext } from 'react';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { View, SectionList, TouchableOpacity, ScrollView, StyleSheet, TextInput, Modal, PanResponder, GestureResponderEvent, PanResponderGestureState } from 'react-native';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { padBottom } from '../utils/insets';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -66,6 +68,9 @@ const SUB_TABS: { key: SubTab; label: string }[] = [
  */
 export function TransactionsScreen() {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  // Inside the tabs the tab bar sits under the screen; an account's page has no tab bar.
+  const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<Nav>();
   const accountId = (useRoute().params as { accountId?: string } | undefined)?.accountId;
@@ -218,7 +223,7 @@ export function TransactionsScreen() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={inTabs ? ['top'] : ['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
 
       {/* Account bar: only when showing one account's operations */}
@@ -518,7 +523,7 @@ export function TransactionsScreen() {
       {/* Favorites Modal */}
       <Modal visible={favModal} transparent animationType="slide" onRequestClose={() => setFavModal(false)}>
         <TouchableOpacity style={styles.favOverlay} onPress={() => setFavModal(false)} activeOpacity={1}>
-          <View style={styles.favSheet} onStartShouldSetResponder={() => true}>
+          <View style={[styles.favSheet, padBottom(styles.favSheet, insets.bottom)]} onStartShouldSetResponder={() => true}>
             <View style={styles.grabber} />
             <View style={styles.favHeader}>
               <Text style={styles.favTitle}>{tr('Избранное')}</Text>

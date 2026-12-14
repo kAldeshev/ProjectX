@@ -1350,4 +1350,13 @@ export const DE: Record<string, string> = {
   'Кредиты': "Kredite",
   "Приложению не выдан доступ к Google Диску. Отключите Google Диск, подключите заново и разрешите доступ к файлам.": "Die App hat keinen Zugriff auf Google Drive erhalten. Trennen Sie Google Drive, verbinden Sie es erneut und erlauben Sie den Zugriff auf Dateien.",
   "Не удалось скачать обновление": "Das Update konnte nicht heruntergeladen werden",
+  "Что и когда?": "Was und wann?",
+  "Счёт зачисления": "Zielkonto",
+  "Заметка и детали": "Notiz und Details",
+  "Что нового": "Was ist neu",
+  "Приложение обновлено до версии {version}": "Die App wurde auf Version {version} aktualisiert",
+  "Отключить это окно можно в Настройки → Обновления": "Dieses Fenster lässt sich unter Einstellungen → Updates ausschalten",
+  "Понятно": "Verstanden",
+  "После обновления при первом запуске приложение покажет, что изменилось.": "Nach einem Update zeigt die App beim ersten Start, was sich geändert hat.",
+  "Показывать «Что нового»": "«Was ist neu» anzeigen",
 };

@@ -25,6 +25,8 @@ import { startQuickActions } from './src/utils/quickActions';
 import { markLoaded, refreshWidgets } from './src/widgets/widgetTaskHandler';
 import { AppState } from 'react-native';
 import { UpdateBanner } from './src/components/UpdateBanner';
+import { WhatsNewModal } from './src/components/WhatsNewModal';
+import { checkWhatsNew } from './src/utils/whatsNew';
 import { AppScale } from './src/theme/textScale';
 import { migrateBudgets } from './src/utils/budgetMigration';
 
@@ -48,6 +50,8 @@ export default function App() {
       runAutoOperations();
       runAutoBackup();
       startShared();
+      // After an update: «Что нового» (before the update check, which is not needed for it).
+      checkWhatsNew();
       // Every launch looks for a new version at once; returns to the app are throttled.
       checkForUpdate(true);
       // Widgets show the data: redraw them when it changes, and once now.
@@ -78,6 +82,7 @@ export default function App() {
           {/* Changing the language redraws every screen with the new texts. */}
           <AppNavigator key={language} />
           <UpdateBanner />
+          <WhatsNewModal />
           <UndoBar />
           <LockScreen />
           <AlertHost />

@@ -79,7 +79,7 @@ export function SyncScreen() {
     : tr('Ожидание');
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={theme === 'light' ? 'dark' : 'light'} />
       <View style={styles.header}>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={() => navigation.goBack()} style={styles.backBtn}>

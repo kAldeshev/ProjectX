@@ -74,7 +74,7 @@ export function AskAIScreen() {
 
   if (!ai) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <SettingsHeader title={tr('Спросить ИИ')} colors={colors} />
         <View style={styles.center}>
           <MaterialIcons name="psychology" size={56} color={colors.textTertiary} />

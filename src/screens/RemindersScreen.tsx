@@ -53,7 +53,7 @@ export function RemindersScreen() {
   const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every(d => b.includes(d));
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <SettingsHeader title={tr('Напоминания')} colors={colors} />
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>

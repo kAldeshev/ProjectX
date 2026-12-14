@@ -1,4 +1,6 @@
 ﻿import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { padBottom } from '../utils/insets';
 import { View, Modal, TextInput, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { Text } from './AppText';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -67,6 +69,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   const navigation = useNavigation<Nav>();
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [loading, setLoading] = useState(false);
@@ -360,7 +363,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <TouchableOpacity style={styles.backdrop} onPress={onClose} activeOpacity={1} />
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, padBottom(styles.sheet, insets.bottom)]}>
           <View style={styles.header}>
             <View style={styles.handle} />
           </View>

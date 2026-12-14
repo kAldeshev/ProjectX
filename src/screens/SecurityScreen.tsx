@@ -64,7 +64,7 @@ export function SecurityScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
       <StatusBar style={colors.scheme === 'light' ? 'dark' : 'light'} />
       <SettingsHeader title={tr('Защита')} colors={colors} />
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }}>
