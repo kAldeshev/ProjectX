@@ -1,5 +1,13 @@
 // Turkish texts by their Russian originals (see ./index.ts).
 export const TR: Record<string, string> = {
+  'Отсутствует': 'Yok',
+  'Оценки моделей составлены автоматически и человеком не проверялись.': 'Model puanları otomatik oluşturuldu, bir kişi tarafından kontrol edilmedi.',
+  'OCR чеков: {level}': 'Fiş OCR: {level}',
+  'Распознавание голоса: {level}': 'Ses tanıma: {level}',
+  'Распознавание текста: {level}': 'Metin tanıma: {level}',
+  'Отлично': 'Mükemmel',
+  'Хорошо': 'İyi',
+  'Плохо': 'Zayıf',
   'Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.': 'Nakit ve kartlardaki para (birikim ve borçlar hariç) eksi {until} ödenecek zorunlu ödemeler.',
   'Свободные деньги, поделённые на дни {until}, включая сегодня.': 'Serbest para, bugün dahil {until} kalan gün sayısına bölünür.',
   'Лимит месяца минус расходы с 1-го числа по сегодня.': 'Aylık limit eksi ayın 1’inden bugüne kadarki harcamalar.',

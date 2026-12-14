@@ -1,5 +1,13 @@
 // Italian texts by their Russian originals (see ./index.ts).
 export const IT: Record<string, string> = {
+  'Отсутствует': 'Assente',
+  'Оценки моделей составлены автоматически и человеком не проверялись.': 'Le valutazioni dei modelli sono state create automaticamente e non sono state verificate da una persona.',
+  'OCR чеков: {level}': 'OCR scontrini: {level}',
+  'Распознавание голоса: {level}': 'Riconoscimento vocale: {level}',
+  'Распознавание текста: {level}': 'Riconoscimento del testo: {level}',
+  'Отлично': 'Ottimo',
+  'Хорошо': 'Buono',
+  'Плохо': 'Scarso',
   'Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.': 'Denaro in contanti e sulle carte (senza risparmi né debiti) meno i pagamenti obbligatori in scadenza {until}.',
   'Свободные деньги, поделённые на дни {until}, включая сегодня.': 'Denaro libero diviso per i giorni {until}, oggi compreso.',
   'Лимит месяца минус расходы с 1-го числа по сегодня.': 'Il limite del mese meno le spese dal giorno 1 a oggi.',

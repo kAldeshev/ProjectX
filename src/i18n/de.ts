@@ -1,5 +1,13 @@
 // German texts by their Russian originals (see ./index.ts).
 export const DE: Record<string, string> = {
+  'Отсутствует': 'Nicht vorhanden',
+  'Оценки моделей составлены автоматически и человеком не проверялись.': 'Die Modellbewertungen wurden automatisch erstellt und nicht von einem Menschen geprüft.',
+  'OCR чеков: {level}': 'Beleg-OCR: {level}',
+  'Распознавание голоса: {level}': 'Spracherkennung: {level}',
+  'Распознавание текста: {level}': 'Texterkennung: {level}',
+  'Отлично': 'Sehr gut',
+  'Хорошо': 'Gut',
+  'Плохо': 'Schwach',
   'Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.': 'Bargeld und Geld auf Karten (ohne Ersparnisse und Schulden) minus die Pflichtzahlungen, die {until} anstehen.',
   'Свободные деньги, поделённые на дни {until}, включая сегодня.': 'Freies Geld geteilt durch die Tage {until}, heute eingeschlossen.',
   'Лимит месяца минус расходы с 1-го числа по сегодня.': 'Das Monatslimit minus die Ausgaben vom 1. bis heute.',

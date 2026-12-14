@@ -13,10 +13,16 @@ import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { tr } from '../i18n';
 
 type Provider = 'openai' | 'anthropic' | 'openrouter' | 'google' | 'nvidia' | 'groq' | 'custom';
-type Model = { id: string; note?: string };
+/** How well a model does each job: reading receipts from a photo (OCR), voice (audio), and text.
+ *  No mark: the model cannot do it («отсутствует»). The marks are estimates, not tested by a person. */
+type Level = 'Отлично' | 'Хорошо' | 'Плохо';
+type Model = { id: string; ocr?: Level; voice?: Level; text: Level };
 
-const FREE = 'бесплатно';
-const PHOTO = 'понимает фото чеков';
+/** The line under a model: «OCR чеков: отлично · Распознавание текста: хорошо». */
+function modelNote(m: Model): string {
+  const part = (label: string, l?: Level) => tr(label, { level: (l ? tr(l) : tr('Отсутствует')).toLowerCase() });
+  return [part('OCR чеков: {level}', m.ocr), part('Распознавание голоса: {level}', m.voice), part('Распознавание текста: {level}', m.text)].join(' · ');
+}
 
 const PROVIDERS: { key: Provider; label: string; baseUrl: string; models: Model[] }[] = [
   {
@@ -24,10 +30,10 @@ const PROVIDERS: { key: Provider; label: string; baseUrl: string; models: Model[
     label: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     models: [
-      { id: 'gemini-3.5-flash-lite', note: FREE + ' · ' + PHOTO },
-      { id: 'gemini-3.1-flash-lite', note: FREE + ' · ' + PHOTO },
-      { id: 'gemini-3.8-flash', note: FREE + ' · ' + PHOTO },
-      { id: 'gemini-3.6-flash', note: FREE + ' · ' + PHOTO },
+      { id: 'gemini-3.5-flash-lite', ocr: 'Хорошо', voice: 'Хорошо', text: 'Хорошо' },
+      { id: 'gemini-3.1-flash-lite', ocr: 'Хорошо', voice: 'Хорошо', text: 'Хорошо' },
+      { id: 'gemini-3.8-flash', ocr: 'Отлично', voice: 'Отлично', text: 'Отлично' },
+      { id: 'gemini-3.6-flash', ocr: 'Отлично', voice: 'Отлично', text: 'Отлично' },
     ],
   },
   {
@@ -35,11 +41,11 @@ const PROVIDERS: { key: Provider; label: string; baseUrl: string; models: Model[
     label: 'NVIDIA',
     baseUrl: 'https://integrate.api.nvidia.com/v1',
     models: [
-      { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', note: FREE + ' · ' + PHOTO },
-      { id: 'google/gemma-4-31b-it', note: FREE },
-      { id: 'deepseek-ai/deepseek-v4.1-flash', note: FREE },
-      { id: 'openai/gpt-oss-20b', note: FREE },
-      { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', note: FREE },
+      { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', ocr: 'Хорошо', text: 'Хорошо' },
+      { id: 'google/gemma-4-31b-it', text: 'Хорошо' },
+      { id: 'deepseek-ai/deepseek-v4.1-flash', text: 'Отлично' },
+      { id: 'openai/gpt-oss-20b', text: 'Хорошо' },
+      { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', text: 'Хорошо' },
     ],
   },
   {
@@ -47,9 +53,9 @@ const PROVIDERS: { key: Provider; label: string; baseUrl: string; models: Model[
     label: 'Groq',
     baseUrl: 'https://api.groq.com/openai/v1',
     models: [
-      { id: 'openai/gpt-oss-120b', note: FREE },
-      { id: 'openai/gpt-oss-20b', note: FREE },
-      { id: 'qwen/qwen3.8-27b', note: FREE },
+      { id: 'openai/gpt-oss-120b', text: 'Отлично' },
+      { id: 'openai/gpt-oss-20b', text: 'Хорошо' },
+      { id: 'qwen/qwen3.8-27b', text: 'Хорошо' },
     ],
   },
   {
@@ -57,23 +63,32 @@ const PROVIDERS: { key: Provider; label: string; baseUrl: string; models: Model[
     label: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1',
     models: [
-      { id: 'google/gemma-4-31b-it:free', note: FREE },
-      { id: 'google/gemini-3.5-flash-lite', note: PHOTO },
-      { id: 'anthropic/claude-haiku-5.5', note: PHOTO },
-      { id: 'openai/gpt-5.6-luna', note: PHOTO },
+      { id: 'google/gemma-4-31b-it:free', text: 'Хорошо' },
+      { id: 'google/gemini-3.5-flash-lite', ocr: 'Хорошо', voice: 'Хорошо', text: 'Хорошо' },
+      { id: 'anthropic/claude-haiku-5.5', ocr: 'Хорошо', text: 'Отлично' },
+      { id: 'openai/gpt-5.6-luna', ocr: 'Отлично', text: 'Отлично' },
     ],
   },
   {
     key: 'anthropic',
     label: 'Anthropic (Claude)',
     baseUrl: 'https://api.anthropic.com/v1',
-    models: [{ id: 'claude-haiku-5-5', note: PHOTO }, { id: 'claude-sonnet-5-5', note: PHOTO }, { id: 'claude-opus-5-5', note: PHOTO }],
+    models: [
+      { id: 'claude-haiku-5-5', ocr: 'Хорошо', text: 'Отлично' },
+      { id: 'claude-sonnet-5-5', ocr: 'Отлично', text: 'Отлично' },
+      { id: 'claude-opus-5-5', ocr: 'Отлично', text: 'Отлично' },
+    ],
   },
   {
     key: 'openai',
     label: 'OpenAI',
     baseUrl: 'https://api.openai.com/v1',
-    models: [{ id: 'gpt-5.6-luna', note: PHOTO }, { id: 'gpt-5.4-mini', note: PHOTO }, { id: 'gpt-5.4-nano', note: PHOTO }, { id: 'gpt-5.6-terra', note: PHOTO }],
+    models: [
+      { id: 'gpt-5.6-luna', ocr: 'Отлично', text: 'Отлично' },
+      { id: 'gpt-5.4-mini', ocr: 'Хорошо', text: 'Хорошо' },
+      { id: 'gpt-5.4-nano', ocr: 'Плохо', text: 'Хорошо' },
+      { id: 'gpt-5.6-terra', ocr: 'Отлично', text: 'Отлично' },
+    ],
   },
   {
     key: 'custom',
@@ -243,10 +258,13 @@ export function AiSettingsScreen() {
         {selectedProvider.models.length > 0 && (
           <Dropdown value={ownModel ? OWN : model} colors={colors} styles={styles}
             options={[
-              ...selectedProvider.models.map(m => ({ value: m.id, label: m.id, note: m.note && tr(m.note) })),
+              ...selectedProvider.models.map(m => ({ value: m.id, label: m.id, note: modelNote(m) })),
               { value: OWN, label: tr('Своя модель…'), note: tr('впишите название вручную') },
             ]}
             onChange={v => { if (v === OWN) { setOwnModel(true); setModel(''); } else { setOwnModel(false); setModel(v); } }} />
+        )}
+        {selectedProvider.models.length > 0 && (
+          <Text style={styles.note}>{tr('Оценки моделей составлены автоматически и человеком не проверялись.')}</Text>
         )}
         {/* Any other model of the provider can be typed in; the list only holds common ones. */}
         {(ownModel || selectedProvider.models.length === 0) && (

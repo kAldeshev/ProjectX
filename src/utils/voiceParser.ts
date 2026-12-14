@@ -410,7 +410,18 @@ export function parseVoiceInput(
   const date = parseDate(main);
   // A transfer has no category, only the two accounts.
   const transfer = type === 'transfer' ? splitTransfer(main) : null;
-  const categoryId = type === 'transfer' ? null : parseCategoryId(main, type, options.customCategoryNames ?? []);
+  // The category is looked for without the amount, its currency and the account's name: «со счёта
+  // Т-карта потрачено 100 лир» names no category, and the user is asked for one.
+  let forCategory = forAmount;
+  if (found) {
+    let end = found.end;
+    if (currency) end += /^\s*\S*/.exec(forAmount.slice(end))![0].length;
+    forCategory = forAmount.slice(0, found.start) + ' ' + forAmount.slice(end);
+  }
+  for (const name of options.accountNames ?? []) {
+    if (name.trim()) forCategory = forCategory.replace(new RegExp(name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ');
+  }
+  const categoryId = type === 'transfer' ? null : parseCategoryId(forCategory, type, options.customCategoryNames ?? []);
   const accountHint = transfer ? transfer.from : parseAccountHint(main, options.accountNames ?? []);
   const toAccountHint = transfer ? transfer.to : null;
 

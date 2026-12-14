@@ -6,6 +6,7 @@ import { stamp, stampMissing, addTombstones } from './syncMeta';
 import { useCategoryMemoryStore } from './useCategoryMemoryStore';
 import { getCategoryById, inCategory } from '../data/categories';
 import { signedAmount } from '../utils/amounts';
+import { tr } from '../i18n';
 
 const TRANSACTIONS_KEY = '@transactions_v2';
 
@@ -66,7 +67,10 @@ function migrateRefunds(list: Transaction[]): { items: Transaction[]; migrated: 
 /** Teaches the category memory from an operation the user saved. */
 function learnCategory(t: Pick<Transaction, 'type' | 'note' | 'detail' | 'categoryId' | 'isRefund'>) {
   if (t.type === 'transfer' || t.type === 'adjustment' || t.isRefund || !t.categoryId || t.categoryId.startsWith('balance_adj')) return;
-  const text = [t.note, t.detail].filter(Boolean).join(' ');
+  // The «Исходная сумма: 5 $» line the voice input adds says nothing about the category.
+  const origin = tr('Исходная сумма: {amount}').split('{amount}')[0];
+  const note = (t.note ?? '').split('\n').filter(l => !l.startsWith(origin)).join(' ');
+  const text = [note, t.detail].filter(Boolean).join(' ');
   if (text.trim()) useCategoryMemoryStore.getState().learn(text, t.categoryId, t.type);
 }
 

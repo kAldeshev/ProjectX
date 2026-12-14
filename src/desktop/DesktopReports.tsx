@@ -153,6 +153,13 @@ export function DesktopReportsView() {
           <button className={view === 'table' ? 'on' : ''} onClick={() => setView('table')}>{tr('Категории')}</button>
           <button className={view === 'charts' ? 'on' : ''} onClick={() => setView('charts')}>{tr('Графики')}</button>
         </div>
+        {/* The charts view has the same button in its own header. */}
+        {view === 'table' && (
+          <button className="mmd-icon-btn" title={tr('Спросить ИИ о финансах')} aria-label={tr('Спросить ИИ о финансах')}
+            onClick={() => navigation.navigate('AskAI' as never)}>
+            <MaterialIcons name="auto-awesome" size={20} color={colors.primary} />
+          </button>
+        )}
       </div>
 
       {view === 'charts' ? (

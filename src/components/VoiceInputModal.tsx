@@ -367,7 +367,6 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
           <View style={styles.titleRow}>
             <MaterialIcons name={textOnly ? 'short-text' : 'mic'} size={22} color={colors.primary} />
             <Text style={styles.title}>{textOnly ? tr('Ввод одной строкой') : tr('Быстрый ввод')}</Text>
-            {hasAI && <View style={styles.aiBadge}><Text style={styles.aiBadgeText}>AI</Text></View>}
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Закрыть')} hitSlop={8} onPress={onClose} style={styles.closeBtn}>
               <MaterialIcons name="close" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
@@ -580,8 +579,6 @@ function makeStyles(colors: ColorPalette) {
   handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.border },
   titleRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
   title: { flex: 1, fontSize: fontSize.lg, fontWeight: '700', color: colors.text },
-  aiBadge: { backgroundColor: colors.primary + '22', borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-  aiBadgeText: { fontSize: fontSize.xs, color: colors.primary, fontWeight: '700' },
   closeBtn: { padding: spacing.xs },
   scroll: { paddingHorizontal: spacing.lg },
   micBig: { alignSelf: 'center', width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary + '22', marginTop: spacing.xs, marginBottom: spacing.sm },

@@ -1,5 +1,13 @@
 // Spanish interface texts. Keys are the Russian source texts (see index.ts); a text missing here falls back to English.
 export const ES: Record<string, string> = {
+  'Отсутствует': 'No disponible',
+  'Оценки моделей составлены автоматически и человеком не проверялись.': 'Las valoraciones de los modelos se hicieron automáticamente y no las ha revisado una persona.',
+  'OCR чеков: {level}': 'OCR de recibos: {level}',
+  'Распознавание голоса: {level}': 'Reconocimiento de voz: {level}',
+  'Распознавание текста: {level}': 'Reconocimiento de texto: {level}',
+  'Отлично': 'Excelente',
+  'Хорошо': 'Bueno',
+  'Плохо': 'Malo',
   'Деньги на наличных и картах (без накоплений и долгов) минус обязательные платежи, которые предстоят {until}.': 'Dinero en efectivo y en tarjetas (sin ahorros ni deudas) menos los pagos obligatorios pendientes {until}.',
   'Свободные деньги, поделённые на дни {until}, включая сегодня.': 'Dinero libre dividido entre los días {until}, hoy incluido.',
   'Лимит месяца минус расходы с 1-го числа по сегодня.': 'El límite del mes menos los gastos desde el día 1 hasta hoy.',
