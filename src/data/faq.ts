@@ -163,8 +163,8 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: ['Как подключить Google Диск?', 'How do I connect Google Drive?'],
-        a: ['Настройки → «Резервные копии» → «Подключить Google Диск» и войдите в свой аккаунт Google. Копии будут сами загружаться в папку «MoneyControl backups» на вашем Диске. Приложение видит только свои файлы.',
-          'Settings → «Backups» → «Connect Google Drive» and sign in with your Google account. Copies are uploaded automatically to the «MoneyControl backups» folder on your Drive. The app sees only its own files.'],
+        a: ['Настройки → «Резервные копии» → «Подключить Google Диск» и войдите в свой аккаунт Google. Копии будут сами загружаться в папку «MoneyDaily backups» на вашем Диске. Приложение видит только свои файлы.',
+          'Settings → «Backups» → «Connect Google Drive» and sign in with your Google account. Copies are uploaded automatically to the «MoneyDaily backups» folder on your Drive. The app sees only its own files.'],
       },
       {
         q: ['Как выгрузить операции в Excel?', 'How do I export operations to Excel?'],

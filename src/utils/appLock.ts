@@ -62,7 +62,7 @@ export async function biometricsAvailable(): Promise<boolean> {
 export async function authenticateWithBiometrics(): Promise<boolean> {
   try {
     const res = await LocalAuthentication.authenticateAsync({
-      promptMessage: tr('Вход в MoneyControl'),
+      promptMessage: tr('Вход в MoneyDaily'),
       cancelLabel: tr('Ввести PIN'),
       disableDeviceFallback: true,
     });

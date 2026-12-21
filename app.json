@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "MoneyControl",
+    "name": "MoneyDaily",
     "slug": "moneycontrol",
-    "version": "1.9.7",
+    "version": "1.9.8",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -68,7 +68,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Face ID нужен, чтобы входить в MoneyControl без PIN-кода."
+          "faceIDPermission": "Face ID нужен, чтобы входить в MoneyDaily без PIN-кода."
         }
       ],
       "expo-notifications",
@@ -82,7 +82,7 @@
             {
               "name": "QuickAdd",
               "label": "Быстрый ввод",
-              "description": "Кнопки добавления операции",
+              "description": "Все способы ввода одной полосой",
               "minWidth": "250dp",
               "minHeight": "50dp",
               "targetCellWidth": 4,

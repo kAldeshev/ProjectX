@@ -38,7 +38,7 @@ export function RemindersScreen() {
 
   const toggle = async (on: boolean) => {
     if (on && !(await requestReminderPermission())) {
-      Alert.alert(tr('Нет разрешения'), tr('Разрешите уведомления для MoneyControl в настройках телефона, чтобы получать напоминания.'));
+      Alert.alert(tr('Нет разрешения'), tr('Разрешите уведомления для MoneyDaily в настройках телефона, чтобы получать напоминания.'));
       return;
     }
     save({ ...r, enabled: on });

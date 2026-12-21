@@ -5,7 +5,7 @@ import { navigationRef } from '../components/Tour';
 import { track } from './usage';
 
 /** The input sheet on the Операции tab that a widget asked to open. */
-export const useQuickAction = create<{ pending: 'voice' | 'line' | null }>(() => ({ pending: null }));
+export const useQuickAction = create<{ pending: 'voice' | 'line' | 'fav' | null }>(() => ({ pending: null }));
 
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -25,6 +25,7 @@ async function handle(url: string | null | undefined) {
     case 'receipt': navigationRef.navigate('Receipt'); break;
     case 'voice':
     case 'line':
+    case 'fav':
       navigationRef.navigate('Main', { screen: 'Transactions' });
       useQuickAction.setState({ pending: mode });
       break;

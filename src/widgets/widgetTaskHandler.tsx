@@ -46,6 +46,7 @@ function enabledModes(s: AppSettings): QuickMode[] {
   if (s.lineInputEnabled !== false) modes.push('line');
   if (s.receiptInputEnabled !== false) modes.push('receipt');
   if (s.stepInputEnabled !== false) modes.push('step');
+  if (s.favoritesEnabled !== false) modes.push('fav');
   return modes;
 }
 

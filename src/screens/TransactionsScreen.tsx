@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef, useContext } from 'react';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { View, SectionList, TouchableOpacity, ScrollView, StyleSheet, TextInput, Modal, PanResponder, GestureResponderEvent, PanResponderGestureState } from 'react-native';
+import { View, SectionList, TouchableOpacity, ScrollView, StyleSheet, TextInput, Modal, BackHandler, PanResponder, GestureResponderEvent, PanResponderGestureState } from 'react-native';
 import { Text } from '../components/AppText';
 import { Alert } from '../components/AppAlert';
 import { StatusBar } from 'expo-status-bar';
@@ -19,7 +19,7 @@ import { useAccountsStore } from '../store/useAccountsStore';
 import { TransactionItem } from '../components/TransactionItem';
 import { CalendarView } from '../components/CalendarView';
 import { getCategoryById, isIncomeCategory } from '../data/categories';
-import { knownPeople, effectOn } from '../utils/debts';
+import { knownPeople, effectOn, isDebtAccount, debtsByPerson, personKey, personOperations } from '../utils/debts';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { fontSize, spacing, radius, type as T, shadow } from '../theme';
 import { PressableScale } from '../components/ui/PressableScale';
@@ -65,6 +65,7 @@ const SUB_TABS: { key: SubTab; label: string }[] = [
 /**
  * The Операции tab. Opened from the Assets tab with an `accountId`, the same screen shows only
  * the operations of that account, with a back arrow and a pencil that opens the account itself.
+ * With a `person` (Счета → Долги по людям) it shows that person's debt operations the same way.
  */
 export function TransactionsScreen() {
   const colors = useColors();
@@ -75,7 +76,11 @@ export function TransactionsScreen() {
   const fabLift = inTabs ? null : { bottom: spacing.lg + insets.bottom };
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<Nav>();
-  const accountId = (useRoute().params as { accountId?: string } | undefined)?.accountId;
+  const params = useRoute().params as { accountId?: string; person?: string } | undefined;
+  const accountId = params?.accountId;
+  // '' is the «Без имени» row of the debts.
+  const person = params?.person;
+  const personMode = person !== undefined;
   const account = useAccountsStore(s => accountId ? s.accounts.find(a => a.id === accountId) : undefined);
   const allAccounts = useAccountsStore(s => s.accounts);
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -90,9 +95,9 @@ export function TransactionsScreen() {
   const [favModal, setFavModal] = useState(false);
   // «Одной кнопкой»: the add methods open from the big button.
   const [fabOpen, setFabOpen] = useState(false);
-  const searchRef = useRef<TextInput>(null);
+  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   // The tutorial highlights these on the main Операции tab (not on an account's page).
-  const onTab = !accountId;
+  const onTab = !accountId && !personMode;
   const tourMonth = useTourTarget('tx-month', onTab);
   const tourTools = useTourTarget('tx-tools', onTab);
   const tourSubtabs = useTourTarget('tx-subtabs', onTab);
@@ -103,9 +108,44 @@ export function TransactionsScreen() {
 
   const allTransactions = useTransactionsStore(s => s.transactions);
   const transactions = useMemo(
-    () => accountId ? allTransactions.filter(t => t.accountId === accountId || t.toAccountId === accountId) : allTransactions,
-    [allTransactions, accountId],
+    () => personMode ? personOperations(allTransactions, allAccounts, person!)
+      : accountId ? allTransactions.filter(t => t.accountId === accountId || t.toAccountId === accountId) : allTransactions,
+    [allTransactions, allAccounts, accountId, personMode, person],
   );
+  // A person's debt: positive, they owe the user; negative, the user owes them.
+  const personDebt = useMemo(
+    () => personMode ? debtsByPerson(allTransactions, allAccounts).find(d => personKey(d.person) === personKey(person!)) : undefined,
+    [personMode, person, allTransactions, allAccounts],
+  );
+
+  // Long press on an operation starts choosing several of them, to delete them at once.
+  const [chosen, setChosen] = useState<Set<string> | null>(null);
+  const choosing = chosen !== null;
+  const toggleChosen = (id: string) => setChosen(prev => {
+    const next = new Set(prev ?? []);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next.size ? next : null;
+  });
+  const itemProps = (t: Transaction) => ({
+    onPress: () => (choosing ? toggleChosen(t.id) : navigation.navigate('EditTransaction', { transactionId: t.id })),
+    onLongPress: () => { haptic.selection(); toggleChosen(t.id); },
+    selected: choosing ? chosen!.has(t.id) : undefined,
+  });
+  const deleteChosen = () => {
+    if (!chosen) return;
+    const ids = [...chosen];
+    Alert.alert(tr('Удалить операции ({count})?', { count: ids.length }), tr('Остатки счетов вернутся к прежним.'), [
+      { text: tr('Отмена'), style: 'cancel' },
+      { text: tr('Удалить'), style: 'destructive', onPress: () => { useTransactionsStore.getState().bulkRemove(ids); setChosen(null); } },
+    ]);
+  };
+  useEffect(() => {
+    if (!choosing) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setChosen(null); return true; });
+    return () => sub.remove();
+  }, [choosing]);
+  // Another month, tab or the search shows other operations: the choice is dropped.
+  useEffect(() => { setChosen(null); }, [activeTab, currentDate, searchMode]);
   const settings = useSettingsStore(s => s.settings);
   const formOn = settings.formInputEnabled !== false;
   const stepOn = settings.stepInputEnabled !== false;
@@ -116,10 +156,10 @@ export function TransactionsScreen() {
   // A home-screen widget asked for the voice or one-line input.
   const quickPending = useQuickAction(s => s.pending);
   useEffect(() => {
-    if (!quickPending || accountId) return;
-    if (quickPending === 'voice') setVoiceVisible(true); else setLineVisible(true);
+    if (!quickPending || accountId || personMode) return;
+    if (quickPending === 'voice') setVoiceVisible(true); else if (quickPending === 'fav') setFavModal(true); else setLineVisible(true);
     useQuickAction.setState({ pending: null });
-  }, [quickPending, accountId]);
+  }, [quickPending, accountId, personMode]);
 
   const favorites = useMemo(() => transactions.filter(t => t.isFavorite), [transactions]);
 
@@ -254,9 +294,40 @@ export function TransactionsScreen() {
         </View>
       )}
 
+      {/* Person bar: one person's debt (Счета → Долги по людям) */}
+      {personMode && (() => {
+        const name = person || tr('Без имени');
+        const balance = personDebt?.balance ?? 0;
+        const settled = Math.abs(balance) < 0.5;
+        return (
+          <View style={styles.accountBar}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={() => navigation.goBack()} style={styles.iconBtn}>
+              <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.accountBarName} numberOfLines={1}>{name}</Text>
+              <Text style={[styles.accountBarBalance, { color: settled ? colors.textSecondary : balance > 0 ? colors.asset : colors.liability }]} numberOfLines={2}>
+                {settled ? tr('Долг закрыт')
+                  : `${!person ? tr('Не распределено по людям') : balance > 0 ? tr('{person} должен вам', { person: name }) : tr('Вы должны: {person}', { person: name })}: ${formatAmount(Math.abs(balance), settings)}`}
+              </Text>
+            </View>
+          </View>
+        );
+      })()}
+
       {/* Header */}
       <View style={styles.header} ref={tourMonth} collapsable={false}>
-        {searchMode ? (
+        {choosing ? (
+          <>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Отменить выбор')} hitSlop={8} onPress={() => setChosen(null)} style={styles.arrow}>
+              <MaterialIcons name="close" size={24} color={colors.text} />
+            </TouchableOpacity>
+            <Text style={[styles.monthTitle, { flex: 1 }]}>{tr('Выбрано: {count}', { count: chosen!.size })}</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Удалить')} hitSlop={8} onPress={deleteChosen} style={styles.iconBtn}>
+              <MaterialIcons name="delete-outline" size={24} color={colors.expense} />
+            </TouchableOpacity>
+          </>
+        ) : searchMode ? (
           <>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={closeSearch} style={styles.arrow}>
               <MaterialIcons name="arrow-back" size={24} color={colors.text} />
@@ -344,7 +415,7 @@ export function TransactionsScreen() {
       </View>
 
       {/* The month at a glance, on the main list only (not for one account, not while searching). */}
-      {!accountId && !searchMode && activeTab === 'day' && isSameMonth(currentDate, new Date()) && settings.planBarEnabled !== false && <MonthPlanBar />}
+      {onTab && !searchMode && activeTab === 'day' && isSameMonth(currentDate, new Date()) && settings.planBarEnabled !== false && <MonthPlanBar />}
 
       {/* Content by tab */}
       {activeTab === 'calendar' ? (
@@ -356,6 +427,7 @@ export function TransactionsScreen() {
             onSelectDay={setSelectedDay}
             settings={settings}
             accountId={accountId}
+            itemProps={itemProps}
           />
         </View>
       ) : activeTab === 'month' ? (
@@ -407,7 +479,7 @@ export function TransactionsScreen() {
                   <TransactionItem
                     transaction={item}
                     accountId={accountId}
-                    onPress={() => navigation.navigate('EditTransaction', { transactionId: item.id })}
+                    {...itemProps(item)}
                   />
                   {index < section.data.length - 1 && <View style={styles.separator} />}
                 </View>
@@ -437,7 +509,7 @@ export function TransactionsScreen() {
                 <TransactionItem
                   transaction={item}
                   accountId={accountId}
-                  onPress={() => navigation.navigate('EditTransaction', { transactionId: item.id })}
+                  {...itemProps(item)}
                 />
                 {index < section.data.length - 1 && <View style={styles.separator} />}
               </View>
@@ -453,9 +525,19 @@ export function TransactionsScreen() {
       {/* Add buttons, each can be turned off in Настройки → Способы заполнения (one way of input
           always stays on). The big button is "+" or, without it, the first method left; one extra
           button sits next to it (the microphone first), the rest, favourites last, stack above. */}
-      {(() => {
+      {!choosing && (() => {
         type Method = { key: string; icon: string; label: string; short: string; onPress: () => void; ref?: any };
-        const form: Method = { key: 'add', icon: 'add', label: tr('Добавить операцию'), short: tr('Форма'), onPress: () => navigation.navigate('AddTransaction', accountId ? { accountId } : undefined) };
+        // On a person's page the form opens as a transfer to the «Долг» account, with the name filled in.
+        const debtTo = personMode
+          ? [transactions[0]?.toAccountId, transactions[0]?.accountId].find(id => isDebtAccount(allAccounts.find(a => a.id === id)))
+            ?? (allAccounts.find(a => a.type === 'debt') ?? allAccounts.find(a => isDebtAccount(a)))?.id
+          : undefined;
+        const form: Method = {
+          key: 'add', icon: 'add', label: tr('Добавить операцию'), short: tr('Форма'),
+          onPress: () => navigation.navigate('AddTransaction', personMode
+            ? { prefill: { type: 'transfer', toAccountId: debtTo, person: person || undefined } }
+            : accountId ? { accountId } : undefined),
+        };
         const extras: Method[] = [];
         if (micOn) extras.push({ key: 'mic', icon: 'mic', label: tr('Голосовой ввод операции'), short: tr('Голосом'), onPress: () => setVoiceVisible(true), ref: tourMic });
         if (receiptOn) extras.push({ key: 'receipt', icon: 'receipt-long', label: tr('Чек по фото'), short: tr('Чек по фото'), onPress: () => navigation.navigate('Receipt', accountId ? { accountId } : undefined) });
@@ -624,7 +706,9 @@ function DayHeader({ section, transactions, settings, accountId, currency }: { s
   const styles = useMemo(() => makeStyles(colors), [colors]);
   // On an account's page: everything that moved its money, transfers in and out included, in its
   // currency. On the tab: income minus expense, since a transfer between own accounts nets out.
-  const net = Math.round(transactions.reduce((s, t) => s + (accountId ? effectOn(t, accountId)
+  // A «Долг» account only moves money between the user and people: no day total with a sign.
+  const debtPage = useAccountsStore(s => !!accountId && isDebtAccount(s.accounts.find(a => a.id === accountId)));
+  const net = debtPage ? 0 : Math.round(transactions.reduce((s, t) => s + (accountId ? effectOn(t, accountId)
     : t.type === 'income' ? signedAmount(t) : t.type === 'expense' ? -signedAmount(t) : 0), 0) * 100) / 100;
   const d = parseISO(section.date);
   const dayNum = formatDayNum(d);

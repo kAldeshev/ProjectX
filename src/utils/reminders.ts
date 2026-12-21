@@ -60,7 +60,7 @@ export async function applyReminders(r: ReminderSettings | undefined): Promise<v
     });
   }
   const content = (i: number) => ({
-    title: 'MoneyControl',
+    title: 'MoneyDaily',
     body: tr(MESSAGES[i % MESSAGES.length]),
     data: { tag: REMINDER_TAG },
   });

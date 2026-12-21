@@ -5,11 +5,11 @@ import { FlexWidget, IconWidget, TextWidget } from 'react-native-android-widget'
 import { tr } from '../i18n';
 import type { HexColor } from 'react-native-android-widget/lib/typescript/widgets/utils/style.props';
 
-export type QuickMode = 'add' | 'voice' | 'line' | 'receipt' | 'step';
+export type QuickMode = 'add' | 'voice' | 'line' | 'receipt' | 'step' | 'fav';
 
 const GLYPH: Record<string, number> = {
   add: 57669, mic: 57385, 'short-text': 57953, 'receipt-long': 61294, 'touch-app': 59667,
-  'account-balance-wallet': 59472,
+  'account-balance-wallet': 59472, star: 59448,
 };
 const glyph = (name: string) => String.fromCodePoint(GLYPH[name]);
 
@@ -19,6 +19,7 @@ export const MODES: { mode: QuickMode; icon: string; label: string }[] = [
   { mode: 'line', icon: 'short-text', label: 'Строкой' },
   { mode: 'receipt', icon: 'receipt-long', label: 'Чек' },
   { mode: 'step', icon: 'touch-app', label: 'По шагам' },
+  { mode: 'fav', icon: 'star', label: 'Избранное' },
 ];
 
 export const SCHEME = 'moneycontrol';
@@ -28,26 +29,31 @@ interface Palette { bg: HexColor; card: HexColor; text: HexColor; sub: HexColor;
 export const DARK: Palette = { bg: '#1C1C1E', card: '#2C2C2E', text: '#FFFFFF', sub: '#A1A1A6', primary: '#5A97DC', onPrimary: '#FFFFFF', good: '#30D158', bad: '#FF453A', track: '#3A3A3C' };
 export const LIGHT: Palette = { bg: '#FFFFFF', card: '#F2F2F7', text: '#1C1C1E', sub: '#6C6C70', primary: '#2F72C4', onPrimary: '#FFFFFF', good: '#248A3D', bad: '#D70015', track: '#E5E5EA' };
 
-/** The row of entry buttons: «+» first and larger, then the methods turned on in settings.
- *  The buttons grow with the widget when it is stretched on the home screen. */
+/** Every way of entering an operation in one strip: «+» first, then the methods turned on in
+ *  settings, favourites last. The buttons grow with the widget; a taller widget adds labels. */
 export function QuickAddWidget({ modes, p, width = 250, height = 60 }: { modes: QuickMode[]; p: Palette; width?: number; height?: number }) {
   const shown = MODES.filter(m => modes.includes(m.mode));
-  const btn = Math.round(Math.max(36, Math.min(height - 12, (width - 16) / Math.max(1, shown.length) - 8, 72)));
+  const slot = (width - 16) / Math.max(1, shown.length);
+  const withLabels = height >= 96 && slot >= 52;
+  const btn = Math.round(Math.max(32, Math.min(height - (withLabels ? 34 : 12), slot - 8, 72)));
+  const labelSize = Math.round(Math.max(10, Math.min(slot / 6.5, 13)));
   return (
     <FlexWidget style={{ height: 'match_parent', width: 'match_parent', backgroundColor: p.bg, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 8 }}>
       {shown.map(m => (
-        <FlexWidget
-          key={m.mode}
-          clickAction="OPEN_URI"
-          clickActionData={{ uri: quickUri(m.mode) }}
-          accessibilityLabel={tr(m.label)}
-          style={{
-            height: btn, width: btn, borderRadius: btn / 2, alignItems: 'center', justifyContent: 'center',
-            backgroundColor: m.mode === 'add' ? p.primary : p.card,
-          }}
-        >
-          <IconWidget font="MaterialIcons" icon={glyph(m.icon)} size={Math.round(btn * (m.mode === 'add' ? 0.62 : 0.54))}
-            style={{ color: m.mode === 'add' ? p.onPrimary : p.primary }} />
+        <FlexWidget key={m.mode} clickAction="OPEN_URI" clickActionData={{ uri: quickUri(m.mode) }} accessibilityLabel={tr(m.label)}
+          style={{ alignItems: 'center', justifyContent: 'center', flexGap: 4 }}>
+          <FlexWidget
+            clickAction="OPEN_URI"
+            clickActionData={{ uri: quickUri(m.mode) }}
+            style={{
+              height: btn, width: btn, borderRadius: btn / 2, alignItems: 'center', justifyContent: 'center',
+              backgroundColor: m.mode === 'add' ? p.primary : p.card,
+            }}
+          >
+            <IconWidget font="MaterialIcons" icon={glyph(m.icon)} size={Math.round(btn * (m.mode === 'add' ? 0.62 : 0.54))}
+              style={{ color: m.mode === 'add' ? p.onPrimary : m.mode === 'fav' ? '#FFCC02' : p.primary }} />
+          </FlexWidget>
+          {withLabels && <TextWidget text={tr(m.label)} style={{ fontSize: labelSize, color: p.sub }} maxLines={1} truncate="END" />}
         </FlexWidget>
       ))}
     </FlexWidget>

@@ -169,7 +169,7 @@ export function OnboardingScreen({ onFinish }: { onFinish: (startTour: boolean) 
         <View style={styles.logo}>
           <MaterialIcons name="account-balance-wallet" size={64} color="#fff" />
         </View>
-        <Text style={styles.title}>{tr('Добро пожаловать в MoneyControl')}</Text>
+        <Text style={styles.title}>{tr('Добро пожаловать в MoneyDaily')}</Text>
         <Text style={styles.desc}>{tr('Ваш личный финансовый помощник. Вот что здесь есть:')}</Text>
         <View style={styles.list}>
           {FEATURES.map(f => (

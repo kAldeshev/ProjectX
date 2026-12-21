@@ -26,7 +26,7 @@ const open = (url: string) => Linking.openURL(url).catch(() => Alert.alert(tr('�
 
 export async function shareApp() {
   const url = storeUrl();
-  const message = tr('MoneyControl — учёт личных финансов: {url}', { url });
+  const message = tr('MoneyDaily — учёт личных финансов: {url}', { url });
   if (Platform.OS === 'web') {
     const nav: any = typeof navigator !== 'undefined' ? navigator : null;
     if (nav?.share) { try { await nav.share({ text: message }); return; } catch {} }
@@ -94,7 +94,7 @@ export function reportTranslation() {
       { text: tr('Отмена'), style: 'cancel' },
       {
         text: tr('Открыть почту'),
-        onPress: () => open(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('MoneyControl request-translation')}&body=${encodeURIComponent(body)}`),
+        onPress: () => open(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('MoneyDaily request-translation')}&body=${encodeURIComponent(body)}`),
       },
     ],
   );

@@ -30,7 +30,7 @@ export function AboutScreen() {
           <View style={[styles.logo, { backgroundColor: colors.primary }]}>
             <MaterialIcons name="account-balance-wallet" size={36} color="#fff" />
           </View>
-          <Text style={styles.name}>MoneyControl</Text>
+          <Text style={styles.name}>MoneyDaily</Text>
           <Text style={styles.version}>{tr('Версия {APP_VERSION}', { APP_VERSION })}</Text>
         </View>
 

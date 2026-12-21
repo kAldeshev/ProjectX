@@ -46,7 +46,7 @@ export function DesktopSidebarView({ state, descriptors, navigation }: BottomTab
     <View style={styles.bar}>
       <View style={styles.brand}>
         <View style={styles.logo}><MaterialIcons name="account-balance-wallet" size={18} color="#FFFFFF" /></View>
-        <Text style={styles.brandText}>MoneyControl</Text>
+        <Text style={styles.brandText}>MoneyDaily</Text>
       </View>
 
       {state.routes.map(route => {

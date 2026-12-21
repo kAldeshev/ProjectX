@@ -29,7 +29,6 @@ import { StepAddScreen } from '../screens/StepAddScreen';
 import { InputMethodsScreen } from '../screens/InputMethodsScreen';
 import { RemindersScreen } from '../screens/RemindersScreen';
 import { SecurityScreen } from '../screens/SecurityScreen';
-import { PersonDebtsScreen } from '../screens/PersonDebtsScreen';
 import { BackupScreen } from '../screens/BackupScreen';
 import { FaqScreen } from '../screens/FaqScreen';
 import { TextScaleScreen } from '../screens/TextScaleScreen';
@@ -206,7 +205,7 @@ export function AppNavigator() {
         <Stack.Screen name="InputMethods" component={InputMethodsScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Reminders" component={RemindersScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Security" component={SecurityScreen} options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="PersonDebts" component={PersonDebtsScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="PersonDebts" component={TransactionsScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Backup" component={BackupScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Faq" component={FaqScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="TextScale" component={TextScaleScreen} options={{ animation: 'slide_from_right' }} />

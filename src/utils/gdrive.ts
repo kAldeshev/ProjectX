@@ -7,7 +7,8 @@ import { tr } from '../i18n';
 import { Platform } from 'react-native';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-const FOLDER_NAME = 'MoneyControl backups';
+const FOLDER_NAME = 'MoneyDaily backups';
+const OLD_FOLDER_NAME = 'MoneyControl backups'; // name before the app was renamed
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,createdTime';
 
@@ -86,20 +87,39 @@ async function call(token: string, url: string, init: RequestInit = {}) {
 async function folderId(token: string, known?: string): Promise<string> {
   if (known) {
     try {
-      const r = await call(token, `${API}/files/${known}?fields=id,trashed`);
+      const r = await call(token, `${API}/files/${known}?fields=id,name,trashed`);
       const f = await r.json();
-      if (!f.trashed) return known;
+      if (!f.trashed) {
+        if (f.name === OLD_FOLDER_NAME) await renameFolder(token, known);
+        return known;
+      }
     } catch {}
   }
-  const q = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-  const found = await (await call(token, `${API}/files?q=${q}&fields=files(id)&spaces=drive`)).json();
-  if (found.files?.length) return found.files[0].id;
+  for (const name of [FOLDER_NAME, OLD_FOLDER_NAME]) {
+    const q = encodeURIComponent(`name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const found = await (await call(token, `${API}/files?q=${q}&fields=files(id)&spaces=drive`)).json();
+    if (found.files?.length) {
+      if (name === OLD_FOLDER_NAME) await renameFolder(token, found.files[0].id);
+      return found.files[0].id;
+    }
+  }
   const made = await (await call(token, `${API}/files?fields=id`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }),
   })).json();
   return made.id;
+}
+
+/** Folders made before the app was renamed get the new name; a failed rename is harmless. */
+async function renameFolder(token: string, id: string) {
+  try {
+    await call(token, `${API}/files/${id}?fields=id`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: FOLDER_NAME }),
+    });
+  } catch {}
 }
 
 /** Copies in the app's Drive folder, newest first. */

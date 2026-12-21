@@ -24,9 +24,11 @@ interface Props {
   settings: AppSettings;
   /** Shown on one account's page. */
   accountId?: string;
+  /** Press handlers and the selection mark for each operation (choosing several operations). */
+  itemProps?: (t: Transaction) => { onPress: () => void; onLongPress: () => void; selected?: boolean };
 }
 
-export function CalendarView({ currentMonth, transactions, selectedDay, onSelectDay, settings, accountId }: Props) {
+export function CalendarView({ currentMonth, transactions, selectedDay, onSelectDay, settings, accountId, itemProps }: Props) {
   const navigation = useNavigation<Nav>();
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -127,6 +129,7 @@ export function CalendarView({ currentMonth, transactions, selectedDay, onSelect
                 transaction={t}
                 accountId={accountId}
                 onPress={() => navigation.navigate('EditTransaction', { transactionId: t.id })}
+                {...itemProps?.(t)}
               />
               {i < selectedDayTransactions.length - 1 && <View style={styles.separator} />}
             </React.Fragment>

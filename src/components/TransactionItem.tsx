@@ -12,6 +12,7 @@ import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { fontSize, spacing, type } from '../theme';
 import { formatAmount } from '../utils/formatters';
 import { withSymbol } from '../utils/currency';
+import { isDebtAccount } from '../utils/debts';
 import { tr } from '../i18n';
 
 interface Props {
@@ -19,9 +20,13 @@ interface Props {
   onPress: () => void;
   /** The account whose page lists the operation: its transfers show as money in or out. */
   accountId?: string;
+  /** Long press starts choosing several operations. */
+  onLongPress?: () => void;
+  /** While choosing operations: whether this one is chosen (undefined: not choosing). */
+  selected?: boolean;
 }
 
-export function TransactionItem({ transaction, onPress, accountId }: Props) {
+export function TransactionItem({ transaction, onPress, accountId, onLongPress, selected }: Props) {
   const settings = useSettingsStore(s => s.settings);
   const colors = useColors();
   // Text sizes follow the text-size setting by themselves (AppText); the icon and row height follow too.
@@ -38,14 +43,17 @@ export function TransactionItem({ transaction, onPress, accountId }: Props) {
   // A balance correction outside the totals: neutral colour, its own sign.
   const isAdjustment = transaction.type === 'adjustment';
   // On an account's page a transfer is money coming in (blue, plus) or going out (red, minus).
-  const incoming = isTransfer && !!accountId && transaction.toAccountId === accountId && transaction.accountId !== accountId;
-  const outgoing = isTransfer && !!accountId && transaction.accountId === accountId && transaction.toAccountId !== accountId;
+  // Not on a «Долг» account: lending or getting money back only moves it, so no sign there.
+  const received = isTransfer && !!accountId && transaction.toAccountId === accountId && transaction.accountId !== accountId;
+  const signed = !!accountId && !isDebtAccount(accounts.find(a => a.id === accountId));
+  const incoming = signed && received;
+  const outgoing = signed && isTransfer && transaction.accountId === accountId && transaction.toAccountId !== accountId;
   const amtColor = incoming ? colors.income : outgoing ? colors.expense
     : isTransfer || isAdjustment ? colors.transfer : isIncome || isRefund ? colors.income : colors.expense;
   const prefix = incoming ? '+' : outgoing ? '-'
     : isTransfer ? '' : isAdjustment ? (transaction.amount > 0 ? '+' : '-') : isIncome || isRefund ? '+' : '-';
   // Money coming in is shown as the receiving account got it, in its currency.
-  const shown = incoming
+  const shown = received
     ? { amount: transaction.toAmount ?? transaction.amount, currency: accounts.find(a => a.id === accountId)?.currency }
     : { amount: transaction.amount, currency: transaction.currency };
 
@@ -73,7 +81,12 @@ export function TransactionItem({ transaction, onPress, accountId }: Props) {
   const styles = useMemo(() => makeStyles(scale, colors), [scale, colors]);
 
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.6}>
+    <TouchableOpacity style={[styles.row, selected && { backgroundColor: colors.primary + '1F' }]} onPress={onPress} onLongPress={onLongPress}
+      activeOpacity={0.6} accessibilityState={selected === undefined ? undefined : { selected }}>
+      {selected !== undefined && (
+        <MaterialIcons name={selected ? 'check-circle' : 'radio-button-unchecked'} size={Math.round(22 * scale)}
+          color={selected ? colors.primary : colors.textTertiary} />
+      )}
       <View style={[styles.icon, { backgroundColor: isTransfer ? colors.transfer : (parentCat?.color ?? category?.color ?? colors.textTertiary) }]}>
         <MaterialIcons
           name={(isTransfer ? 'swap-horiz' : (category?.icon ?? parentCat?.icon ?? 'label')) as any}

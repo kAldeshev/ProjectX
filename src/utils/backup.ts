@@ -110,7 +110,7 @@ export function parseBackup(text: string): BackupFile {
     };
   }
   if (data?.format !== BACKUP_FORMAT || !data.data || !Array.isArray(data.data.transactions)) {
-    throw new Error(tr('Это не резервная копия MoneyControl'));
+    throw new Error(tr('Это не резервная копия MoneyDaily'));
   }
   return data as BackupFile;
 }

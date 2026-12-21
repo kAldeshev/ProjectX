@@ -3,7 +3,7 @@
 // (app.json → expo.extra.updateUrl) and, when it is newer, offers to download it.
 // Two formats are understood:
 //   • a GitHub release: https://api.github.com/repos/<owner>/<repo>/releases/latest
-//   • a JSON file: { "version": "1.2.0", "url": "https://…/MoneyControl-1.2.0.apk", "notes": "…" }
+//   • a JSON file: { "version": "1.2.0", "url": "https://…/MoneyDaily-1.2.0.apk", "notes": "…" }
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 import { tr } from '../i18n';

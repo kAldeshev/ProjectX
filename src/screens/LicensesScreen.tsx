@@ -21,7 +21,7 @@ export function LicensesScreen() {
         data={LICENSES}
         keyExtractor={l => l.name}
         contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xxl }}
-        ListHeaderComponent={<Text style={styles.intro}>{tr('MoneyControl использует эти библиотеки с открытым кодом. Нажмите, чтобы открыть текст лицензии в репозитории.')}</Text>}
+        ListHeaderComponent={<Text style={styles.intro}>{tr('MoneyDaily использует эти библиотеки с открытым кодом. Нажмите, чтобы открыть текст лицензии в репозитории.')}</Text>}
         renderItem={({ item }) => (
           <TouchableOpacity style={styles.card} disabled={!item.url} onPress={() => Linking.openURL(item.url).catch(() => {})}>
             <View style={{ flex: 1 }}>

@@ -215,7 +215,7 @@ function TransactionForm() {
   const [date, setDate] = useState(existingTx ? new Date(existingTx.date) : (prefill?.date ? new Date(prefill.date) : new Date()));
   const [tags, setTags] = useState<string[]>(existingTx?.tags ?? []);
   const [recurring, setRecurring] = useState<Transaction['recurring']>(existingTx?.recurring ?? 'none');
-  const [person, setPerson] = useState(existingTx?.person ?? '');
+  const [person, setPerson] = useState(existingTx?.person ?? prefill?.person ?? '');
   const isAutoCopy = !!existingTx?.autoFrom;
   const [currency, setCurrency] = useState(accounts.find(a => a.id === accountId)?.currency || settings.currency || 'KZT');
 
@@ -422,13 +422,13 @@ function TransactionForm() {
         {
           text: tr('Дата оригинала'),
           onPress: () => navigation.navigate('AddTransaction', {
-            prefill: { type, amount: copyAmount, categoryId, accountId, toAccountId: toAccountId || undefined, note, date: existingTx?.date, isCopy: true },
+            prefill: { type, amount: copyAmount, categoryId, accountId, toAccountId: toAccountId || undefined, note, person: existingTx?.person, date: existingTx?.date, isCopy: true },
           }),
         },
         {
           text: tr('Текущая дата'),
           onPress: () => navigation.navigate('AddTransaction', {
-            prefill: { type, amount: copyAmount, categoryId, accountId, toAccountId: toAccountId || undefined, note, isCopy: true },
+            prefill: { type, amount: copyAmount, categoryId, accountId, toAccountId: toAccountId || undefined, note, person: existingTx?.person, isCopy: true },
           }),
         },
         { text: tr('Отмена'), style: 'cancel' },

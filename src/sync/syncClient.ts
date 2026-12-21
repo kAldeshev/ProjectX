@@ -238,7 +238,7 @@ async function findServer(pair: PairInfo, lastUrl: string | null): Promise<strin
       if (info?.app === 'money-manager' && info.serverId === pair.serverId) return url;
     } catch {}
   }
-  throw new SyncError(tr('Компьютер недоступен. Откройте MoneyControl на компьютере и проверьте, что телефон в той же сети Wi-Fi.'));
+  throw new SyncError(tr('Компьютер недоступен. Откройте MoneyDaily на компьютере и проверьте, что телефон в той же сети Wi-Fi.'));
 }
 
 // The desktop window reads its key from its own server; the key may have been reset since last time.

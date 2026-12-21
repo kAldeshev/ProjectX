@@ -54,6 +54,7 @@ export function ReceiptScreen() {
   const [items, setItems] = useState<ReceiptItem[]>([]);
   const [accountId, setAccountId] = useState(startAccount);
   const [single, setSingle] = useState(false);
+  const [singleCat, setSingleCat] = useState<string | null>(null);
   const [editIndex, setEditIndex] = useState<number | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
   const money = (n: number) => formatAmount(n, settings);
@@ -62,7 +63,7 @@ export function ReceiptScreen() {
     if (!ai) return;
     if (fromCamera) {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) { Alert.alert(tr('Нет доступа к камере'), tr('Разрешите камеру для MoneyControl в настройках телефона.')); return; }
+      if (!perm.granted) { Alert.alert(tr('Нет доступа к камере'), tr('Разрешите камеру для MoneyDaily в настройках телефона.')); return; }
     }
     const opts: ImagePicker.ImagePickerOptions = { quality: 0.5, base64: true, mediaTypes: ['images'] };
     const res = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
@@ -116,14 +117,16 @@ export function ReceiptScreen() {
   const round = (n: number) => Math.round(n * 100) / 100;
   const fallbackCategory = categories.find(c => /проч|друг/i.test(c.name))?.id ?? categories[0]?.id ?? '';
 
+  // «Одной операцией»: the category the user picked, else that of the largest group.
+  const singleCategory = singleCat ?? groups.find(g => g.categoryId !== NONE)?.categoryId ?? fallbackCategory;
+
   const save = () => {
     if (!accountId) { Alert.alert(tr('Выберите счёт')); return; }
     const note = store || tr('Чек');
     const base = { type: 'expense' as const, accountId, date: date.toISOString(), tags: [], recurring: 'none' as const, photoUri, createdAt: new Date().toISOString() };
     const detailOf = (list: ReceiptItem[]) => list.map(i => `${i.name} — ${money(i.amount)}`).join('\n');
     if (single) {
-      const main = groups.find(g => g.categoryId !== NONE)?.categoryId ?? fallbackCategory;
-      addTransaction({ ...base, amount: round(itemsSum), categoryId: main, note, detail: detailOf(items) });
+      addTransaction({ ...base, amount: round(itemsSum), categoryId: singleCategory, note, detail: detailOf(items) });
       trackAdd('receipt');
     } else {
       trackAdd('receipt', groups.length);
@@ -226,6 +229,24 @@ export function ReceiptScreen() {
                 <Text style={[styles.modeText, single && styles.modeTextActive]}>{tr('Одной операцией')}</Text>
               </TouchableOpacity>
             </View>
+
+            {single && (
+              <View>
+                <Text style={styles.section}>{tr('КАТЕГОРИЯ')}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+                  {categories.map(c => {
+                    const on = singleCategory === c.id;
+                    return (
+                      <TouchableOpacity key={c.id} style={[styles.chip, styles.catChoice, on && styles.chipActive]} onPress={() => setSingleCat(c.id)}
+                        accessibilityRole="button" accessibilityState={{ selected: on }}>
+                        <MaterialIcons name={c.icon as any} size={16} color={on ? colors.white : c.color} />
+                        <Text style={[styles.chipText, on && styles.chipTextActive]}>{c.name}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
 
             {groups.map(g => {
               const cat = g.categoryId === NONE ? undefined : getCategoryById(g.categoryId);
@@ -335,6 +356,7 @@ function makeStyles(colors: ColorPalette) {
     section: { ...T.sectionHeader, color: colors.textSecondary, marginBottom: spacing.sm },
     chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.round, backgroundColor: colors.card },
     chipActive: { backgroundColor: colors.primary },
+    catChoice: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     chipText: { ...T.subhead, color: colors.text },
     chipTextActive: { color: colors.white, fontWeight: '600' },
     modeRow: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: radius.round, padding: 3 },

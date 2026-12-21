@@ -166,7 +166,7 @@ export function SyncScreen() {
                   </TouchableOpacity>
                 </View>
                 <View style={styles.card}>
-                  <Step n={1} text={tr('Откройте MoneyControl на компьютере')} styles={styles} />
+                  <Step n={1} text={tr('Откройте MoneyDaily на компьютере')} styles={styles} />
                   <Step n={2} text={tr('В меню выберите «Файл → Подключить телефон…»')} styles={styles} />
                   <Step n={3} text={tr('Нажмите кнопку ниже и наведите камеру на QR-код')} styles={styles} last />
                 </View>

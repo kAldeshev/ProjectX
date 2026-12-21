@@ -75,7 +75,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [loading, setLoading] = useState(false);
   const [aiError, setAiError] = useState('');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const accounts = useAccountsStore(s => s.accounts);
   const addTransaction = useTransactionsStore(s => s.add);
   const settings = useSettingsStore(s => s.settings);
