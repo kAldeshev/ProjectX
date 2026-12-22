@@ -3,7 +3,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    // The address must be confirmed: invitations are found by it.
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function myEmail() { return request.auth.token.email.lower(); }
     function changes() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
@@ -71,10 +72,26 @@ service cloud.firestore {
 
       allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
 
-      // Operations: every member reads and writes them.
+      // Operations: every member reads and writes them, each under their own name.
       match /ops/{opId} {
-        allow read, write: if signedIn()
-          && request.auth.uid in get(/databases/$(database)/documents/sharedAccounts/$(sid)).data.members;
+        function members() { return get(/databases/$(database)/documents/sharedAccounts/$(sid)).data.members; }
+        function byMe() { return request.resource.data.authorUid == request.auth.uid; }
+        // A deleted operation is a mark without its contents.
+        function isMark() { return request.resource.data.keys().hasOnly(['deleted', 'updatedAt', 'authorUid', 'serverAt']) && request.resource.data.deleted == true; }
+
+        allow read: if signedIn() && request.auth.uid in members();
+        // Who added it (creatorUid) is the person adding it, and stays so afterwards.
+        allow create: if signedIn() && request.auth.uid in members() && byMe()
+          && (isMark() || request.resource.data.creatorUid == request.auth.uid);
+        allow update: if signedIn() && request.auth.uid in members() && byMe()
+          && (isMark()
+            || ('creatorUid' in resource.data
+              ? request.resource.data.creatorUid == resource.data.creatorUid
+              // Marks and operations written before this field existed.
+              : request.resource.data.creatorUid in members()));
+        // Only when the owner stops sharing: the whole cloud copy goes.
+        allow delete: if signedIn()
+          && request.auth.uid == get(/databases/$(database)/documents/sharedAccounts/$(sid)).data.ownerUid;
       }
     }
   }

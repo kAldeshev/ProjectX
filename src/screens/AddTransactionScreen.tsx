@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { padBottom } from '../utils/insets';
 import { trackAdd } from '../utils/usage';
+import { useBankStore } from '../store/useBankStore';
 import { useSharedStore, operationAuthor } from '../sync/shared';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -390,6 +391,7 @@ function TransactionForm() {
         ...(favoriteNew ? { isFavorite: true } : {}),
         ...schedule,
       });
+      if (prefill?.bankDraft) useBankStore.getState().remove([prefill.bankDraft]);
       trackAdd(isRefund ? 'refund' : isCopy ? 'copy' : prefill?.from ?? 'form');
     }
 

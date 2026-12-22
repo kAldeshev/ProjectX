@@ -9,7 +9,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Alert } from '../components/AppAlert';
 import { QrScanner } from '../components/QrScanner';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { useSyncStore, syncNow, pairWith, unpair, parsePairCode, isDesktopApp } from '../sync/syncClient';
+import { useSyncStore, syncNow, pairWith, unpair, parsePairCode, isOldPairCode, isDesktopApp } from '../sync/syncClient';
 import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { tr } from '../i18n';
@@ -51,6 +51,10 @@ export function SyncScreen() {
   const handleScanned = (data: string) => {
     setScanning(false);
     const info = parsePairCode(data);
+    if (!info && isOldPairCode(data)) {
+      Alert.alert(tr('Обновите программу на компьютере'), tr('Связь с компьютером теперь зашифрована, а на компьютере стоит старая версия. Установите новую и отсканируйте QR-код из неё.'));
+      return;
+    }
     if (!info) {
       Alert.alert(tr('Не тот QR-код'), tr('Откройте на компьютере «Файл → Подключить телефон» и отсканируйте код из этого окна.'));
       return;

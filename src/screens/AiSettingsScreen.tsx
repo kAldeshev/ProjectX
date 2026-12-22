@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo, useEffect } from 'react';
 import { View, TextInput, TouchableOpacity, ScrollView, StyleSheet, Switch, Modal, Linking } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text } from '../components/AppText';
@@ -7,6 +7,9 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../types';
+import { disconnectOpenRouter } from '../utils/openrouter';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { fontSize, spacing, radius, type as T } from '../theme';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
@@ -110,6 +113,8 @@ const HELP: Record<Provider, { url?: string; text: string }> = {
 };
 
 const OWN = '__own__';
+/** The first two choices of the provider list: no AI at all, and the free one without a key. */
+type Choice = Provider | 'off' | 'standard';
 
 type Option = { value: string; label: string; note?: string };
 
@@ -151,7 +156,7 @@ function Dropdown({ value, options, onChange, colors, styles }: {
 }
 
 export function AiSettingsScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const settings = useSettingsStore(s => s.settings);
@@ -161,6 +166,12 @@ export function AiSettingsScreen() {
   const [model, setModel] = useState(settings.aiModel ?? (PROVIDERS.find(p => p.key === (settings.aiProvider ?? 'google'))?.models[0]?.id ?? ''));
   const [baseUrl, setBaseUrl] = useState(settings.aiBaseUrl ?? '');
   const [provider, setProvider] = useState<Provider>(settings.aiProvider ?? 'google');
+  // Older versions had no mode: a saved key means the user's own provider.
+  const mode = settings.aiMode ?? (settings.aiApiKey ? 'own' : 'off');
+  const [choice, setChoice] = useState<Choice>(mode === 'own' ? settings.aiProvider ?? 'google' : mode);
+  const own = choice !== 'off' && choice !== 'standard';
+  // Connected on the other screen, or disconnected here.
+  useEffect(() => { if (settings.aiMode === 'standard' || settings.aiMode === 'off') setChoice(settings.aiMode); }, [settings.aiMode]);
   const [showKey, setShowKey] = useState(false);
   // Open by default until a key is saved.
   const [showHelp, setShowHelp] = useState(!settings.aiApiKey);
@@ -171,12 +182,13 @@ export function AiSettingsScreen() {
 
   const handleSave = () => {
     updateSettings({
+      aiMode: 'own',
       aiProvider: provider,
       aiApiKey: apiKey.trim(),
       aiModel: model.trim() || selectedProvider.models[0]?.id || '',
       aiBaseUrl: provider === 'custom' ? baseUrl.trim() : selectedProvider.baseUrl,
     });
-    Alert.alert(tr('Сохранено'), tr('Настройки ИИ сохранены. Голосовой ввод теперь будет использовать AI для распознавания транзакций.'));
+    Alert.alert(tr('Сохранено'), tr('Настройки ИИ сохранены.'));
   };
 
   const handleClear = () => {
@@ -185,7 +197,7 @@ export function AiSettingsScreen() {
       {
         text: tr('Очистить'), style: 'destructive',
         onPress: () => {
-          updateSettings({ aiProvider: undefined, aiApiKey: undefined, aiModel: undefined, aiBaseUrl: undefined });
+          updateSettings({ aiMode: 'off', aiProvider: undefined, aiApiKey: undefined, aiModel: undefined, aiBaseUrl: undefined });
           setApiKey(''); setModel(''); setBaseUrl('');
         },
       },
@@ -199,25 +211,58 @@ export function AiSettingsScreen() {
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={tr('Назад')} hitSlop={8} onPress={() => navigation.goBack()} style={styles.backBtn}>
           <MaterialIcons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>{tr('ИИ для голосового ввода')}</Text>
+        <Text style={styles.title}>{tr('ИИ / API')}</Text>
       </View>
 
       <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.infoBox}>
           <MaterialIcons name="info-outline" size={18} color={colors.info} />
           <Text style={styles.infoText}>
-            {tr('Если API-ключ указан, голосовой ввод будет отправлять распознанный текст в LLM для точного определения суммы, категории, счёта и даты. Без ключа работает локальный парсер.')}
+            {tr('Если ИИ подключён, голосовой ввод и ввод одной строкой будут отправлять текст в LLM для точного определения суммы, категории, счёта и даты. Также будут работать «Спросить ИИ» и чек по фото. Без ИИ операции разбирает само приложение.')}
           </Text>
         </View>
 
         <Text style={styles.sectionLabel}>{tr('Провайдер')}</Text>
-        <Dropdown value={provider} colors={colors} styles={styles}
-          options={PROVIDERS.map(p => ({ value: p.key, label: tr(p.label) }))}
+        <Dropdown value={choice} colors={colors} styles={styles}
+          options={[
+            { value: 'off', label: tr('Без ИИ'), note: tr('Операции разбирает само приложение, без интернета') },
+            { value: 'standard', label: tr('Стандартный ИИ'), note: tr('Бесплатно, без ключа: вход через OpenRouter') },
+            ...PROVIDERS.map(p => ({ value: p.key, label: tr(p.label) })),
+          ]}
           onChange={v => {
+            setChoice(v as Choice);
+            if (v === 'off') { updateSettings({ aiMode: 'off' }); return; }
+            if (v === 'standard') {
+              if (settings.aiStandardKey) updateSettings({ aiMode: 'standard' });
+              else navigation.navigate('ConnectAI');
+              return;
+            }
             const p = PROVIDERS.find(x => x.key === v)!;
             setProvider(p.key); setModel(p.models[0]?.id ?? ''); setOwnModel(false);
             if (p.key !== 'custom') setBaseUrl(p.baseUrl);
           }} />
+
+        {choice === 'standard' && (settings.aiStandardKey ? (
+          <>
+            <View style={styles.activeBox}>
+              <MaterialIcons name="check-circle" size={18} color={colors.success} />
+              <Text style={[styles.infoText, { color: colors.success }]}>{tr('Стандартный ИИ подключён. До 50 запросов в день.')}</Text>
+            </View>
+            <TouchableOpacity style={[styles.btn, styles.btnDanger]} onPress={() => Alert.alert(tr('Отключить ИИ?'),
+              tr('Приложение забудет вход. Сам ключ можно удалить на openrouter.ai → Keys.'), [
+                { text: tr('Отмена'), style: 'cancel' },
+                { text: tr('Отключить'), style: 'destructive', onPress: disconnectOpenRouter },
+              ])}>
+              <Text style={styles.btnDangerText}>{tr('Отключить')}</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={() => navigation.navigate('ConnectAI')}>
+            <Text style={styles.btnPrimaryText}>{tr('Подключить')}</Text>
+          </TouchableOpacity>
+        ))}
+
+        {own && <>
         <TouchableOpacity style={styles.helpHead} onPress={() => setShowHelp(v => !v)}>
           <MaterialIcons name="help-outline" size={18} color={colors.info} />
           <Text style={styles.helpTitle}>{tr('Как получить ключ')}</Text>
@@ -273,11 +318,11 @@ export function AiSettingsScreen() {
             placeholderTextColor={colors.textTertiary} autoCorrect={false} autoCapitalize="none" />
         )}
 
-        {settings.aiApiKey ? (
+        {settings.aiApiKey && mode === 'own' ? (
           <View style={styles.activeBox}>
             <MaterialIcons name="check-circle" size={18} color={colors.success} />
             <Text style={[styles.infoText, { color: colors.success }]}>
-              {tr('AI активен:')} {settings.aiProvider} / {settings.aiModel || 'модель по умолчанию'}
+              {tr('AI активен:')} {settings.aiProvider} / {settings.aiModel || tr('модель по умолчанию')}
             </Text>
           </View>
         ) : null}
@@ -292,6 +337,7 @@ export function AiSettingsScreen() {
             <Text style={styles.btnPrimaryText}>{tr('Сохранить')}</Text>
           </TouchableOpacity>
         </View>
+        </>}
       </KeyboardAwareScrollView>
     </SafeAreaView>
   );

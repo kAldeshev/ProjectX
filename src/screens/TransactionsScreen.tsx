@@ -29,6 +29,7 @@ import { formatAmount } from '../utils/formatters';
 import { withSymbol } from '../utils/currency';
 import { budgetLimit } from '../utils/budgetPlan';
 import { VoiceInputModal } from '../components/VoiceInputModal';
+import { useBankStore } from '../store/useBankStore';
 import { MonthYearPicker } from '../components/MonthYearPicker';
 import { MonthPlanBar } from '../components/MonthPlanBar';
 import { useQuickAction } from '../utils/quickActions';
@@ -153,13 +154,17 @@ export function TransactionsScreen() {
   const lineOn = settings.lineInputEnabled !== false;
   const receiptOn = settings.receiptInputEnabled !== false;
   const [lineVisible, setLineVisible] = useState(false);
+  const draftCount = useBankStore(s => s.drafts.length);
   // A home-screen widget asked for the voice or one-line input.
   const quickPending = useQuickAction(s => s.pending);
   useEffect(() => {
     if (!quickPending || accountId || personMode) return;
     if (quickPending === 'voice') setVoiceVisible(true); else if (quickPending === 'fav') setFavModal(true); else setLineVisible(true);
-    useQuickAction.setState({ pending: null });
+    useQuickAction.setState({ pending: null, sheet: true });
   }, [quickPending, accountId, personMode]);
+  // A widget's input is over when its sheet closes (see quickActions.ts).
+  const sheetOpen = voiceVisible || lineVisible || favModal;
+  useEffect(() => { if (onTab) useQuickAction.setState({ sheet: sheetOpen }); }, [sheetOpen, onTab]);
 
   const favorites = useMemo(() => transactions.filter(t => t.isFavorite), [transactions]);
 
@@ -416,6 +421,13 @@ export function TransactionsScreen() {
 
       {/* The month at a glance, on the main list only (not for one account, not while searching). */}
       {onTab && !searchMode && activeTab === 'day' && isSameMonth(currentDate, new Date()) && settings.planBarEnabled !== false && <MonthPlanBar />}
+      {onTab && !searchMode && activeTab === 'day' && settings.bankInputEnabled && draftCount > 0 && (
+        <TouchableOpacity style={styles.draftBar} onPress={() => navigation.navigate('BankDrafts')} activeOpacity={0.7} accessibilityRole="button">
+          <MaterialIcons name="notifications-active" size={18} color={colors.primary} />
+          <Text style={styles.draftText}>{tr('Из уведомлений банка: {count}', { count: draftCount })}</Text>
+          <Text style={[styles.draftText, { flex: 0, color: colors.primary, fontWeight: '600' }]}>{tr('Проверить')}</Text>
+        </TouchableOpacity>
+      )}
 
       {/* Content by tab */}
       {activeTab === 'calendar' ? (
@@ -1028,6 +1040,8 @@ function makeStyles(colors: ColorPalette) {
     backgroundColor: colors.primary,
   },
   grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: colors.borderLight, marginTop: 6, marginBottom: 2 },
+  draftBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.md, marginTop: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2, borderRadius: radius.lg, backgroundColor: colors.card },
+  draftText: { flex: 1, fontSize: fontSize.sm, color: colors.text },
   favOverlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
   favSheet: { ...sheetWidth, backgroundColor: colors.surface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, maxHeight: '65%', paddingBottom: 24 },
   favHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm + 4 },

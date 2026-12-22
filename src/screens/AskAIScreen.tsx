@@ -81,9 +81,12 @@ export function AskAIScreen() {
         <View style={styles.center}>
           <MaterialIcons name="psychology" size={56} color={colors.textTertiary} />
           <Text style={styles.centerTitle}>{tr('ИИ не подключён')}</Text>
-          <Text style={styles.centerText}>{tr('Укажите API-ключ своего провайдера ИИ, чтобы задавать вопросы о доходах и расходах.')}</Text>
-          <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('AiSettings')}>
-            <Text style={styles.primaryBtnText}>{tr('Настроить ИИ')}</Text>
+          <Text style={styles.centerText}>{tr('Подключите ИИ, чтобы задавать вопросы о доходах и расходах. Есть бесплатный вариант без ключа.')}</Text>
+          <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('ConnectAI')}>
+            <Text style={styles.primaryBtnText}>{tr('Подключить бесплатно')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('AiSettings')} hitSlop={8}>
+            <Text style={styles.suggestionText}>{tr('У меня есть свой ключ')}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -100,8 +103,7 @@ export function AskAIScreen() {
           {messages.length === 0 && (
             <>
               <Text style={styles.intro}>
-                {tr('Спросите о своих доходах и расходах. Вместе с вопросом в')} {settings.aiProvider} {tr('отправляются итоги за год')}
-                {tr('и операции за последние 90 дней.')}
+                {tr('Спросите о своих доходах и расходах. Вместе с вопросом сервису ИИ отправляются итоги за год, операции за последние 90 дней, остатки на счетах, бюджеты, обязательные платежи и долги с именами людей.')}
               </Text>
               <View style={styles.suggestions}>
                 {SUGGESTIONS.map(s => (

@@ -17,11 +17,12 @@ import { startSync } from './src/sync/syncClient';
 import { startShared } from './src/sync/shared';
 import { LockScreen, lockOnStart } from './src/components/LockScreen';
 import { UndoBar } from './src/components/UndoBar';
-import { applyReminders } from './src/utils/reminders';
+import { applyReminders, applySubscriptionReminders } from './src/utils/reminders';
+import { startBankInput } from './src/store/useBankStore';
 import { runAutoOperations } from './src/utils/autoOps';
 import { runAutoBackup } from './src/utils/backup';
 import { checkForUpdate } from './src/utils/updates';
-import { startQuickActions } from './src/utils/quickActions';
+import { startQuickActions, quickReady } from './src/utils/quickActions';
 import { markLoaded, refreshWidgets } from './src/widgets/widgetTaskHandler';
 import { AppState } from 'react-native';
 import { UpdateBanner } from './src/components/UpdateBanner';
@@ -44,13 +45,16 @@ export default function App() {
   const language = useSettingsStore(s => s.settings.language);
 
   useEffect(() => {
+    // First, so that input opened from a widget is known before the lock screen shows.
+    const quick = startQuickActions();
     Promise.all([
-      loadTombstones(), loadAccounts(), loadTransactions(), loadBudgets(),
+      quick.first, loadTombstones(), loadAccounts(), loadTransactions(), loadBudgets(),
       loadSettings(), loadCategories(), loadNotes(), useCategoryMemoryStore.getState().load(),
-    ]).then(() => {
+    ]).then(async () => {
       useAccountsStore.getState().finishLoad();
       migrateBudgets();
-      lockOnStart();
+      await lockOnStart();
+      quickReady();
       runAutoOperations();
       runAutoBackup();
       startShared();
@@ -71,12 +75,15 @@ export default function App() {
       // Scheduled reminders survive restarts, but are set again in case the system dropped them.
       const reminder = useSettingsStore.getState().settings.reminder;
       if (reminder?.enabled) applyReminders(reminder).catch(() => {});
+      // The next charge moves on as operations are added.
+      const { settings } = useSettingsStore.getState();
+      if (settings.subscriptionReminders) applySubscriptionReminders().catch(() => {});
+      startBankInput();
       startSync();
     });
     // Auto-operations due while the app sat in the background are recorded when it comes back.
-    const stopQuick = startQuickActions();
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { runAutoOperations(); runAutoBackup(); checkForUpdate(); flushUsage(); } });
-    return () => { sub.remove(); stopQuick(); };
+    return () => { sub.remove(); quick.stop(); };
   }, []);
 
   return (

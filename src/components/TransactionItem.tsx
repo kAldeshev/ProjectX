@@ -26,6 +26,9 @@ interface Props {
   selected?: boolean;
 }
 
+/** Choosing operations starts a little sooner than the system's half a second. */
+const LONG_PRESS_MS = 300;
+
 export function TransactionItem({ transaction, onPress, accountId, onLongPress, selected }: Props) {
   const settings = useSettingsStore(s => s.settings);
   const colors = useColors();
@@ -81,7 +84,7 @@ export function TransactionItem({ transaction, onPress, accountId, onLongPress, 
   const styles = useMemo(() => makeStyles(scale, colors), [scale, colors]);
 
   return (
-    <TouchableOpacity style={[styles.row, selected && { backgroundColor: colors.primary + '1F' }]} onPress={onPress} onLongPress={onLongPress}
+    <TouchableOpacity style={[styles.row, selected && { backgroundColor: colors.primary + '1F' }]} onPress={onPress} onLongPress={onLongPress} delayLongPress={LONG_PRESS_MS}
       activeOpacity={0.6} accessibilityState={selected === undefined ? undefined : { selected }}>
       {selected !== undefined && (
         <MaterialIcons name={selected ? 'check-circle' : 'radio-button-unchecked'} size={Math.round(22 * scale)}

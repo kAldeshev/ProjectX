@@ -58,7 +58,7 @@ export function Row({ icon, tint, label, value, onPress, toggle, onToggle, last,
       </View>
       <View style={[styles.rowBody, !last && styles.rowBodySep]}>
         <View style={{ flex: 1, paddingVertical: hint ? 8 : 0 }}>
-          <Text style={styles.rowLabel} numberOfLines={1}>{label}</Text>
+          <Text style={styles.rowLabel} numberOfLines={isToggle ? 2 : 1}>{label}</Text>
           {hint ? <Text style={styles.rowHint}>{hint}</Text> : null}
         </View>
         {isToggle ? (

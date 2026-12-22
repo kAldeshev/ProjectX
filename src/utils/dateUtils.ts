@@ -17,7 +17,7 @@ import {
   eachDayOfInterval,
   isSameWeek,
 } from 'date-fns';
-import { tr, dateLocale, getLang, weekdayPattern } from '../i18n';
+import { tr, dateLocale, getLang, localeTag, weekdayPattern } from '../i18n';
 import { ru } from 'date-fns/locale';
 
 export { startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfYear, endOfYear };
@@ -56,6 +56,18 @@ export function formatMonthYearShort(date: Date): string {
 
 export function formatMonthShort(date: Date): string {
   return format(date, 'LLL', { locale: dateLocale() });
+}
+
+/** The short month name as the system writes it («дек.»), for chart axes; worked out once per language. */
+const monthLabelCache = new Map<string, string>();
+export function monthLabel(d: Date): string {
+  const key = `${localeTag()}:${d.getMonth()}`;
+  let label = monthLabelCache.get(key);
+  if (label === undefined) {
+    label = d.toLocaleString(localeTag(), { month: 'short' });
+    monthLabelCache.set(key, label);
+  }
+  return label;
 }
 
 export function formatDateShort(dateStr: string): string {

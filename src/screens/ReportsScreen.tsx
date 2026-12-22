@@ -14,7 +14,8 @@ import { sheetWidth } from '../theme/layout';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { formatAmount, formatAmountShort } from '../utils/formatters';
 import { withSymbol } from '../utils/currency';
-import { formatMonthYearShort, addMonths, subMonths, parseISO, isSameMonth } from '../utils/dateUtils';
+import { formatMonthYearShort, monthLabel, addMonths, subMonths } from '../utils/dateUtils';
+import { monthTransactions, txDate } from '../utils/txIndex';
 import { MonthYearPicker } from '../components/MonthYearPicker';
 import { startOfDay, endOfDay } from 'date-fns';
 import { DatePicker } from '../components/DatePicker';
@@ -24,6 +25,7 @@ import { TransactionType, Transaction, RootStackParamList } from '../types';
 import { useNavigation } from '@react-navigation/native';
 import { useTourTarget } from '../components/Tour';
 import { MonthAnalyticsCard } from '../components/MonthAnalyticsCard';
+import { SubscriptionsCard } from '../components/SubscriptionsCard';
 import { useBudgetsStore } from '../store/useBudgetsStore';
 import { useCategoriesStore } from '../store/useCategoriesStore';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -154,17 +156,17 @@ export function ReportsScreen() {
 
   const periodTransactions = useMemo(() => {
     if (period === 'monthly') {
-      return transactions.filter(t => isSameMonth(parseISO(t.date), currentDate));
+      return monthTransactions(transactions, currentDate);
     }
     if (period === 'yearly') {
-      return transactions.filter(t => parseISO(t.date).getFullYear() === currentDate.getFullYear());
+      return transactions.filter(t => txDate(t).getFullYear() === currentDate.getFullYear());
     }
     if (period === 'weekly') {
       const { start, end } = getWeekBounds(currentDate, settings.startOfWeek);
-      return transactions.filter(t => { const d = parseISO(t.date); return d >= start && d <= end; });
+      return transactions.filter(t => { const d = txDate(t); return d >= start && d <= end; });
     }
     const s = startOfDay(range.start), e = endOfDay(range.end);
-    return transactions.filter(t => { const d = parseISO(t.date); return d >= s && d <= e; });
+    return transactions.filter(t => { const d = txDate(t); return d >= s && d <= e; });
   }, [transactions, currentDate, period, settings.startOfWeek, range]);
 
   // The period's first and last day, and how many of its days have passed.
@@ -183,7 +185,7 @@ export function ReportsScreen() {
   const cats = useCategoriesStore(s => s.customCategories);
   const mandatoryIds = useMemo(() => mandatoryCategoryIds(), [cats]);
   const drillTxs = useMemo(() => !drill ? [] : (drill.month
-    ? transactions.filter(t => isSameMonth(parseISO(t.date), drill.month!))
+    ? monthTransactions(transactions, drill.month)
     : periodTransactions).filter(drill.filter).sort((a, b) => b.date.localeCompare(a.date)), [drill, transactions, periodTransactions]);
   const hasMandatory = mandatoryIds.size > 0;
   // The «layer»: all spending, only mandatory payments, or only everyday spending.
@@ -217,9 +219,9 @@ export function ReportsScreen() {
     const result = [];
     for (let i = barCount - 1; i >= 0; i--) {
       const d = subMonths(currentDate, i);
-      const mt = transactions.filter(t => isSameMonth(parseISO(t.date), d));
+      const mt = monthTransactions(transactions, d);
       result.push({
-        label: d.toLocaleString(localeTag(), { month: 'short' }),
+        label: monthLabel(d),
         income: mt.filter(t => t.type === 'income').reduce((s, t) => s + signedAmount(t), 0),
         expense: mt.filter(t => t.type === 'expense').reduce((s, t) => s + signedAmount(t), 0),
       });
@@ -236,11 +238,11 @@ export function ReportsScreen() {
     for (let i = trendMonths - 1; i >= 0; i--) {
       const d = subMonths(today, i);
       const days = i === 0 ? today.getDate() : new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      const spent = transactions
-        .filter(t => t.type === 'expense' && isSameMonth(parseISO(t.date), d)
+      const spent = monthTransactions(transactions, d)
+        .filter(t => t.type === 'expense'
           && (layer === 'all' || (layer === 'mandatory' ? isMandatoryTx(t, mandatoryIds) : !isMandatoryTx(t, mandatoryIds))))
         .reduce((s, t) => s + signedAmount(t), 0);
-      out.push({ label: d.toLocaleString(localeTag(), { month: 'short' }).replace('.', ''), value: Math.max(0, spent / days) });
+      out.push({ label: monthLabel(d).replace('.', ''), value: Math.max(0, spent / days) });
     }
     return out;
   }, [transactions, trendMonths, layer, mandatoryIds]);
@@ -426,6 +428,7 @@ export function ReportsScreen() {
             onOpen={m => setDrill({ name: m ? tr('Обязательные') : tr('Повседневные'), color: m ? colors.warning : colors.primary,
               filter: t => t.type === 'expense' && isMandatoryTx(t, mandatoryIds) === m })} />
         )}
+        {mode === 'expense' && period === 'monthly' && <SubscriptionsCard transactions={transactions} settings={settings} />}
 
         {mode === 'expense' && (
           <View style={styles.barSection}>

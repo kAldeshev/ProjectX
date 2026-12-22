@@ -1,11 +1,13 @@
 import { AppSettings } from '../types';
 
+// Making a number format is slow on the phone, so the two in use are made once.
+const WITH_CENTS = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const WHOLE = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+
 export function formatAmount(amount: number, settings: AppSettings, showSign = false): string {
   const sym = settings.currencySymbol ?? '₸';
   const abs = Math.abs(amount);
-  const formatted = settings.showCents
-    ? abs.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : abs.toLocaleString('ru-RU', { maximumFractionDigits: 0 });
+  const formatted = (settings.showCents ? WITH_CENTS : WHOLE).format(abs);
   const sign = showSign ? (amount < 0 ? '-' : '+') : (amount < 0 ? '-' : '');
   return settings.currencyPosition === 'before'
     ? `${sign}${sym} ${formatted}`

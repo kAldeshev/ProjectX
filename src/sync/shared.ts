@@ -23,6 +23,7 @@ import { useCategoriesStore } from '../store/useCategoriesStore';
 import { addTombstones, getTombstones } from '../store/syncMeta';
 import { getCategoryById } from '../data/categories';
 import { googleSignIn, googleErrorText } from '../utils/google';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { tr } from '../i18n';
 
 const FIREBASE = require('../../app.json').expo.extra?.firebase ?? {};
@@ -65,6 +66,8 @@ interface Persisted {
   cursor: Record<string, string>;
   /** 1: operations were fetched again once to learn who added them. */
   authorsV?: number;
+  /** 1: operations were fetched again once for their currency and the amount a transfer delivers. */
+  moneyV?: number;
 }
 
 interface Store {
@@ -130,7 +133,13 @@ async function call(url: string, init: RequestInit): Promise<any> {
     throw new NetError(tr('Нет связи. Проверьте интернет.'));
   }
   const text = await res.text();
-  const body = text ? JSON.parse(text) : {};
+  let body: any = {};
+  try {
+    body = text ? JSON.parse(text) : {};
+  } catch {
+    // An error page instead of an answer (a proxy, a Wi-Fi sign-in page): treat it as no connection.
+    if (res.ok) throw new NetError(tr('Нет связи. Проверьте интернет.'));
+  }
   if (!res.ok) {
     const msg = body?.error?.message ?? body?.[0]?.error?.message ?? `${res.status}`;
     const err: any = new Error(msg);
@@ -210,6 +219,25 @@ async function commit(writes: any[]) {
   }
 }
 
+/**
+ * Operations one group at a time; when the server refuses a group, it is split until the refused
+ * operation is found. That one is left out, so a single refusal doesn't stop everyone's sync.
+ */
+async function commitOps(groups: { id: string; writes: any[] }[]): Promise<void> {
+  for (let i = 0; i < groups.length; i += 150) {
+    const part = groups.slice(i, i + 150);
+    try {
+      await commit(part.flatMap(g => g.writes));
+    } catch (e: any) {
+      if (e?.status !== 403 || part.length === 0) throw e;
+      if (part.length === 1) { console.warn('[shared] refused', part[0].id); continue; }
+      const half = Math.ceil(part.length / 2);
+      await commitOps(part.slice(0, half));
+      await commitOps(part.slice(half));
+    }
+  }
+}
+
 const docName = (path: string) => `${DB}/${path}`;
 const serverAt = { fieldPath: 'serverAt', setToServerValue: 'REQUEST_TIME' };
 
@@ -256,11 +284,29 @@ function catInfo(id: string): Category | undefined {
   return c ? { id: c.id, name: c.name, type: c.type, icon: c.icon, color: c.color, parentId: c.parentId } : undefined;
 }
 
+const accountCurrency = (id: string | undefined) =>
+  useAccountsStore.getState().accounts.find(a => a.id === id)?.currency || useSettingsStore.getState().settings.currency;
+
+/** The money fields of a received operation as this phone keeps them (a currency equal to the main one is left out). */
+function moneyFields(op: any, d: SharedDoc): Pick<Transaction, 'currency' | 'toAmount' | 'origAmount' | 'origCurrency'> {
+  const main = useSettingsStore.getState().settings.currency;
+  // Older versions left the currency out when it was the author's main one: it is the shared account's then.
+  const currency = String(op.currency ?? d.account.currency ?? main);
+  return {
+    currency: currency !== main ? currency : undefined,
+    toAmount: op.toAmount == null ? undefined : Number(op.toAmount),
+    origAmount: op.origAmount == null ? undefined : Number(op.origAmount),
+    origCurrency: op.origCurrency ?? undefined,
+  };
+}
+
 function toOp(t: Transaction, map: Map<string, string>, user: User) {
   const o: any = { ...t };
   for (const k of PERSONAL) delete o[k];
   o.accountId = toCloudId(t.accountId, map, user.uid);
   o.toAccountId = toCloudId(t.toAccountId, map, user.uid);
+  // Always said in full: the others may have another main currency.
+  o.currency = t.currency ?? accountCurrency(t.accountId);
   const cat = catInfo(t.categoryId);
   o.cat = cat;
   o.parentCat = cat?.parentId ? catInfo(cat.parentId) : undefined;
@@ -430,6 +476,7 @@ async function pull(docs: SharedDoc[], user: User) {
   const list = useTransactionsStore.getState().transactions;
   const local = new Map(list.map(t => [t.id, t]));
   const dead = getTombstones().transactions ?? {};
+  const docById = new Map(docs.map(d => [d.id, d]));
   let changed = false;
   const removed: string[] = [];
   ensureCategories(all.map(x => x.op).filter(op => !op.deleted));
@@ -448,7 +495,17 @@ async function pull(docs: SharedDoc[], user: User) {
     if (cur && (cur.updatedAt ?? 0) >= u) {
       if (!rec) P.pushed[op.id] = { u: cur.updatedAt ?? 0, s: sids };
       // Known already: only learn who added it (operations received before this was kept).
-      if (author && cur.authorUid !== author) { local.set(op.id, { ...cur, authorUid: author }); changed = true; }
+      let known = cur;
+      if (author && cur.authorUid !== author) known = { ...known, authorUid: author };
+      // The same operation received by a version that dropped the currency and the delivered amount.
+      // My own operations are only filled in where something is missing.
+      const mine = (author ?? user.uid) === user.uid;
+      const lacks = (op.toAmount != null && cur.toAmount == null) || (!!op.currency && !cur.currency);
+      if ((cur.updatedAt ?? 0) === u && (!mine || lacks)) {
+        const m = moneyFields(op, docById.get(sid)!);
+        if (m.currency !== cur.currency || m.toAmount !== cur.toAmount || m.origAmount !== cur.origAmount || m.origCurrency !== cur.origCurrency) known = { ...known, ...m };
+      }
+      if (known !== cur) { local.set(op.id, known); changed = true; }
       continue;
     }
     if (!cur && (dead[op.id] ?? 0) > u) continue; // deleted here later: the deletion goes up on push
@@ -459,6 +516,8 @@ async function pull(docs: SharedDoc[], user: User) {
       note: op.note ?? '', detail: op.detail ?? '', date: op.date, tags: op.tags ?? [], createdAt: op.createdAt ?? new Date().toISOString(),
       isRefund: op.isRefund ?? undefined, refundOf: op.refundOf ?? undefined, person: op.person ?? undefined,
       autoFrom: op.autoFrom ?? undefined, authorUid: author ?? undefined, updatedAt: u,
+      accountName: op.accountName ?? undefined, toAccountName: op.toAccountName ?? undefined,
+      ...moneyFields(op, docById.get(sid)!),
     };
     if (!tx.toAccountId) delete tx.toAccountId;
     local.set(op.id, tx);
@@ -483,9 +542,11 @@ async function pull(docs: SharedDoc[], user: User) {
 
 async function push(map: Map<string, string>, user: User, docs: SharedDoc[]) {
   const live = new Set(docs.map(d => d.id));
-  const writes: any[] = [];
+  const groups: { id: string; writes: any[] }[] = [];
   const done: [string, { u: number; s: string[]; d?: 1 }][] = [];
   const del = (id: string, sids: string[], u: number) => {
+    const writes: any[] = [];
+    groups.push({ id, writes });
     for (const s of sids) {
       if (!live.has(s)) continue;
       writes.push({
@@ -509,8 +570,12 @@ async function push(map: Map<string, string>, user: User, docs: SharedDoc[]) {
     }
     if (rec && !rec.d && rec.u === u && !gone.length && sids.every(s => rec.s.includes(s))) continue;
     const op = toOp(t, map, user);
+    const writes: any[] = [];
+    groups.push({ id: t.id, writes });
     for (const s of sids) {
-      writes.push({ update: { name: docName(`sharedAccounts/${s}/ops/${t.id}`), fields: encFields(op) }, updateTransforms: [serverAt] });
+      // Put on this shared account by me just now: the server accepts only the writer as who added it.
+      const creatorUid = rec?.s.includes(s) ? op.creatorUid : user.uid;
+      writes.push({ update: { name: docName(`sharedAccounts/${s}/ops/${t.id}`), fields: encFields({ ...op, creatorUid }) }, updateTransforms: [serverAt] });
     }
     if (gone.length) del(t.id, gone, Date.now());
     done.push([t.id, { u, s: sids }]);
@@ -523,8 +588,9 @@ async function push(map: Map<string, string>, user: User, docs: SharedDoc[]) {
     del(id, rec.s, at);
     done.push([id, { u: at, s: rec.s, d: 1 }]);
   }
-  if (!writes.length) return;
-  await commit(writes);
+  const pending = groups.filter(g => g.writes.length);
+  if (!pending.length) return;
+  await commitOps(pending);
   for (const [id, rec] of done) P.pushed[id] = rec;
   save();
 }
@@ -680,6 +746,14 @@ function soon() {
   timer = setTimeout(() => { timer = null; syncShared(); }, CHANGE_DELAY_MS);
 }
 
+/** The app is about to close: send what waits for the delay now. */
+export function flushShared() {
+  if (!timer) return;
+  clearTimeout(timer);
+  timer = null;
+  syncShared();
+}
+
 export async function startShared() {
   if (!sharedSupported) return;
   try {
@@ -688,6 +762,8 @@ export async function startShared() {
   } catch {}
   // Once: fetch all operations again to learn who added the ones received earlier.
   if (!P.authorsV) { P.cursor = {}; P.authorsV = 1; save(); }
+  // Once more for the currency and the delivered amount, which earlier versions dropped.
+  if (!P.moneyV) { P.cursor = {}; P.moneyV = 1; save(); }
   if (P.user && P.refreshToken) useSharedStore.setState({ user: P.user });
   if (!sharedConfigured) return;
   syncShared();

@@ -3,6 +3,8 @@ import { useCategoryMemoryStore } from '../store/useCategoryMemoryStore';
 import { startOfDay, subDays, format, isValid } from 'date-fns';
 import { Platform } from 'react-native';
 import { currencyNear, isCurrencyCode } from './currencyWords';
+import { AppSettings } from '../types';
+import { tr } from '../i18n';
 
 export interface ParsedTransaction {
   amount: number | null;
@@ -457,8 +459,18 @@ export interface AskOptions {
   effort?: 'low' | 'medium' | 'high';
 }
 
+/** «Стандартный ИИ»: free models through the user's own OpenRouter sign-in (src/utils/openrouter.ts). */
+export const STANDARD_AI = 'standard';
+const STANDARD_URL = 'https://openrouter.ai/api/v1';
+/** OpenRouter picks a free model for each request that can do it (reads a photo when there is one). */
+const STANDARD_MODEL = 'openrouter/free';
+
 /** The AI settings from the app settings, or null when the user has not set them up. */
-export function aiOptionsFrom(s: { aiApiKey?: string; aiProvider?: string; aiModel?: string; aiBaseUrl?: string }): AIOptions | null {
+export function aiOptionsFrom(s: Pick<AppSettings, 'aiMode' | 'aiStandardKey' | 'aiApiKey' | 'aiProvider' | 'aiModel' | 'aiBaseUrl'>): AIOptions | null {
+  if (s.aiMode === 'off') return null;
+  if (s.aiMode === 'standard') {
+    return s.aiStandardKey ? { apiKey: s.aiStandardKey, provider: STANDARD_AI, model: STANDARD_MODEL, baseUrl: STANDARD_URL } : null;
+  }
   if (!(s.aiApiKey && s.aiProvider && s.aiModel)) return null;
   return { apiKey: s.aiApiKey, provider: s.aiProvider, model: s.aiModel, baseUrl: (s.aiBaseUrl || '').replace(/\/+$/, '') };
 }
@@ -500,12 +512,14 @@ export async function askAIChat(options: AIOptions, system: string, messages: AI
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${options.apiKey}`,
     };
-    if (options.provider === 'openrouter') {
-      headers['HTTP-Referer'] = 'https://moneymanager.app';
-    }
     body = JSON.stringify({
       model: options.model,
-      max_tokens: Math.min(opts.maxTokens ?? 800, 4000),
+      // OpenAI's own models count their reasoning in the limit and accept only the newer name for it.
+      ...(options.provider === 'openai'
+        ? { max_completion_tokens: Math.max(opts.maxTokens ?? 2000, 4000) }
+        : options.provider === STANDARD_AI
+          ? { max_tokens: Math.max(opts.maxTokens ?? 2000, 4000) }
+          : { max_tokens: Math.min(opts.maxTokens ?? 800, 4000) }),
       messages: [
         { role: 'system', content: system },
         ...messages.map(m => ({
@@ -525,15 +539,16 @@ export async function askAIChat(options: AIOptions, system: string, messages: AI
   try {
     response = await fetch(url, { method: 'POST', headers, body });
   } catch {
-    throw new Error('нет связи с сервисом ИИ');
+    throw new Error(tr('нет связи с сервисом ИИ'));
   }
   if (!response.ok) {
-    const reason = response.status === 401 ? 'неверный API-ключ'
-      : response.status === 404 ? 'неверный адрес или модель'
-      : response.status === 413 ? 'слишком большой запрос (фото)'
-      : response.status === 429 ? 'превышен лимит запросов, попробуйте позже'
-      : response.status === 400 && messages.some(m => m.image) ? 'модель не принимает фото или фото не подошло: выберите модель с поддержкой изображений'
-      : `сервис ответил ошибкой ${response.status}`;
+    const standard = options.provider === STANDARD_AI;
+    const reason = response.status === 401 ? (standard ? tr('подключение к ИИ больше не действует: подключите его заново в «ИИ / API»') : tr('неверный API-ключ'))
+      : response.status === 404 ? (standard ? tr('нет доступной бесплатной модели: попробуйте позже или разрешите бесплатные модели на openrouter.ai → Settings → Privacy') : tr('неверный адрес или модель'))
+      : response.status === 413 ? tr('слишком большой запрос (фото)')
+      : response.status === 429 ? (standard ? tr('бесплатные запросы на сейчас закончились (до 20 в минуту и 50 в день), попробуйте позже') : tr('превышен лимит запросов, попробуйте позже'))
+      : response.status === 400 && messages.some(m => m.image) ? tr('модель не принимает фото или фото не подошло: выберите модель с поддержкой изображений')
+      : tr('сервис ответил ошибкой {status}', { status: response.status });
     throw new Error(reason);
   }
   const data = await response.json();
@@ -542,7 +557,7 @@ export async function askAIChat(options: AIOptions, system: string, messages: AI
   const content: string | undefined = isAnthropic
     ? data.content?.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
     : data.choices?.[0]?.message?.content;
-  if (!content) throw new Error('сервис ИИ вернул пустой ответ');
+  if (!content) throw new Error(tr('сервис ИИ вернул пустой ответ'));
   return content;
 }
 
@@ -554,13 +569,13 @@ function askAI(options: AIOptions, system: string, user: string): Promise<string
 /** The first JSON object or array in a model's reply (it may wrap it in ``` or prose). */
 export function extractJson(reply: string): any {
   const start = reply.search(/[[{]/);
-  if (start < 0) throw new Error('сервис ИИ ответил не по формату');
+  if (start < 0) throw new Error(tr('сервис ИИ ответил не по формату'));
   const open = reply[start], close = open === '{' ? '}' : ']';
   const end = reply.lastIndexOf(close);
   try {
     return JSON.parse(reply.slice(start, end + 1));
   } catch {
-    throw new Error('сервис ИИ ответил не по формату');
+    throw new Error(tr('сервис ИИ ответил не по формату'));
   }
 }
 
@@ -599,8 +614,8 @@ ${NOTE_RULES}
   const content = await askAI(options, systemPrompt, user);
 
   const jsonMatch = content.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error('сервис ИИ ответил не в том формате');
-  const parsed = JSON.parse(jsonMatch[0]);
+  if (!jsonMatch) throw new Error(tr('сервис ИИ ответил не по формату'));
+  const parsed = extractJson(jsonMatch[0]);
 
   const byName = (name: unknown) => {
     if (typeof name !== 'string') return null;

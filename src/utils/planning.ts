@@ -4,6 +4,7 @@ import { Account, AppSettings, Budget, BudgetMode, Category, Transaction } from 
 import { getCategoryById, getExpenseCategories, isIncomeCategory, inCategory } from '../data/categories';
 import { tr } from '../i18n';
 import { signedAmount } from './amounts';
+import { monthTransactions, txDate } from './txIndex';
 
 /**
  * The month at a glance: how much of the limit is left, what still has to be paid before
@@ -151,10 +152,21 @@ export function mandatoryCategoryIds(): Set<string> {
   return new Set(mandatoryCategories().map(c => c.id));
 }
 
-export function isMandatoryTx(t: Transaction, ids: Set<string>) {
-  if (ids.has(t.categoryId)) return true;
-  const parent = getCategoryById(t.categoryId)?.parentId;
-  return !!parent && ids.has(parent);
+// The answer per category for one set of ids: looking a category up is slow for thousands of operations.
+// A changed category makes a new set (mandatoryCategoryIds), so nothing stale is kept.
+const mandatoryCache = new WeakMap<Set<string>, Map<string, boolean>>();
+
+export function isMandatoryTx(t: Transaction, ids: Set<string>): boolean {
+  if (ids.size === 0) return false;
+  let known = mandatoryCache.get(ids);
+  if (!known) { known = new Map(); mandatoryCache.set(ids, known); }
+  let answer = known.get(t.categoryId);
+  if (answer === undefined) {
+    const parent = getCategoryById(t.categoryId)?.parentId;
+    answer = ids.has(t.categoryId) || (!!parent && ids.has(parent));
+    known.set(t.categoryId, answer);
+  }
+  return answer;
 }
 
 export interface MonthOverview {
@@ -306,9 +318,8 @@ export function monthAnalytics(transactions: Transaction[], month: Date, today =
   const monthExpense = (k: number) => {
     const s = new Date(y, m - k, 1);
     const lastDay = isCurrent ? Math.min(days, daysInMonth(s.getFullYear(), s.getMonth())) : daysInMonth(s.getFullYear(), s.getMonth());
-    const e = new Date(s.getFullYear(), s.getMonth(), lastDay, 23, 59, 59, 999);
-    return transactions
-      .filter(t => t.type === 'expense' && new Date(t.date) >= s && new Date(t.date) <= e)
+    return monthTransactions(transactions, s)
+      .filter(t => t.type === 'expense' && txDate(t).getDate() <= lastDay)
       .reduce((sum, t) => sum + signedAmount(t), 0);
   };
   const expense = monthExpense(0);
@@ -318,14 +329,9 @@ export function monthAnalytics(transactions: Transaction[], month: Date, today =
   const pct = (a: number, b: number) => (b > 0 ? ((a - b) / b) * 100 : null);
 
   const ids = mandatoryCategoryIds();
-  const s = new Date(y, m, 1);
-  const e = new Date(y, m + 1, 0, 23, 59, 59, 999);
   let mandatory = 0;
-  for (const t of transactions) {
-    if (t.type !== 'expense') continue;
-    const d = new Date(t.date);
-    if (d < s || d > e) continue;
-    if (isMandatoryTx(t, ids)) mandatory += signedAmount(t);
+  for (const t of monthTransactions(transactions, month)) {
+    if (t.type === 'expense' && isMandatoryTx(t, ids)) mandatory += signedAmount(t);
   }
   return {
     expense, prevExpense, vsPrev: pct(expense, prevExpense), avg6, vsAvg6: pct(expense, avg6),

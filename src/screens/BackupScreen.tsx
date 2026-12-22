@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { useAccountsStore } from '../store/useAccountsStore';
 import { Group, Row, SettingsHeader } from '../components/SettingsList';
 import { Alert } from '../components/AppAlert';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
@@ -59,7 +60,8 @@ export function BackupScreen() {
       tr('Восстановить копию?'),
       tr('Копия от {v0}: операций {transactions}, счетов {accounts}.\n\n', { v0: fmt(new Date(file.createdAt)), transactions: file.counts.transactions, accounts: file.counts.accounts }) +
       tr('Текущие данные на этом устройстве будут заменены. Перед этим мы сохраним их отдельной копией, ') +
-      tr('так что восстановление можно отменить. При связи с ПК восстановленные данные заменят данные и там.'),
+      tr('так что восстановление можно отменить. При связи с ПК восстановленные данные заменят данные и там.') +
+      (useAccountsStore.getState().accounts.some(a => a.shared) ? '\n\n' + tr('Совместные счета и их операции останутся как есть.') : ''),
       [
         { text: tr('Отмена'), style: 'cancel' },
         {

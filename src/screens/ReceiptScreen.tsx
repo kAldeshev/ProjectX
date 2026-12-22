@@ -151,9 +151,12 @@ export function ReceiptScreen() {
         <View style={styles.center}>
           <MaterialIcons name="receipt-long" size={56} color={colors.textTertiary} />
           <Text style={styles.centerTitle}>{tr('ИИ не подключён')}</Text>
-          <Text style={styles.centerText}>{tr('Чек читает ваш провайдер ИИ. Укажите API-ключ и модель, которая понимает изображения.')}</Text>
-          <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.replace('AiSettings')}>
-            <Text style={styles.primaryBtnText}>{tr('Настроить ИИ')}</Text>
+          <Text style={styles.centerText}>{tr('Чек читает ИИ. Подключите бесплатный вариант или укажите свой ключ и модель, которая понимает изображения.')}</Text>
+          <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('ConnectAI')}>
+            <Text style={styles.primaryBtnText}>{tr('Подключить бесплатно')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation.navigate('AiSettings')} hitSlop={8}>
+            <Text style={{ ...T.subhead, color: colors.primary }}>{tr('У меня есть свой ключ')}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>

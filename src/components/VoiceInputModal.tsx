@@ -85,7 +85,7 @@ export function VoiceInputModal({ visible, onClose, defaultAccountId, textOnly =
   const categories = [...getExpenseCategories(), ...getIncomeCategories()].map(c => ({ id: c.id, name: c.name }));
   const categoriesOf = (type: ParsedTransaction['type']) => type === 'income' ? getIncomeCategories() : getExpenseCategories();
 
-  const hasAI = !!(settings.aiApiKey && settings.aiProvider && settings.aiModel);
+  const hasAI = !!aiOptionsFrom(settings);
   const aiOptions = () => aiOptionsFrom(settings)!;
 
   // The account said in the command; otherwise this screen's account, or the only one there is.

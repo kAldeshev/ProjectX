@@ -137,6 +137,11 @@ export interface AppSettings {
   showCents: boolean;
   startDayOfMonth: number;
   transactionStartScreen: 'day' | 'calendar';
+  /** «Без ИИ», «Стандартный ИИ» (free models through the user's own OpenRouter sign-in) or a provider with its key.
+   *  Not set (older versions): by whether a key is saved. */
+  aiMode?: 'off' | 'standard' | 'own';
+  /** The key OpenRouter gave after the user signed in there («Стандартный ИИ»). */
+  aiStandardKey?: string;
   aiProvider?: 'openai' | 'anthropic' | 'openrouter' | 'google' | 'nvidia' | 'groq' | 'custom';
   aiApiKey?: string;
   aiModel?: string;
@@ -187,10 +192,33 @@ export interface AppSettings {
   lineInputEnabled?: boolean;
   /** The «receipt photo» button on the Операции tab (on unless turned off). */
   receiptInputEnabled?: boolean;
+  /** Input from a home-screen widget: ask for the PIN first (only with the PIN on). */
+  widgetAskPin?: boolean;
+  /** After input from a widget stay in the app (Операции); otherwise the app closes. */
+  widgetStay?: boolean;
+  /** Android: draft operations from the notifications of the chosen bank apps. */
+  bankInputEnabled?: boolean;
+  bankApps?: BankApp[];
+  /** Subscriptions the user confirmed (see src/utils/subscriptions.ts). */
+  subscriptions?: Subscription[];
+  /** Keys of regular expenses the user said are not subscriptions. */
+  subscriptionsRejected?: string[];
+  /** Remind the day before a subscription is charged. */
+  subscriptionReminders?: boolean;
   /** Automatic backups on this device. */
   backup?: BackupSettings;
   /** After an update, show «Что нового» on the first launch (on unless turned off). */
   whatsNewEnabled?: boolean;
+}
+
+/** An app whose notifications become draft operations, and the account they are recorded on. */
+export interface BankApp { pkg: string; label: string; accountId?: string }
+
+export interface Subscription {
+  /** What its charges have in common (see subscriptionKey). */
+  key: string;
+  name: string;
+  period: 'weekly' | 'monthly' | 'quarterly' | 'yearly';
 }
 
 export interface BackupSettings {
@@ -219,6 +247,8 @@ export type RootStackParamList = {
   AddTransaction: {
     type?: TransactionType; accountId?: string;
     prefill?: { type?: TransactionType; amount?: number; categoryId?: string; accountId?: string; toAccountId?: string; date?: string; note?: string; person?: string; isCopy?: boolean; isRefund?: boolean; refundOf?: string;
+      /** Made from a bank notification: this draft goes once the operation is saved. */
+      bankDraft?: string;
       /** Opened from favourites or from the voice / one-line sheet (for the usage statistics). */
       from?: 'favorite' | 'voice' | 'line' };
   } | undefined;
@@ -250,6 +280,11 @@ export type RootStackParamList = {
   AskAI: undefined;
   Receipt: { accountId?: string } | undefined;
   PersonDebts: { person: string };
+  WidgetSettings: undefined;
+  Subscriptions: undefined;
+  BankInput: undefined;
+  BankDrafts: undefined;
+  ConnectAI: undefined;
 };
 
 export type TabParamList = {

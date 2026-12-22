@@ -39,6 +39,11 @@ import { RouteScale } from '../theme/textScale';
 import { SharedAccountsScreen } from '../screens/SharedAccountsScreen';
 import { AskAIScreen } from '../screens/AskAIScreen';
 import { ReceiptScreen } from '../screens/ReceiptScreen';
+import { WidgetSettingsScreen } from '../screens/WidgetSettingsScreen';
+import { SubscriptionsScreen } from '../screens/SubscriptionsScreen';
+import { BankInputScreen } from '../screens/BankInputScreen';
+import { BankDraftsScreen } from '../screens/BankDraftsScreen';
+import { ConnectAIScreen } from '../screens/ConnectAIScreen';
 import { TourOverlay, navigationRef, startTour } from '../components/Tour';
 import { OnboardingScreen, ONBOARDING_KEY } from '../screens/OnboardingScreen';
 import { tr } from '../i18n';
@@ -75,6 +80,14 @@ function MainTabs() {
   const bottomInset = useSafeAreaInsets().bottom;
   const wide = useIsWide();
   const desktop = useIsDesktop();
+  // «Аналитика» is the heaviest tab: it is drawn in the background shortly after the start,
+  // so the first tap on it opens a ready screen.
+  const [warmReports, setWarmReports] = useState(false);
+  useEffect(() => {
+    if (desktop) return;
+    const timer = setTimeout(() => setWarmReports(true), 1500);
+    return () => clearTimeout(timer);
+  }, [desktop]);
   const tabStyle = useMemo(() => (wide
     ? {
       tabBarPosition: 'left' as const,
@@ -137,7 +150,7 @@ function MainTabs() {
     >
       {desktop && <Tab.Screen name="Overview" component={DesktopOverview} options={{ title: tr('Обзор') }} />}
       <Tab.Screen name="Transactions" component={desktop ? DesktopTransactions : TransactionsScreen} options={{ title: tr('Операции') }} />
-      <Tab.Screen name="Reports" component={desktop ? DesktopReports : ReportsScreen} options={{ title: tr('Аналитика') }} />
+      <Tab.Screen name="Reports" component={desktop ? DesktopReports : ReportsScreen} options={{ title: tr('Аналитика'), lazy: !warmReports }} />
       {desktop && <Tab.Screen name="Budgets" component={BudgetsScreen} options={{ title: tr('Бюджет / Лимит') }} />}
       <Tab.Screen name="Assets" component={AssetsScreen} options={{ title: tr('Счета') }} />
       <Tab.Screen name="More" component={MoreScreen} options={{ title: tr('Настройки') }} />
@@ -214,6 +227,11 @@ export function AppNavigator() {
         <Stack.Screen name="Licenses" component={LicensesScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="SharedAccounts" component={SharedAccountsScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="AskAI" component={AskAIScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="WidgetSettings" component={WidgetSettingsScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="Subscriptions" component={SubscriptionsScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="BankInput" component={BankInputScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="BankDrafts" component={BankDraftsScreen} options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="ConnectAI" component={ConnectAIScreen} options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="Receipt" component={ReceiptScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="StepAdd" component={StepAddScreen} options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack.Navigator>

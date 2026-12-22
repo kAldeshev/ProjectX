@@ -11,6 +11,8 @@ import { spacing } from '../theme';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { tr } from '../i18n';
+import { aiOptionsFrom } from '../utils/voiceParser';
+import { bankSupported } from '../utils/native';
 import { RootStackParamList } from '../types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -25,7 +27,7 @@ export function InputMethodsScreen() {
   const settings = useSettingsStore(s => s.settings);
   const update = useSettingsStore(s => s.update);
   const learnedCount = useCategoryMemoryStore(s => Object.keys(s.memory).length);
-  const hasAi = !!(settings.aiApiKey && settings.aiProvider && settings.aiModel);
+  const hasAi = !!aiOptionsFrom(settings);
   // The ways of input that can add an operation right now; the last one cannot be turned off.
   const on = {
     formInputEnabled: settings.formInputEnabled !== false,
@@ -80,6 +82,13 @@ export function InputMethodsScreen() {
           />
         </Group>
 
+        {bankSupported && (
+          <Group title={tr('Без ввода')} colors={colors}>
+            <Row icon="notifications-active" tint="#FF9F0A" label={tr('Из уведомлений банка')} value={settings.bankInputEnabled ? tr('Вкл.') : tr('Выкл.')}
+              onPress={() => navigation.navigate('BankInput')} colors={colors} last />
+          </Group>
+        )}
+
         <Group
           title={tr('Как показывать кнопки')}
           footer={settings.inputButtonsMode === 'menu'
@@ -99,7 +108,7 @@ export function InputMethodsScreen() {
           colors={colors}
         >
           <Row
-            icon="psychology" tint="#64D2FF" label={tr('ИИ для голосового ввода')} value={hasAi ? tr('Вкл.') : tr('Нет ключа')}
+            icon="psychology" tint="#64D2FF" label={tr('ИИ / API')} value={hasAi ? tr('Вкл.') : tr('Выкл.')}
             onPress={() => navigation.navigate('AiSettings')} colors={colors}
           />
           <Row

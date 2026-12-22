@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoneyDaily",
     "slug": "moneycontrol",
-    "version": "1.9.8",
+    "version": "1.9.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -20,7 +20,8 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2F72C4"
       },
-      "package": "com.moneycontrol.app"
+      "package": "com.moneycontrol.app",
+      "allowBackup": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -88,7 +89,7 @@
               "targetCellWidth": 4,
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
-              "previewImage": "./assets/widget-preview.png"
+              "previewImage": "./assets/widgets/quickadd.png"
             },
             {
               "name": "FreeMoney",
@@ -99,7 +100,7 @@
               "targetCellWidth": 2,
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
-              "previewImage": "./assets/widget-preview.png",
+              "previewImage": "./assets/widgets/freemoney.png",
               "updatePeriodMillis": 3600000
             },
             {
@@ -111,7 +112,7 @@
               "targetCellWidth": 1,
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
-              "previewImage": "./assets/widget-preview.png"
+              "previewImage": "./assets/widgets/addplus.png"
             },
             {
               "name": "AddVoice",
@@ -122,7 +123,7 @@
               "targetCellWidth": 1,
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
-              "previewImage": "./assets/widget-preview.png"
+              "previewImage": "./assets/widgets/addvoice.png"
             },
             {
               "name": "AddLine",
@@ -133,7 +134,7 @@
               "targetCellWidth": 1,
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
-              "previewImage": "./assets/widget-preview.png"
+              "previewImage": "./assets/widgets/addline.png"
             },
             {
               "name": "AddReceipt",
@@ -144,7 +145,7 @@
               "targetCellWidth": 1,
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
-              "previewImage": "./assets/widget-preview.png"
+              "previewImage": "./assets/widgets/addreceipt.png"
             },
             {
               "name": "AddStep",
@@ -155,7 +156,7 @@
               "targetCellWidth": 1,
               "targetCellHeight": 1,
               "resizeMode": "horizontal|vertical",
-              "previewImage": "./assets/widget-preview.png"
+              "previewImage": "./assets/widgets/addstep.png"
             }
           ]
         }

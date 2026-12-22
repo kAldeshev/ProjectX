@@ -23,8 +23,13 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: ['Как добавить чек по фото?', 'How do I add a receipt photo?'],
-        a: ['Нажмите камеру, сфотографируйте чек целиком. ИИ разложит покупки по категориям, вы проверите позиции и сохраните одной операцией или по категориям. Нужен ключ ИИ с моделью, которая понимает изображения.',
-          'Tap the camera and photograph the whole receipt. AI sorts the purchases into categories; you check the items and save them as one operation or by category. Needs an AI key with a model that understands images.'],
+        a: ['Нажмите камеру, сфотографируйте чек целиком. ИИ разложит покупки по категориям, вы проверите позиции и сохраните одной операцией или по категориям. Нужен подключённый ИИ: бесплатный стандартный или свой ключ с моделью, которая понимает изображения.',
+          'Tap the camera and photograph the whole receipt. AI sorts the purchases into categories; you check the items and save them as one operation or by category. Needs AI connected: the free standard one, or your own key with a model that understands images.'],
+      },
+      {
+        q: ['Как добавлять операции из уведомлений банка?', 'How do I add operations from bank notifications?'],
+        a: ['Только на Android: Настройки → «Способы заполнения операций» → «Из уведомлений банка». Включите, откройте доступ к уведомлениям и выберите приложения банков. Уведомление об оплате или поступлении станет черновиком: на вкладке «Операции» появится строка, где его можно добавить, изменить или пропустить. Уведомления разбираются на телефоне и никуда не отправляются.',
+          'Android only: Settings → «Operation input methods» → «From bank notifications». Turn it on, open access to notifications and choose the bank apps. A notification about a payment or incoming money becomes a draft: a line appears on the «Operations» tab where you can add, edit or skip it. Notifications are processed on the phone and sent nowhere.'],
       },
       {
         q: ['Что такое избранное и автоповтор?', 'What are favorites and repeat?'],
@@ -75,6 +80,11 @@ export const FAQ: FaqSection[] = [
         q: ['Как найти операцию?', 'How do I find an operation?'],
         a: ['Нажмите лупу на вкладке «Операции». Поиск ищет по категории, заметке, счёту, сумме и человеку. Ползунки (фильтр) показывают только доходы, расходы или переводы.',
           'Tap the magnifier on the «Operations» tab. Search looks through category, note, account, amount and person. The sliders (filter) show only income, expenses or transfers.'],
+      },
+      {
+        q: ['Как следить за подписками?', 'How do I track subscriptions?'],
+        a: ['Карточка «Подписки» появляется в «Аналитика» → «Расходы», когда приложение находит расходы, которые повторяются через равное время. Подтвердите их, и вы увидите сумму в месяц и в год, дату следующего списания и подорожание. Там же включается напоминание за день до списания.',
+          'The «Subscriptions» card appears in «Analytics» → «Expenses» when the app finds expenses that repeat at equal intervals. Confirm them to see the total per month and year, the next charge date and price rises. A reminder the day before a charge is turned on there too.'],
       },
       {
         q: ['Где посмотреть аналитику?', 'Where is the analytics?'],
@@ -183,18 +193,18 @@ export const FAQ: FaqSection[] = [
     items: [
       {
         q: ['Как синхронизировать с компьютером?', 'How do I sync with a computer?'],
-        a: ['Установите программу для компьютера, откройте в ней «Файл → Подключить телефон…» и отсканируйте QR-код в Настройки → «Связь с ПК». Телефон и компьютер должны быть в одной сети Wi-Fi. Данные идут напрямую, без облака.',
-          'Install the desktop program, open «File → Connect phone…» in it and scan the QR code in Settings → «PC connection». The phone and computer must be on the same Wi-Fi. Data goes directly, with no cloud.'],
+        a: ['Установите программу для компьютера, откройте в ней «Файл → Подключить телефон…» и отсканируйте QR-код в Настройки → «Связь с ПК». Телефон и компьютер должны быть в одной сети Wi-Fi. Данные идут напрямую, без облака, и зашифрованы. Версии на телефоне и компьютере должны быть свежими: старый QR-код больше не подходит.',
+          'Install the desktop program, open «File → Connect phone…» in it and scan the QR code in Settings → «PC connection». The phone and computer must be on the same Wi-Fi. Data goes directly, with no cloud, and is encrypted. Both the phone and the computer need a recent version: an old QR code no longer works.'],
       },
       {
-        q: ['Зачем нужен ключ ИИ?', 'Why do I need an AI key?'],
-        a: ['С ключом своего провайдера (OpenAI, Anthropic, OpenRouter или любой OpenAI-совместимый) точнее работает голосовой ввод, появляется чек по фото и можно задавать вопросы о своих финансах в «Спросить ИИ». Ключ хранится только на телефоне. Без ключа всё остальное работает.',
-          'With a key from your provider (OpenAI, Anthropic, OpenRouter or any OpenAI-compatible one) voice input is more accurate, receipt photos become available, and you can ask questions about your finances in «Ask AI». The key is stored only on the phone. Everything else works without it.'],
+        q: ['Зачем подключать ИИ?', 'Why connect AI?'],
+        a: ['С ИИ точнее работают голосовой ввод и ввод одной строкой, появляется чек по фото и можно задавать вопросы о своих финансах в «Спросить ИИ». Настройки → «ИИ / API»: «Стандартный ИИ» бесплатный (вход через OpenRouter, до 50 запросов в день), либо укажите ключ своего провайдера. Ключ хранится только на этом устройстве: он не попадает в резервные копии и не передаётся на компьютер. Без ИИ всё остальное работает.',
+          'With AI, voice and one-line input are more accurate, receipt photos become available, and you can ask questions about your finances in «Ask AI». Settings → «AI / API»: «Standard AI» is free (sign in with OpenRouter, up to 50 requests a day), or enter a key from your own provider. The key is stored only on this device: it is not put into backups or passed to the computer. Everything else works without AI.'],
       },
       {
         q: ['Как добавить виджет?', 'How do I add a widget?'],
-        a: ['Долгое нажатие на пустом месте главного экрана → «Виджеты» → найдите приложение. Есть быстрый ввод, отдельные кнопки для каждого способа и «Свободно до дохода». Размер виджета можно менять: долгое нажатие на виджет и потяните за края.',
-          'Long-press an empty spot on the home screen → «Widgets» → find the app. There\'s quick input, separate buttons for each method and «Free until income». Widgets can be resized: long-press the widget and drag its edges.'],
+        a: ['Долгое нажатие на пустом месте главного экрана → «Виджеты» → найдите приложение. Есть быстрый ввод, отдельные кнопки для каждого способа и «Свободно до дохода». Размер виджета можно менять: долгое нажатие на виджет и потяните за края. В Настройки → «Виджеты» выбирается, спрашивать ли PIN-код перед вводом с виджета и оставаться ли в приложении после ввода.',
+          'Long-press an empty spot on the home screen → «Widgets» → find the app. There\'s quick input, separate buttons for each method and «Free until income». Widgets can be resized: long-press the widget and drag its edges. Settings → «Widgets» sets whether to ask for the PIN before input from a widget and whether to stay in the app after it.'],
       },
       {
         q: ['Как настроить напоминания?', 'How do I set up reminders?'],

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, AppState, Platform } from 'react-native';
+import { View, StyleSheet, AppState, Platform, Modal, BackHandler } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useColors } from '../theme/ThemeContext';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -7,6 +7,7 @@ import { PinPad } from './PinPad';
 import {
   useLockState, checkPin, hasPin, authenticateWithBiometrics, biometricsAvailable, RELOCK_AFTER_MS,
 } from '../utils/appLock';
+import { quickCover, useQuickAction } from '../utils/quickActions';
 import { tr } from '../i18n';
 
 /** Locks the app when it opens, if the lock is on. Called once the settings are loaded. */
@@ -20,7 +21,8 @@ export async function lockOnStart() {
 /**
  * Covers the whole app while it is locked. The app locks on start and again when it comes
  * back after more than RELOCK_AFTER_MS in the background, so a quick switch to the camera
- * or another app does not ask for the PIN.
+ * or another app does not ask for the PIN. While input from a widget is allowed without the PIN,
+ * only that input is left uncovered.
  */
 export function LockScreen() {
   const colors = useColors();
@@ -28,6 +30,7 @@ export function LockScreen() {
   const setLocked = useLockState(s => s.setLocked);
   const lockEnabled = useSettingsStore(s => !!s.settings.lockEnabled);
   const bioEnabled = useSettingsStore(s => !!s.settings.biometricEnabled);
+  const cover = useQuickAction(s => quickCover(s, locked && lockEnabled));
   const backgroundAt = useRef<number | null>(null);
   const bioOffered = useRef(false);
 
@@ -53,17 +56,23 @@ export function LockScreen() {
 
   // Offer the fingerprint or face as soon as the lock screen shows.
   useEffect(() => {
-    if (!locked) { bioOffered.current = false; return; }
+    if (cover !== 'pin') { bioOffered.current = false; return; }
     if (bioEnabled && !bioOffered.current) {
       bioOffered.current = true;
       tryBiometric();
     }
-  }, [locked, bioEnabled]);
+  }, [cover, bioEnabled]);
 
-  if (!locked || !lockEnabled) return null;
+  if (cover === 'none') return null;
+  const blank = <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, zIndex: 1000, elevation: 1000 }]} />;
+  if (cover === 'blank') return blank;
+  // In a window of its own: it lies above any sheet that was open when the app locked. The plain
+  // cover under it hides the app until the window appears.
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg, zIndex: 1000, elevation: 1000 }]}>
-      <SafeAreaView style={{ flex: 1, justifyContent: 'center' }}>
+    <>
+    {blank}
+    <Modal visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => BackHandler.exitApp()}>
+      <SafeAreaView style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}>
         <PinPad
           title={tr('Введите PIN-код')}
           onComplete={async pin => {
@@ -74,6 +83,7 @@ export function LockScreen() {
           onBiometric={bioEnabled ? tryBiometric : undefined}
         />
       </SafeAreaView>
-    </View>
+    </Modal>
+    </>
   );
 }

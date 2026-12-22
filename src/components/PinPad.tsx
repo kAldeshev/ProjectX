@@ -6,7 +6,7 @@ import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, type as T } from '../theme';
 import { haptic } from '../utils/haptics';
 import { tr } from '../i18n';
-import { PIN_LENGTH } from '../utils/appLock';
+import { PIN_LENGTH, pinWaitMs } from '../utils/appLock';
 
 interface Props {
   title: string;
@@ -29,11 +29,22 @@ export function PinPad({ title, subtitle, onComplete, onBiometric, resetKey }: P
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { setPin(''); setError(false); }, [resetKey]);
+  // Seconds left of the pause after too many wrong PINs.
+  const [pause, setPause] = useState(0);
+
+  const readPause = () => pinWaitMs().then(ms => setPause(Math.ceil(ms / 1000)));
+  useEffect(() => { setPin(''); setError(false); readPause(); }, [resetKey]);
+  const paused = pause > 0;
+  useEffect(() => {
+    if (!paused) return;
+    const t = setInterval(readPause, 1000);
+    return () => clearInterval(t);
+  }, [paused]);
 
   const press = async (key: string) => {
     if (busy) return;
     if (key === 'bio') { onBiometric?.(); return; }
+    if (paused) return;
     haptic.light();
     if (key === 'del') { setPin(p => p.slice(0, -1)); setError(false); return; }
     const next = (pin + key).slice(0, PIN_LENGTH);
@@ -47,6 +58,7 @@ export function PinPad({ title, subtitle, onComplete, onBiometric, resetKey }: P
       haptic.error();
       setError(true);
       setPin('');
+      readPause();
     }
   };
 
@@ -54,8 +66,9 @@ export function PinPad({ title, subtitle, onComplete, onBiometric, resetKey }: P
     <View style={styles.wrap}>
       <MaterialIcons name="lock" size={36} color={colors.primary} />
       <Text style={styles.title}>{title}</Text>
-      <Text style={[styles.subtitle, error && { color: colors.expense }]}>
-        {error ? tr('Неверный PIN-код') : subtitle ?? ' '}
+      <Text style={[styles.subtitle, (error || paused) && { color: colors.expense }]}>
+        {paused ? tr('Слишком много попыток. Подождите {time}', { time: `${Math.floor(pause / 60)}:${String(pause % 60).padStart(2, '0')}` })
+          : error ? tr('Неверный PIN-код') : subtitle ?? ' '}
       </Text>
       <View style={styles.dots}>
         {Array.from({ length: PIN_LENGTH }, (_, i) => (

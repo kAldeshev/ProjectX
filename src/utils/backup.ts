@@ -123,12 +123,37 @@ export function parseBackup(text: string): BackupFile {
 export function restoreBackup(b: BackupFile) {
   const t = stamp();
   const restamp = (items: any[]) => items.map(i => ({ ...i, updatedAt: t }));
+  const kept = sharedPart();
   const dropMissing = (collection: SyncCollection, current: { id: string }[], next: { id: string }[]) => {
     const keep = new Set(next.map(i => i.id));
     addTombstones(collection, current.filter(i => !keep.has(i.id)).map(i => i.id));
   };
-  const d = b.data;
   const accountsState = useAccountsStore.getState();
+  // Shared accounts belong to other people too, so a backup never changes them: the ones on this
+  // device stay with their operations, and the backup's own copy of them (also one made before the
+  // account was shared) is left out. Otherwise the next sync would delete everyone's newer operations.
+  const keptSids = new Set(kept.accounts.map(a => a.shared!.id));
+  const skipped = new Set<string>([
+    ...kept.accounts.map(a => a.id),
+    ...b.data.accounts.filter(a => a.shared && keptSids.has(a.shared.id)).map(a => a.id),
+  ]);
+  const keptTxIds = new Set(kept.transactions.map(x => x.id));
+  const fromBackup = b.data.transactions.filter(x => !keptTxIds.has(x.id) && !skipped.has(x.accountId) && !(x.toAccountId && skipped.has(x.toAccountId)));
+  const plus = <T extends { id: string }>(list: T[], extra: T[]) => {
+    const have = new Set(list.map(i => i.id));
+    return [...list, ...extra.filter(i => !have.has(i.id))];
+  };
+  const d = {
+    ...b.data,
+    transactions: [...kept.transactions, ...fromBackup],
+    accounts: [...b.data.accounts.filter(a => !skipped.has(a.id)), ...kept.accounts],
+    accountGroups: b.data.accountGroups.length ? plus(b.data.accountGroups, kept.groups) : [],
+    categories: plus(b.data.categories, kept.categories),
+  };
+  // A shared account from the backup that this device doesn't have (a new phone): its operations keep
+  // their own dates of change, so what the others have changed or deleted since wins.
+  const backupShared = new Set<string>(b.data.accounts.filter(a => a.shared && !skipped.has(a.id)).map(a => a.id));
+  const keepsDate = (x: any) => keptTxIds.has(x.id) || backupShared.has(x.accountId) || (!!x.toAccountId && backupShared.has(x.toAccountId));
   dropMissing('transactions', useTransactionsStore.getState().transactions, d.transactions);
   dropMissing('accounts', accountsState.accounts, d.accounts);
   // Older backups had no groups: those keep the current ones, so none of them is deleted.
@@ -137,9 +162,9 @@ export function restoreBackup(b: BackupFile) {
   dropMissing('budgets', useBudgetsStore.getState().budgets, d.budgets);
 
   // Operations first: account balances are computed from them.
-  useTransactionsStore.getState().replaceFromSync(restamp(d.transactions));
+  useTransactionsStore.getState().replaceFromSync(d.transactions.map(x => (keepsDate(x) ? x : { ...x, updatedAt: t })));
   accountsState.replaceFromSync({
-    accounts: restamp(d.accounts.map(a => ({ ...a, balance: 0 }))),
+    accounts: d.accounts.map(a => ({ ...a, balance: 0, ...(a.shared ? {} : { updatedAt: t }) })),
     // Older backups had no groups: keep the current ones rather than leave accounts without any.
     ...(d.accountGroups.length ? { groups: restamp(d.accountGroups) } : {}),
   });
@@ -155,6 +180,23 @@ export function restoreBackup(b: BackupFile) {
   AsyncStorage.setItem('@category_memory_v1', JSON.stringify(d.categoryMemory ?? useCategoryMemoryStore.getState().memory)).catch(() => {});
 }
 
+/** The shared accounts on this device with everything their operations need. */
+function sharedPart() {
+  const { accounts: all, groups } = useAccountsStore.getState();
+  const accounts = all.filter(a => a.shared);
+  const ids = new Set(accounts.map(a => a.id));
+  const transactions = useTransactionsStore.getState().transactions
+    .filter(t => ids.has(t.accountId) || (!!t.toAccountId && ids.has(t.toAccountId)));
+  const own = useCategoriesStore.getState().customCategories;
+  const used = new Set(transactions.map(t => t.categoryId));
+  for (const c of own) if (used.has(c.id) && c.parentId) used.add(c.parentId);
+  return {
+    accounts, transactions,
+    categories: own.filter(c => used.has(c.id)),
+    groups: groups.filter(g => accounts.some(a => a.groupId === g.id)),
+  };
+}
+
 /**
  * Deletes every operation, account, budget, own category and day note («Очистить все данные»).
  * Shared accounts and their operations stay: they belong to other people too. Deletions are
@@ -162,20 +204,19 @@ export function restoreBackup(b: BackupFile) {
  */
 export function clearAllData() {
   const accountsState = useAccountsStore.getState();
-  const keepAccounts = accountsState.accounts.filter(a => a.shared);
+  const { accounts: keepAccounts, transactions: keepTxs, categories: keepCategories } = sharedPart();
   const kept = new Set(keepAccounts.map(a => a.id));
-  const touchesKept = (t: { accountId: string; toAccountId?: string }) => kept.has(t.accountId) || (!!t.toAccountId && kept.has(t.toAccountId));
-  const txs = useTransactionsStore.getState().transactions;
-  const keepTxs = txs.filter(touchesKept);
-  addTombstones('transactions', txs.filter(t => !touchesKept(t)).map(t => t.id));
+  const keptTxIds = new Set(keepTxs.map(t => t.id));
+  const keptCategoryIds = new Set(keepCategories.map(c => c.id));
+  addTombstones('transactions', useTransactionsStore.getState().transactions.filter(t => !keptTxIds.has(t.id)).map(t => t.id));
   addTombstones('accounts', accountsState.accounts.filter(a => !kept.has(a.id)).map(a => a.id));
   addTombstones('budgets', useBudgetsStore.getState().budgets.map(b => b.id));
-  addTombstones('categories', useCategoriesStore.getState().customCategories.map(c => c.id));
+  addTombstones('categories', useCategoriesStore.getState().customCategories.filter(c => !keptCategoryIds.has(c.id)).map(c => c.id));
   // Operations first: account balances are computed from them.
   useTransactionsStore.getState().replaceFromSync(keepTxs);
   accountsState.replaceFromSync({ accounts: keepAccounts });
   useBudgetsStore.getState().replaceFromSync([]);
-  useCategoriesStore.getState().replaceFromSync([]);
+  useCategoriesStore.getState().replaceFromSync(keepCategories);
   useNotesStore.getState().replaceFromSync({});
   useTransactionsStore.getState().clearLastAction();
 }

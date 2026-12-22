@@ -8,7 +8,13 @@ const SETTINGS_KEY = '@settings_v2';
 const SETTINGS_META_KEY = '@settings_meta_v1';
 
 // Each device keeps its own value for these.
-export const LOCAL_SETTINGS: (keyof AppSettings)[] = ['theme', 'uiScale', 'uiScaleSections', 'lockEnabled', 'biometricEnabled', 'reminder', 'backup', 'language', 'voiceLanguage'];
+// The AI key is a secret: it stays out of backup files, Google Drive and the sync with the computer,
+// and the provider and model go with it (a provider without its key is of no use elsewhere).
+export const LOCAL_SETTINGS: (keyof AppSettings)[] = [
+  'theme', 'uiScale', 'uiScaleSections', 'lockEnabled', 'biometricEnabled', 'reminder', 'backup', 'language', 'voiceLanguage',
+  'aiMode', 'aiStandardKey', 'aiProvider', 'aiApiKey', 'aiModel', 'aiBaseUrl',
+  'widgetAskPin', 'widgetStay', 'bankInputEnabled', 'bankApps', 'subscriptionReminders',
+];
 
 const DEFAULT_SETTINGS: AppSettings = {
   currency: 'KZT',

@@ -166,6 +166,7 @@ export function MoreScreen() {
             <Row icon="language" tint="#0A84FF" label={tr('Язык')} value={LANGUAGES.find(l => l.value === settings.language)?.label ?? 'Русский'} onPress={() => setLangPick('ui')} colors={colors} />
             {!isWeb && <Row icon="record-voice-over" tint="#FF9F0A" label={tr('Язык голосового ввода')} value={voiceLanguageName(voiceTag(settings), voiceTags)} onPress={() => setLangPick('voice')} colors={colors} />}
             {!desktop && <Row icon="edit-note" tint="#5E5CE6" label={tr('Способы заполнения операций')} onPress={() => navigation.navigate('InputMethods')} colors={colors} />}
+            {Platform.OS === 'android' && <Row icon="widgets" tint="#64D2FF" label={tr('Виджеты')} onPress={() => navigation.navigate('WidgetSettings')} colors={colors} />}
             <Row icon="event" tint="#FF453A" label={tr('Начало недели')} value={settings.startOfWeek === 1 ? tr('Понедельник') : tr('Воскресенье')} onPress={() => updateSettings({ startOfWeek: settings.startOfWeek === 1 ? 0 : 1 })} colors={colors} last={desktop} />
             {/* The desktop always offers undo (Ctrl+Z). */}
             {!desktop && <Row icon="undo" tint="#FF9F0A" label={tr('Отмена изменения и удаления')} toggle={!!settings.undoEnabled} onToggle={v => updateSettings({ undoEnabled: v })} colors={colors} last={isWeb} />}

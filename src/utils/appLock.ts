@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
+import * as Crypto from 'expo-crypto';
 import { create } from 'zustand';
 import { tr } from '../i18n';
 
@@ -10,6 +11,10 @@ import { tr } from '../i18n';
  */
 
 const PIN_KEY = '@app_pin_v1';
+const TRIES_KEY = '@app_pin_tries_v1';
+/** Wrong PINs in a row before a pause, and the pauses that follow (the last one repeats). */
+const FREE_TRIES = 5;
+const PAUSES_MS = [30_000, 60_000, 5 * 60_000, 15 * 60_000];
 export const PIN_LENGTH = 4;
 /** After this long in the background the app asks for the PIN again. */
 export const RELOCK_AFTER_MS = 60_000;
@@ -34,19 +39,42 @@ export async function hasPin(): Promise<boolean> {
 }
 
 export async function setPin(pin: string): Promise<void> {
-  const salt = Math.random().toString(36).slice(2, 10);
+  const salt = Array.from(Crypto.getRandomBytes(8), b => b.toString(16).padStart(2, '0')).join('');
   await AsyncStorage.setItem(PIN_KEY, JSON.stringify({ salt, hash: hash(pin, salt) }));
 }
 
 export async function clearPin(): Promise<void> {
-  await AsyncStorage.removeItem(PIN_KEY);
+  await AsyncStorage.multiRemove([PIN_KEY, TRIES_KEY]);
+}
+
+async function readTries(): Promise<{ n: number; at: number; until: number }> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(TRIES_KEY)) ?? '') as { n: number; at: number; until: number };
+  } catch {
+    return { n: 0, at: 0, until: 0 };
+  }
+}
+
+/** How long to wait before the next PIN after too many wrong ones, in ms (0: no wait). */
+export async function pinWaitMs(): Promise<number> {
+  const t = await readTries();
+  // The clock was set back: count the pause from now rather than wait for the old time.
+  return Math.min(Math.max(0, t.until - Date.now()), PAUSES_MS[PAUSES_MS.length - 1]);
 }
 
 export async function checkPin(pin: string): Promise<boolean> {
   const raw = await AsyncStorage.getItem(PIN_KEY);
   if (!raw) return false;
+  if (await pinWaitMs()) return false;
   const { salt, hash: stored } = JSON.parse(raw);
-  return hash(pin, salt) === stored;
+  if (hash(pin, salt) === stored) {
+    await AsyncStorage.removeItem(TRIES_KEY);
+    return true;
+  }
+  const n = (await readTries()).n + 1;
+  const pause = n < FREE_TRIES ? 0 : PAUSES_MS[Math.min(n - FREE_TRIES, PAUSES_MS.length - 1)];
+  await AsyncStorage.setItem(TRIES_KEY, JSON.stringify({ n, at: Date.now(), until: pause ? Date.now() + pause : 0 }));
+  return false;
 }
 
 /** Whether the phone has a fingerprint or face enrolled that can unlock the app. */

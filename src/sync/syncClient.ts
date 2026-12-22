@@ -13,6 +13,7 @@ import { useNotesStore } from '../store/useNotesStore';
 import { useSettingsStore, LOCAL_SETTINGS } from '../store/useSettingsStore';
 import { tr } from '../i18n';
 import { getTombstones, stamp, SyncCollection } from '../store/syncMeta';
+import { sealRequest } from './secure';
 
 const SYNC_KEY = '@sync_v1';
 const REQUEST_TIMEOUT_MS = 15000;
@@ -25,6 +26,8 @@ export interface PairInfo {
   hosts: string[];
   port: number;
   token: string;
+  /** 2: the key was read from the screen and messages are encrypted. Older pairs sent the key itself. */
+  v?: number;
 }
 
 interface Persisted {
@@ -262,16 +265,29 @@ async function runSync() {
       s = useSyncStore.getState();
     }
     const pair = s.pair!;
+    if (!isDesktopApp && pair.v !== 2) {
+      throw new SyncError(tr('Связь с компьютером теперь зашифрована. Обновите MoneyDaily на компьютере и отсканируйте QR-код заново.'));
+    }
     const url = await findServer(pair, s.activeUrl);
     const mark = stamp();
-    const res = await request(`${url}/api/sync`, {
+    const payload = { serverId: pair.serverId, since: s.since, changes: collectLocal(s.lastPush) };
+    // The window on the computer talks to its own server without leaving the computer.
+    const box = isDesktopApp ? null : await sealRequest(pair.token, payload);
+    const res = await request(`${url}${box ? '/api/sync2' : '/api/sync'}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${pair.token}` },
-      body: JSON.stringify({ serverId: pair.serverId, since: s.since, changes: collectLocal(s.lastPush) }),
+      headers: { 'Content-Type': 'application/json', ...(box ? {} : { Authorization: `Bearer ${pair.token}` }) },
+      body: JSON.stringify(box ? { d: box.sealed } : payload),
     }, REQUEST_TIMEOUT_MS);
+    if (res.status === 404) throw new SyncError(tr('Связь с компьютером теперь зашифрована. Обновите MoneyDaily на компьютере и отсканируйте QR-код заново.'));
     if (res.status === 401) throw new SyncError(tr('Ключ доступа изменился. Отсканируйте QR-код на компьютере заново.'));
     if (!res.ok) throw new SyncError(tr('Сервер ответил ошибкой {status}', { status: res.status }));
-    const body = await res.json();
+    let body = await res.json();
+    if (box) {
+      // An answer that does not open was not made by our computer.
+      try { body = await box.open(String(body.d)); } catch {
+        throw new SyncError(tr('Ответ компьютера не прошёл проверку. Отсканируйте QR-код заново.'));
+      }
+    }
     if (body.serverId !== pair.serverId) throw new SyncError(tr('Это другой компьютер. Отсканируйте QR-код заново.'));
     applyRemote(body.changes ?? {});
     // The server lost data it had acknowledged (its file was replaced): send everything again.
@@ -319,13 +335,18 @@ function requestSync() {
 
 // ---------- pairing ----------
 
+/** The QR code of a computer program from before encryption. */
+export function isOldPairCode(text: string): boolean {
+  try { return JSON.parse(text)?.t === 'mm-sync'; } catch { return false; }
+}
+
 export function parsePairCode(text: string): PairInfo | null {
   try {
     const o = JSON.parse(text);
-    if (o?.t !== 'mm-sync' || typeof o.k !== 'string' || typeof o.id !== 'string' || !Array.isArray(o.h) || !Number(o.p)) {
+    if (o?.t !== 'mm-sync2' || typeof o.k !== 'string' || typeof o.id !== 'string' || !Array.isArray(o.h) || !Number(o.p)) {
       return null;
     }
-    return { serverId: o.id, hosts: o.h.map(String), port: Number(o.p), token: o.k };
+    return { serverId: o.id, hosts: o.h.map(String), port: Number(o.p), token: o.k, v: 2 };
   } catch {
     return null;
   }

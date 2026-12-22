@@ -95,14 +95,17 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
 
 /** After a change in the app: redraw the widgets that show data or depend on settings. */
 let timer: ReturnType<typeof setTimeout> | null = null;
+/** Redraws the widgets that show data and waits for it. */
+export async function refreshWidgetsNow(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  if (timer) { clearTimeout(timer); timer = null; }
+  const { requestWidgetUpdate } = require('react-native-android-widget');
+  await Promise.all(['FreeMoney', 'QuickAdd'].map(widgetName =>
+    requestWidgetUpdate({ widgetName, renderWidget: (info: any) => renderWidgetByName(widgetName, info.width, info.height) }).catch(() => {})));
+}
+
 export function refreshWidgets() {
   if (Platform.OS !== 'android') return;
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => {
-    timer = null;
-    const { requestWidgetUpdate } = require('react-native-android-widget');
-    for (const widgetName of ['FreeMoney', 'QuickAdd']) {
-      requestWidgetUpdate({ widgetName, renderWidget: (info: any) => renderWidgetByName(widgetName, info.width, info.height) }).catch(() => {});
-    }
-  }, 1500);
+  timer = setTimeout(() => { refreshWidgetsNow(); }, 1500);
 }
