@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoneyDaily",
     "slug": "moneycontrol",
-    "version": "1.9.9",
+    "version": "1.9.10",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

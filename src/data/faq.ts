@@ -28,8 +28,8 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: ['Как добавлять операции из уведомлений банка?', 'How do I add operations from bank notifications?'],
-        a: ['Только на Android: Настройки → «Способы заполнения операций» → «Из уведомлений банка». Включите, откройте доступ к уведомлениям и выберите приложения банков. Уведомление об оплате или поступлении станет черновиком: на вкладке «Операции» появится строка, где его можно добавить, изменить или пропустить. Уведомления разбираются на телефоне и никуда не отправляются.',
-          'Android only: Settings → «Operation input methods» → «From bank notifications». Turn it on, open access to notifications and choose the bank apps. A notification about a payment or incoming money becomes a draft: a line appears on the «Operations» tab where you can add, edit or skip it. Notifications are processed on the phone and sent nowhere.'],
+        a: ['Только на Android: Настройки → «Способы заполнения операций» → «Из уведомлений банка». Включите, откройте доступ к уведомлениям и выберите приложения банков: установленные стоят первыми, остальные разложены по странам, искать можно по стране или названию. Уведомление об оплате или поступлении станет черновиком: на вкладке «Операции» появится строка, где его можно добавить, изменить или пропустить. Уведомления разбираются на телефоне и никуда не отправляются.',
+          'Android only: Settings → «Operation input methods» → «From bank notifications». Turn it on, open access to notifications and choose the bank apps: the installed ones come first, the others are grouped by country, and you can search by country or name. A notification about a payment or incoming money becomes a draft: a line appears on the «Operations» tab where you can add, edit or skip it. Notifications are processed on the phone and sent nowhere.'],
       },
       {
         q: ['Что такое избранное и автоповтор?', 'What are favorites and repeat?'],
@@ -83,8 +83,8 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: ['Как следить за подписками?', 'How do I track subscriptions?'],
-        a: ['Карточка «Подписки» появляется в «Аналитика» → «Расходы», когда приложение находит расходы, которые повторяются через равное время. Подтвердите их, и вы увидите сумму в месяц и в год, дату следующего списания и подорожание. Там же включается напоминание за день до списания.',
-          'The «Subscriptions» card appears in «Analytics» → «Expenses» when the app finds expenses that repeat at equal intervals. Confirm them to see the total per month and year, the next charge date and price rises. A reminder the day before a charge is turned on there too.'],
+        a: ['Карточка «Подписки» находится в «Аналитика» → «Расходы» за месяц. Приложение само предлагает расходы, которые повторяются через равное время. Подписку можно отметить и самим: откройте операцию, нажмите «Это подписка», выберите период и сохраните. Вы увидите сумму в месяц и в год, дату следующего списания и подорожание. Там же включается напоминание за день до списания.',
+          'The «Subscriptions» card is in «Analytics» → «Expenses» for a month. The app suggests expenses that repeat at equal intervals. You can also mark one yourself: open the operation, tap «This is a subscription», choose the period and save. You will see the total per month and year, the next charge date and price rises. A reminder the day before a charge is turned on there too.'],
       },
       {
         q: ['Где посмотреть аналитику?', 'Where is the analytics?'],
@@ -203,8 +203,8 @@ export const FAQ: FaqSection[] = [
       },
       {
         q: ['Как добавить виджет?', 'How do I add a widget?'],
-        a: ['Долгое нажатие на пустом месте главного экрана → «Виджеты» → найдите приложение. Есть быстрый ввод, отдельные кнопки для каждого способа и «Свободно до дохода». Размер виджета можно менять: долгое нажатие на виджет и потяните за края. В Настройки → «Виджеты» выбирается, спрашивать ли PIN-код перед вводом с виджета и оставаться ли в приложении после ввода.',
-          'Long-press an empty spot on the home screen → «Widgets» → find the app. There\'s quick input, separate buttons for each method and «Free until income». Widgets can be resized: long-press the widget and drag its edges. Settings → «Widgets» sets whether to ask for the PIN before input from a widget and whether to stay in the app after it.'],
+        a: ['Долгое нажатие на пустом месте главного экрана → «Виджеты» → найдите приложение. Есть быстрый ввод, отдельные кнопки для каждого способа и «Свободно до дохода». Размер виджета можно менять: долгое нажатие на виджет и потяните за края. В Настройки → «Виджеты» выбирается, спрашивать ли PIN-код перед вводом с виджета и оставаться ли в приложении после ввода (иначе оно сворачивается).',
+          'Long-press an empty spot on the home screen → «Widgets» → find the app. There\'s quick input, separate buttons for each method and «Free until income». Widgets can be resized: long-press the widget and drag its edges. Settings → «Widgets» sets whether to ask for the PIN before input from a widget and whether to stay in the app after it (otherwise it is minimized).'],
       },
       {
         q: ['Как настроить напоминания?', 'How do I set up reminders?'],

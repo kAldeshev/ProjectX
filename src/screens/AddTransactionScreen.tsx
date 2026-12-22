@@ -7,6 +7,8 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { padBottom } from '../utils/insets';
 import { trackAdd } from '../utils/usage';
+import { applySubscriptionReminders } from '../utils/reminders';
+import { markSubscription, PERIOD_TEXT, SUB_PERIODS, subscriptionKey, subscriptionOf, SubPeriod } from '../utils/subscriptions';
 import { useBankStore } from '../store/useBankStore';
 import { useSharedStore, operationAuthor } from '../sync/shared';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -62,7 +64,7 @@ const RECURRING_LABEL: Record<NonNullable<Transaction['recurring']>, string> = {
   none: 'Нет', daily: 'Каждый день', weekly: 'Каждую неделю', monthly: 'Каждый месяц', yearly: 'Каждый год',
 };
 
-type SheetType = 'account' | 'toAccount' | 'category' | 'numpad' | 'date' | 'recurring' | null;
+type SheetType = 'account' | 'toAccount' | 'category' | 'numpad' | 'date' | 'recurring' | 'subscription' | null;
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -222,6 +224,7 @@ function TransactionForm() {
 
   const [activeSheet, setActiveSheet] = useState<SheetType>(null);
   const [numpadValue, setNumpadValue] = useState(existingTx ? existingTx.amount.toString() : (prefill?.amount ? prefill.amount.toString() : ''));
+  const [subPeriod, setSubPeriod] = useState<SubPeriod | null>(() => (existingTx && subscriptionOf(existingTx, settings)?.period) || null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   // A new operation is starred when it is saved; an existing one at once, as before.
@@ -382,6 +385,13 @@ function TransactionForm() {
         note, detail, date: date.toISOString(), tags, recurring, photoUri, person: personField,
         ...(isAutoCopy ? {} : schedule),
       });
+      // The mark goes with the words of the note: after a change of the note it moves to the new ones.
+      const now: Transaction = { ...existingTx, type, amount: amtNum, categoryId, accountId, note };
+      const was = subscriptionOf(existingTx, settings)?.period ?? null;
+      if (type === 'expense' && (subPeriod !== was || (subPeriod && subscriptionKey(now) !== subscriptionKey(existingTx)))) {
+        markSubscription(subPeriod ? now : existingTx, subPeriod);
+        applySubscriptionReminders().catch(() => {});
+      }
     } else {
       addTransaction({
         type, amount: amtNum, categoryId, accountId, toAccountId: toAccountId || undefined, ...money,
@@ -659,6 +669,13 @@ function TransactionForm() {
           </Text>
         )}
 
+        {isEdit && type === 'expense' && !existingTx?.isRefund && (
+          <TouchableOpacity style={styles.fieldRow} onPress={() => openSheet('subscription')} accessibilityRole="button">
+            <Text style={[styles.fieldLabel, { flex: 1 }]}>{tr('Это подписка')}</Text>
+            <Text style={[styles.fieldValue, { color: subPeriod ? colors.primary : colors.textSecondary }]}>{subPeriod ? tr(PERIOD_TEXT[subPeriod]) : tr('Отметить')}</Text>
+          </TouchableOpacity>
+        )}
+
         <View style={styles.fieldRow}>
           <Text style={styles.fieldLabel}>{tr('Детали')}</Text>
           <TextInput
@@ -754,6 +771,24 @@ function TransactionForm() {
         ))}
         <Text style={[styles.autoHint, { marginBottom: spacing.lg }]}>
           {tr('Операция с автоповтором попадёт в избранное и будет записываться сама в следующие даты.')}
+        </Text>
+      </BottomSheet>
+
+      <BottomSheet visible={activeSheet === 'subscription'} onClose={closeSheet} title={tr('Это подписка')}>
+        {([null, ...SUB_PERIODS] as const).map(p => (
+          <TouchableOpacity
+            key={p ?? 'none'}
+            style={styles.recurringRow}
+            onPress={() => { haptic.selection(); setSubPeriod(p); closeSheet(); }}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: subPeriod === p }}
+          >
+            <Text style={[styles.recurringRowText, subPeriod === p && { color: colors.primary, fontWeight: '600' }]}>{p ? tr(PERIOD_TEXT[p]) : tr('Не подписка')}</Text>
+            {subPeriod === p && <MaterialIcons name="check" size={22} color={colors.primary} />}
+          </TouchableOpacity>
+        ))}
+        <Text style={[styles.autoHint, { marginBottom: spacing.lg }]}>
+          {tr('Все расходы с такой же заметкой будут считаться этой подпиской. Сами операции не создаются.')}
         </Text>
       </BottomSheet>
 

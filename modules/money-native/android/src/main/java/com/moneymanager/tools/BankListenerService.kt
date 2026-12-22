@@ -25,7 +25,11 @@ class BankListenerService : NotificationListenerService() {
   }
 
   private companion object {
-    const val UNIT = "₸|₽|₺|₾|€|£|¥|[$]|тг|тенге|теңге|руб|сом|KZT|RUB|USD|EUR|KGS|UZS|TRY|GEL|CNY|GBP|AED"
-    val MONEY = Regex("\\d[\\d\\s.,'\u00A0\u202F]*(?:$UNIT)|(?:$UNIT)\\s*\\d", RegexOption.IGNORE_CASE)
+    // Wider than the rules of src/utils/bankParser.ts: they make the choice, this only passes over the rest.
+    const val UNIT = "\\p{Sc}|\\p{L}\\p{Sc}|тг|тенге|теңге|руб|р(?!\\p{L})|сом|сум|сўм|смн|манат|грн|драм|դրամ|ლარი|som|so.m|manat|lei|" +
+      "元|人民币|人民幣|円|원|kr|S?Fr\\.|Br|TL|zł|Kč|Ft|euro|reais|pesos?|" +
+      "KZT|RUB|RUR|USD|EUR|GBP|TRY|GEL|KGS|UZS|UAH|BYN|AMD|AZN|MDL|TJS|TMT|CHF|CNY|RMB|KRW|JPY|BRL|CAD|AUD|ARS|COP|" +
+      "SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|INR|ILS|THB|VND|HKD|SGD|NZD|AED|EGP|IDR|MXN"
+    val MONEY = Regex("\\d[\\d\\s.,'’\u00A0\u202F]*(?:$UNIT)|(?:$UNIT)[\\s\u00A0\u202F+\\-−–]*\\d", RegexOption.IGNORE_CASE)
   }
 }

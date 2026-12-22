@@ -6,8 +6,10 @@ import { getCategoryById } from '../data/categories';
 import { toMain } from './currency';
 import { mandatoryCategoryIds } from './planning';
 import { txDate } from './txIndex';
+import { useSettingsStore } from '../store/useSettingsStore';
 
 export type SubPeriod = Subscription['period'];
+export const SUB_PERIODS: SubPeriod[] = ['weekly', 'monthly', 'quarterly', 'yearly'];
 
 /** Days between two charges for each period, and how many charges it takes to suggest it. */
 const PERIODS: { period: SubPeriod; min: number; max: number; charges: number }[] = [
@@ -38,6 +40,30 @@ const price = (t: Transaction, s: AppSettings) => (t.origAmount && t.origCurrenc
   : { amount: t.amount, currency: t.currency ?? s.currency });
 
 const next = (d: Date, p: SubPeriod) => (p === 'weekly' ? addDays(d, 7) : addMonths(d, p === 'monthly' ? 1 : p === 'quarterly' ? 3 : 12));
+
+/** The subscription this charge belongs to, if the user has one. */
+export function subscriptionOf(t: Transaction, s: AppSettings): Subscription | undefined {
+  const key = subscriptionKey(t);
+  return key ? s.subscriptions?.find(x => x.key === key) : undefined;
+}
+
+/** Marks the expense (and all alike) as a subscription, or takes the mark away. */
+export function markSubscription(t: Transaction, period: SubPeriod | null) {
+  const key = subscriptionKey(t);
+  if (!key) return;
+  const { settings, update } = useSettingsStore.getState();
+  const list = settings.subscriptions ?? [];
+  const old = list.find(x => x.key === key);
+  if (!period) {
+    if (old) update({ subscriptions: list.filter(x => x !== old), subscriptionsRejected: [...(settings.subscriptionsRejected ?? []).filter(k => k !== key), key] });
+    return;
+  }
+  const name = old?.name ?? (firstLine(t) || getCategoryById(t.categoryId)?.name || '—');
+  update({
+    subscriptions: old ? list.map(x => (x === old ? { ...old, period } : x)) : [...list, { key, name, period }],
+    subscriptionsRejected: (settings.subscriptionsRejected ?? []).filter(k => k !== key),
+  });
+}
 
 let cache: { list: Transaction[]; groups: Map<string, Transaction[]> } | null = null;
 /** Expenses by key, oldest first. */

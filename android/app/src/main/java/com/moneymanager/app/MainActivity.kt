@@ -1,5 +1,6 @@
 package com.moneymanager.app
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 
@@ -16,6 +17,11 @@ class MainActivity : ReactActivity() {
     // coloring the background, status bar, and navigation bar.
     // This is required for expo-splash-screen.
     setTheme(R.style.AppTheme);
+    // Reopened after the system had unloaded the app: the link of the widget it was once started
+    // from is old news and must not open the input again.
+    if (savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+      intent = Intent(Intent.ACTION_MAIN)
+    }
     super.onCreate(null)
   }
 

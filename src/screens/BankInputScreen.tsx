@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, TouchableOpacity, TextInput, StyleSheet, Modal, Linking, AppState } from 'react-native';
+import { View, ScrollView, FlatList, TouchableOpacity, TextInput, StyleSheet, Modal, Linking, AppState } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,12 +13,15 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { useAccountsStore } from '../store/useAccountsStore';
 import { applyBankApps, readBankNotifications, useBankStore } from '../store/useBankStore';
 import { bankNative } from '../utils/native';
+import { isBankApp } from '../data/bankApps';
+import { BANK_COUNTRIES, countryName, searchable } from '../data/banks';
 import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, radius, fontSize, type as T } from '../theme';
 import { BankApp, RootStackParamList } from '../types';
-import { tr } from '../i18n';
+import { getLang, tr } from '../i18n';
 
-const LOOKS_LIKE_BANK = /bank|банк|kaspi|halyk|homebank|jusan|forte|freedom|bcc|bereke|eurasian|altyn|otbasy|тинькофф|сбер|т-банк|втб|альфа|revolut|wise|paypal/i;
+type App = { pkg: string; label: string };
+type PickRow = { key: string } & ({ head: string; count?: number; open?: boolean; code?: string } | { app: App; missing?: boolean } | { none: string } | { all: true });
 
 /** «Из уведомлений банка»: the switch, the access to notifications, and the bank apps to listen to. */
 export function BankInputScreen() {
@@ -33,6 +36,9 @@ export function BankInputScreen() {
   const [picking, setPicking] = useState(false);
   const [apps, setApps] = useState<{ pkg: string; label: string }[]>([]);
   const [query, setQuery] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [allApps, setAllApps] = useState(false);
+  const [opened, setOpened] = useState<string[]>([]);
   const [accountFor, setAccountFor] = useState<BankApp | null>(null);
   const on = !!settings.bankInputEnabled;
   const chosen = settings.bankApps ?? [];
@@ -62,13 +68,41 @@ export function BankInputScreen() {
 
   const openPicker = async () => {
     setPicking(true);
+    setAllApps(false);
+    setOpened([]);
+    setQuery('');
     const list = await bankNative?.listApps().catch(() => []) ?? [];
-    setApps(list.sort((a, b) => Number(LOOKS_LIKE_BANK.test(b.label)) - Number(LOOKS_LIKE_BANK.test(a.label)) || a.label.localeCompare(b.label)));
+    setApps(list.sort((a, b) => a.label.localeCompare(b.label)));
+    setLoaded(true);
   };
   const flip = (a: { pkg: string; label: string }) => save({
     bankApps: chosen.some(b => b.pkg === a.pkg) ? chosen.filter(b => b.pkg !== a.pkg) : [...chosen, { pkg: a.pkg, label: a.label }],
   });
-  const shown = apps.filter(a => a.label.toLowerCase().includes(query.trim().toLowerCase()));
+
+  // The banks on this phone, then the catalogue by country. A country found by its name is shown whole.
+  const rows = useMemo<PickRow[]>(() => {
+    if (!picking) return [];
+    const q = searchable(query.trim());
+    const here = new Set(apps.map(a => a.pkg));
+    const lang = getLang();
+    const countries = BANK_COUNTRIES.map(c => ({ c, name: countryName(c, lang), hit: !q || c.names.some(n => searchable(n).startsWith(q)) }))
+      .sort((a, b) => Number(!!a.c.currency) - Number(!!b.c.currency) || a.name.localeCompare(b.name));
+    const inCountry = new Set(q ? countries.filter(x => x.hit).flatMap(x => x.c.apps.map(a => a.pkg)) : []);
+    // Banks only; the ones already chosen stay in the list whatever they are.
+    const mine = [...apps, ...chosen.filter(b => !here.has(b.pkg))]
+      .filter(a => (allApps || isBankApp(a) || chosen.some(b => b.pkg === a.pkg)) && (searchable(a.label).includes(q) || inCountry.has(a.pkg)));
+    const out: PickRow[] = [{ key: 'mine', head: tr('На вашем телефоне') }, ...mine.map(a => ({ key: a.pkg, app: a, missing: !here.has(a.pkg) }))];
+    if (loaded && !mine.length) out.push({ key: 'none', none: allApps || q ? tr('Ничего не найдено') : tr('Приложения банков не найдены') });
+    if (loaded && !allApps) out.push({ key: 'all', all: true });
+    for (const { c, name, hit } of countries) {
+      const list = hit ? c.apps : c.apps.filter(a => searchable(a.label).includes(q));
+      if (!list.length) continue;
+      const open = !!q || opened.includes(c.code);
+      out.push({ key: `c-${c.code}`, head: name, count: list.length, open, code: c.code });
+      if (open) out.push(...list.map(a => ({ key: `${c.code}-${a.pkg}`, app: a, missing: !here.has(a.pkg) })));
+    }
+    return out;
+  }, [picking, query, apps, chosen, allApps, loaded, opened]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
@@ -119,18 +153,34 @@ export function BankInputScreen() {
       <Modal visible={picking} animationType="slide" onRequestClose={() => setPicking(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
           <SettingsHeader title={tr('Приложения банков')} colors={colors} onBack={() => setPicking(false)} />
-          <TextInput style={styles.search} value={query} onChangeText={setQuery} placeholder={tr('Поиск')} placeholderTextColor={colors.textTertiary} autoCorrect={false} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: spacing.xxl }}>
-            {shown.map(a => {
-              const sel = chosen.some(b => b.pkg === a.pkg);
+          <TextInput style={styles.search} value={query} onChangeText={setQuery} placeholder={tr('Страна или название банка')} placeholderTextColor={colors.textTertiary} autoCorrect={false} />
+          <FlatList data={rows} keyExtractor={r => r.key} keyboardShouldPersistTaps="handled" initialNumToRender={20} contentContainerStyle={{ paddingBottom: spacing.xxl }}
+            renderItem={({ item: r }) => {
+              if ('all' in r) return (
+                <TouchableOpacity style={styles.showAll} onPress={() => setAllApps(true)} accessibilityRole="button">
+                  <Text style={styles.showAllText}>{tr('Нет вашего банка? Показать все приложения')}</Text>
+                </TouchableOpacity>
+              );
+              if ('none' in r) return <Text style={styles.none}>{r.none}</Text>;
+              if ('head' in r) return r.code && !query.trim() ? (
+                <TouchableOpacity style={styles.country} accessibilityRole="button" accessibilityState={{ expanded: r.open }}
+                  onPress={() => setOpened(o => (r.open ? o.filter(c => c !== r.code) : [...o, r.code!]))}>
+                  <Text style={styles.countryName} numberOfLines={1}>{r.head}</Text>
+                  <Text style={styles.count}>{r.count}</Text>
+                  <MaterialIcons name={r.open ? 'expand-less' : 'expand-more'} size={22} color={colors.textTertiary} />
+                </TouchableOpacity>
+              ) : <Text style={styles.section}>{r.head}</Text>;
+              const sel = chosen.some(b => b.pkg === r.app.pkg);
               return (
-                <TouchableOpacity key={a.pkg} style={styles.app} onPress={() => flip(a)} accessibilityRole="checkbox" accessibilityState={{ checked: sel }}>
-                  <Text style={styles.appLabel} numberOfLines={1}>{a.label}</Text>
+                <TouchableOpacity style={styles.app} onPress={() => flip(r.app)} accessibilityRole="checkbox" accessibilityState={{ checked: sel }}>
+                  <View style={{ flex: 1, paddingVertical: spacing.xs }}>
+                    <Text style={[styles.appLabel, { flex: 0 }]} numberOfLines={1}>{r.app.label}</Text>
+                    {r.missing && <Text style={styles.missing}>{tr('Не установлено')}</Text>}
+                  </View>
                   <MaterialIcons name={sel ? 'check-box' : 'check-box-outline-blank'} size={24} color={sel ? colors.primary : colors.textTertiary} />
                 </TouchableOpacity>
               );
-            })}
-          </ScrollView>
+            }} />
         </SafeAreaView>
       </Modal>
 
@@ -164,6 +214,14 @@ function makeStyles(colors: ColorPalette) {
     search: { marginHorizontal: spacing.md, marginBottom: spacing.sm, backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md, color: colors.text, fontSize: fontSize.md },
     app: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, minHeight: 50, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     appLabel: { ...T.body, color: colors.text, flex: 1 },
+    section: { ...T.footnote, color: colors.textSecondary, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
+    country: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, minHeight: 50, backgroundColor: colors.card, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    countryName: { ...T.headline, color: colors.text, flex: 1 },
+    count: { ...T.subhead, color: colors.textSecondary },
+    missing: { ...T.footnote, color: colors.textTertiary },
+    none: { ...T.subhead, color: colors.textSecondary, textAlign: 'center', padding: spacing.lg },
+    showAll: { alignItems: 'center', padding: spacing.lg },
+    showAllText: { ...T.subhead, color: colors.primary, textAlign: 'center' },
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: spacing.lg },
     sheet: { backgroundColor: colors.card, borderRadius: radius.lg, maxHeight: '75%', overflow: 'hidden' },
     sheetTitle: { ...T.headline, color: colors.text, padding: spacing.md, textAlign: 'center' },

@@ -3,16 +3,16 @@
 // Input from a widget is a short session of its own (Настройки → «Виджеты»):
 //   • «Спрашивать PIN-код перед вводом» on: the PIN, then the input. Off: the input at once, and
 //     while the app is locked nothing but that input is shown (see quickCover, used by LockScreen);
-//   • «Оставаться в приложении» on: the Операции tab after it. Off: the app closes.
+//   • «Оставаться в приложении» on: the Операции tab after it. Off: the app goes to the background.
 // The session ends when the input is closed, saved or not, whichever way of input it was.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import { StackActions } from '@react-navigation/native';
 import { create } from 'zustand';
 import { navigationRef } from '../components/Tour';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { hasPin, useLockState } from './appLock';
-import { canCloseApp, closeApp } from './native';
+import { canMinimize, minimizeApp } from './native';
 import { flushShared } from '../sync/shared';
 import { track } from './usage';
 
@@ -22,7 +22,7 @@ interface Session {
   ask: boolean;
   /** The input is on the screen (or was asked for). */
   opened: boolean;
-  /** The input is over and the app is closing. */
+  /** The input is over and the app is going to the background. */
   closing: boolean;
 }
 
@@ -135,7 +135,7 @@ function check() {
 }
 
 async function finish() {
-  if (useSettingsStore.getState().settings.widgetStay || !canCloseApp) {
+  if (useSettingsStore.getState().settings.widgetStay || !canMinimize) {
     navigationRef.dispatch(StackActions.popTo('Main', { screen: 'Transactions' }));
     useQuickAction.setState({ session: null });
     return;
@@ -146,9 +146,18 @@ async function finish() {
   flushShared();
   const { refreshWidgetsNow } = require('../widgets/widgetTaskHandler');
   await Promise.race([refreshWidgetsNow(), wait(600)]);
-  closeApp();
-  // If the system kept the app open after all, it goes back to its usual state (locked, if it was).
-  setTimeout(() => { if (useQuickAction.getState().session?.closing) useQuickAction.setState({ session: null }); }, 1500);
+  // Out of sight, the app goes back to its usual state (locked, if it was) and is ready to be opened
+  // from its icon. The timer is for the case the system kept it on the screen after all.
+  const done = () => {
+    sub.remove();
+    clearTimeout(late);
+    if (!useQuickAction.getState().session?.closing) return;
+    navigationRef.dispatch(StackActions.popTo('Main', { screen: 'Transactions' }));
+    useQuickAction.setState({ session: null });
+  };
+  const sub = AppState.addEventListener('change', s => { if (s === 'background') done(); });
+  const late = setTimeout(done, 1500);
+  minimizeApp();
 }
 
 /** Handles the link the app was opened with and those that arrive while it runs. */

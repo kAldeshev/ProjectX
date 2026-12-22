@@ -143,6 +143,7 @@ export function SubscriptionsScreen() {
             <Text style={styles.emptyText}>{tr('Приложение предложит сюда расходы, которые повторяются через равное время: например, три месяца подряд с одинаковой заметкой.')}</Text>
           </View>
         )}
+        <Text style={styles.how}>{tr('Чтобы добавить подписку самим, откройте операцию, нажмите «Это подписка», выберите период и сохраните.')}</Text>
 
         {(states.length > 0 && Platform.OS !== 'web') || rejected.length > 0 ? (
           <Group colors={colors}>
@@ -178,6 +179,7 @@ function makeStyles(colors: ColorPalette) {
     yesText: { color: colors.white, fontWeight: '700', fontSize: fontSize.sm },
     no: { backgroundColor: colors.cardAlt, borderRadius: radius.round, paddingHorizontal: spacing.md, paddingVertical: 8 },
     noText: { color: colors.textSecondary, fontWeight: '600', fontSize: fontSize.sm },
+    how: { ...T.footnote, color: colors.textSecondary, marginHorizontal: spacing.lg + 4, marginVertical: spacing.md },
     empty: { alignItems: 'center', padding: spacing.xl, gap: spacing.sm, marginTop: spacing.xl },
     emptyTitle: { ...T.headline, color: colors.text },
     emptyText: { ...T.subhead, color: colors.textSecondary, textAlign: 'center' },

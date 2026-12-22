@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { Transaction } from '../types';
 import { bankNative, BankNotification } from '../utils/native';
+import { bankCurrency } from '../data/banks';
 import { parseBankNotification } from '../utils/bankParser';
 import { convert, hasRate } from '../utils/currency';
 import { findCategoryInText } from '../utils/voiceParser';
@@ -57,11 +58,13 @@ export const useBankStore = create<BankState>((set, get) => {
 });
 
 function draftFrom(n: BankNotification): BankDraft | null {
-  const p = parseBankNotification(n.title, n.text);
-  if (!p) return null;
   const { settings } = useSettingsStore.getState();
   const { accounts } = useAccountsStore.getState();
   const app = settings.bankApps?.find(b => b.pkg === n.pkg);
+  // «$», «kr» and «¥» mean the money of the bank's country, else of the account it writes to.
+  const home = bankCurrency(n.pkg) ?? accounts.find(a => a.id === app?.accountId)?.currency ?? settings.currency;
+  const p = parseBankNotification(n.title, n.text, home);
+  if (!p) return null;
   const byCard = p.card ? accounts.find(a => a.name.includes(p.card!)) : undefined;
   const chosen = accounts.find(a => a.id === app?.accountId);
   const accountId = (byCard ?? chosen ?? accounts.find(a => a.isDefault) ?? accounts[0])?.id ?? '';

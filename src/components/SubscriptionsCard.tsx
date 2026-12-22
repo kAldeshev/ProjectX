@@ -12,7 +12,7 @@ import { useColors, ColorPalette } from '../theme/ThemeContext';
 import { spacing, radius, type as T } from '../theme';
 import { tr, localeTag } from '../i18n';
 
-/** Subscriptions at a glance in «Аналитика»; hidden while there is nothing to show. */
+/** Subscriptions at a glance in «Аналитика». */
 export function SubscriptionsCard({ transactions, settings }: { transactions: Transaction[]; settings: AppSettings }) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -20,7 +20,6 @@ export function SubscriptionsCard({ transactions, settings }: { transactions: Tr
   const cats = useCategoriesStore(s => s.customCategories);
   const states = useMemo(() => subscriptionStates(transactions, settings), [transactions, settings]);
   const suggested = useMemo(() => subscriptionCandidates(transactions, settings).length, [transactions, settings, cats]);
-  if (!states.length && !suggested) return null;
   const totals = subscriptionTotals(states);
   const near = states.find(s => !s.stopped);
   return (
@@ -35,6 +34,7 @@ export function SubscriptionsCard({ transactions, settings }: { transactions: Tr
       {near?.next && (
         <Text style={styles.sub}>{tr('Ближайшее списание: {name}, {date}', { name: near.name, date: near.next.toLocaleDateString(localeTag(), { day: 'numeric', month: 'long' }) })}</Text>
       )}
+      {!states.length && !suggested && <Text style={styles.sub}>{tr('Пока не найдены. Нажмите, чтобы узнать, как их добавить.')}</Text>}
       {suggested > 0 && <Text style={[styles.sub, { color: colors.primary }]}>{tr('Похоже на подписку: {count}. Проверьте', { count: suggested })}</Text>}
     </TouchableOpacity>
   );

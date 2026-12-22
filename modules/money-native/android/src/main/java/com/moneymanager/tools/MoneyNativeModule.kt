@@ -10,7 +10,7 @@ import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/** What the app needs from Android and no library gives: closing for good, and bank notifications. */
+/** What the app needs from Android and no library gives: going to the background, and bank notifications. */
 class MoneyNativeModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -18,8 +18,8 @@ class MoneyNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("MoneyNative")
 
-    AsyncFunction("closeApp") {
-      appContext.currentActivity?.finishAndRemoveTask()
+    AsyncFunction("minimizeApp") {
+      appContext.currentActivity?.moveTaskToBack(true)
       Unit
     }.runOnQueue(Queues.MAIN)
 

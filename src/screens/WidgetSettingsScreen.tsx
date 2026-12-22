@@ -22,7 +22,7 @@ export function WidgetSettingsScreen() {
           title={tr('Ввод с виджета')}
           footer={(settings.widgetStay
             ? tr('После ввода открывается раздел «Операции».')
-            : tr('После ввода приложение закрывается.'))
+            : tr('После ввода приложение сворачивается.'))
             + (settings.lockEnabled && !settings.widgetAskPin
               ? ' ' + tr('Без PIN-кода открывается только сам ввод: чтобы перейти к остальным данным, PIN-код понадобится.') : '')}
           colors={colors}

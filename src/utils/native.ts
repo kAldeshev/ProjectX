@@ -5,7 +5,7 @@ import { requireOptionalNativeModule } from 'expo';
 export interface BankNotification { id: string; pkg: string; title: string; text: string; time: number }
 
 interface MoneyNative {
-  closeApp(): Promise<void>;
+  minimizeApp(): Promise<void>;
   isBankAccessGranted(): boolean;
   openBankAccessSettings(): Promise<void>;
   setBankApps(packages: string[]): void;
@@ -16,9 +16,9 @@ interface MoneyNative {
 
 const native = requireOptionalNativeModule<MoneyNative>('MoneyNative');
 
-export const canCloseApp = !!native;
-/** Closes the app for good: its window goes from the list of recent apps too. */
-export const closeApp = () => { native?.closeApp().catch(() => {}); };
+export const canMinimize = !!native;
+/** Sends the app to the background, back to where the user came from. */
+export const minimizeApp = () => { native?.minimizeApp().catch(() => {}); };
 
 export const bankSupported = !!native;
 export const bankNative = native;
