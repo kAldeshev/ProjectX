@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { stamp } from './syncMeta';
+import { loadGuarded, writeGuarded } from './safeStorage';
 
-const NOTES_KEY = '@notes_v1';
+export const NOTES_KEY = '@notes_v1';
 const LEGACY_NOTE_KEY = /^note_(\d{4}-\d{2})$/;
 
 export interface MonthNote {
@@ -13,7 +14,7 @@ export interface MonthNote {
 // Keyed by month, 'yyyy-MM'. A cleared note is kept with empty text so the clear syncs too.
 type Notes = Record<string, MonthNote>;
 
-const persist = (notes: Notes) => AsyncStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+const persist = (notes: Notes) => writeGuarded(NOTES_KEY, JSON.stringify(notes));
 
 interface NotesState {
   notes: Notes;
@@ -26,7 +27,7 @@ export const useNotesStore = create<NotesState>((set) => ({
   notes: {},
 
   load: async () => {
-    try {
+    await loadGuarded(NOTES_KEY, async () => {
       const raw = await AsyncStorage.getItem(NOTES_KEY);
       if (raw) {
         set({ notes: JSON.parse(raw) });
@@ -39,10 +40,12 @@ export const useNotesStore = create<NotesState>((set) => ({
         const month = key.match(LEGACY_NOTE_KEY)![1];
         if (text) notes[month] = { text, updatedAt: 1 };
       }
-      await persist(notes);
-      await AsyncStorage.multiRemove(legacyKeys);
       set({ notes });
-    } catch {}
+      return async () => {
+        await persist(notes);
+        await AsyncStorage.multiRemove(legacyKeys);
+      };
+    });
   },
 
   setNote: (month, text) => set(s => {

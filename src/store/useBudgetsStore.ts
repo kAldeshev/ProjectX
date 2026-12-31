@@ -3,10 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Budget, BudgetPeriod } from '../types';
 import { startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from '../utils/dateUtils';
 import { stamp, stampMissing, addTombstones } from './syncMeta';
+import { loadGuarded, writeGuarded } from './safeStorage';
 
-const BUDGETS_KEY = '@budgets_v2';
+export const BUDGETS_KEY = '@budgets_v2';
 
-const persist = (budgets: Budget[]) => AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(budgets));
+const persist = (budgets: Budget[]) => writeGuarded(BUDGETS_KEY, JSON.stringify(budgets));
 
 interface BudgetsState {
   budgets: Budget[];
@@ -22,7 +23,7 @@ export const useBudgetsStore = create<BudgetsState>((set, get) => ({
   budgets: [],
 
   load: async () => {
-    try {
+    await loadGuarded(BUDGETS_KEY, async () => {
       const raw = await AsyncStorage.getItem(BUDGETS_KEY);
       if (!raw) return;
       const { items, changed } = stampMissing<Budget>(JSON.parse(raw));
@@ -33,9 +34,9 @@ export const useBudgetsStore = create<BudgetsState>((set, get) => ({
         migrated = true;
         return { ...b, period: 'monthly' as const, limit: Math.round((b.limit * 52) / 12), updatedAt: stamp() };
       });
-      if (changed || migrated) persist(budgets);
       set({ budgets });
-    } catch {}
+      if (changed || migrated) return () => persist(budgets);
+    });
   },
 
   add: (data) => {

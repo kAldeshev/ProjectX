@@ -105,6 +105,11 @@ export interface Transaction {
   origCurrency?: string;
   /** On a shared account: who added the operation (Firebase uid; see src/sync/shared.ts). */
   authorUid?: string;
+  /**
+   * When it reached this phone from a shared account or a backup, if later than updatedAt:
+   * the sync with the computer sends it by this time. Stays on this device.
+   */
+  receivedAt?: number;
   updatedAt?: number;
 }
 

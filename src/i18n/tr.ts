@@ -1527,4 +1527,9 @@ export const TR: Record<string, string> = {
   "На вашем телефоне": "Telefonunuzda",
   "Страна или название банка": "Ülke veya banka adı",
   "Не установлено": "Yüklü değil",
+  "Не удалось прочитать данные": "Veriler okunamadı",
+  "Записи на устройстве не изменены. Попробуйте ещё раз. Если не поможет, восстановите данные из резервной копии.": "Cihazdaki kayıtlar değiştirilmedi. Tekrar deneyin. İşe yaramazsa verileri bir yedekten geri yükleyin.",
+  "Продолжить без копии": "Yedeksiz devam et",
+  "Продолжить без копии?": "Yedeksiz devam edilsin mi?",
+  "Данные, которые не прочитались, на этом устройстве пропадут. С компьютера и из совместных счетов они загрузятся снова, если связь настроена.": "Okunamayan veriler bu cihazdan silinecek. Bağlantı kuruluysa bilgisayardan ve ortak hesaplardan yeniden yüklenir.",
 };

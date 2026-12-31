@@ -7,6 +7,7 @@ import { useAccountsStore } from '../store/useAccountsStore';
 import { useBudgetsStore } from '../store/useBudgetsStore';
 import { useCategoriesStore } from '../store/useCategoriesStore';
 import { loadTombstones } from '../store/syncMeta';
+import { useStorageHealth } from '../store/safeStorage';
 import { monthOverview } from '../utils/planning';
 import { migrateBudgets } from '../utils/budgetMigration';
 import { formatAmount } from '../utils/formatters';
@@ -30,6 +31,8 @@ async function ensureLoaded() {
     useBudgetsStore.getState().load(),
     useCategoriesStore.getState().load(),
   ]);
+  // Something could not be read: nothing is migrated, and the next drawing tries again.
+  if (useStorageHealth.getState().failed.length) return;
   useAccountsStore.getState().finishLoad();
   migrateBudgets();
   loaded = true;

@@ -56,7 +56,7 @@ service cloud.firestore {
         || (myEmail() in resource.data.invites
           && changes().hasOnly(['members', 'invites', 'people'])
           && request.resource.data.members.toSet() == resource.data.members.toSet().union([request.auth.uid].toSet())
-          && !(myEmail() in request.resource.data.invites)
+          && request.resource.data.invites.toSet() == resource.data.invites.toSet().difference([myEmail()].toSet())
           && request.resource.data.people.diff(resource.data.people).affectedKeys().hasOnly([request.auth.uid]))
         // An invited person declines.
         || (myEmail() in resource.data.invites

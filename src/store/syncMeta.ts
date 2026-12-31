@@ -1,27 +1,28 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadGuarded, writeGuarded } from './safeStorage';
 
 export type SyncCollection = 'transactions' | 'accounts' | 'accountGroups' | 'categories' | 'budgets';
 
-const TOMBSTONES_KEY = '@tombstones_v1';
+export const TOMBSTONES_KEY = '@tombstones_v1';
 
 let tombstones: Partial<Record<SyncCollection, Record<string, number>>> = {};
 
 export const stamp = () => Date.now();
 
 export async function loadTombstones() {
-  try {
+  await loadGuarded(TOMBSTONES_KEY, async () => {
     const raw = await AsyncStorage.getItem(TOMBSTONES_KEY);
     if (raw) tombstones = JSON.parse(raw);
-  } catch {}
+  });
 }
 
-export function addTombstones(collection: SyncCollection, ids: string[]) {
+/** Marks records deleted. `t`: when, for a deletion made on another device. */
+export function addTombstones(collection: SyncCollection, ids: string[], t = stamp()) {
   if (ids.length === 0) return;
-  const t = stamp();
   const bucket = { ...(tombstones[collection] ?? {}) };
   for (const id of ids) bucket[id] = t;
   tombstones = { ...tombstones, [collection]: bucket };
-  AsyncStorage.setItem(TOMBSTONES_KEY, JSON.stringify(tombstones));
+  writeGuarded(TOMBSTONES_KEY, JSON.stringify(tombstones));
 }
 
 export function getTombstones() {

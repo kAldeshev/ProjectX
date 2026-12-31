@@ -162,7 +162,7 @@ export function restoreBackup(b: BackupFile) {
   dropMissing('budgets', useBudgetsStore.getState().budgets, d.budgets);
 
   // Operations first: account balances are computed from them.
-  useTransactionsStore.getState().replaceFromSync(d.transactions.map(x => (keepsDate(x) ? x : { ...x, updatedAt: t })));
+  useTransactionsStore.getState().replaceFromSync(d.transactions.map(x => (keepsDate(x) ? { ...x, receivedAt: t } : { ...x, updatedAt: t })));
   accountsState.replaceFromSync({
     accounts: d.accounts.map(a => ({ ...a, balance: 0, ...(a.shared ? {} : { updatedAt: t }) })),
     // Older backups had no groups: keep the current ones rather than leave accounts without any.

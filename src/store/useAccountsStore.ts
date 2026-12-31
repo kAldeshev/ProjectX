@@ -3,10 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Account, AccountGroup, Transaction } from '../types';
 import { useTransactionsStore } from './useTransactionsStore';
 import { stamp, stampMissing, addTombstones } from './syncMeta';
+import { loadGuarded, writeGuarded } from './safeStorage';
 import { rawSignedAmount } from '../utils/amounts';
 import { toMain } from '../utils/currency';
 
-const ACCOUNTS_KEY = '@accounts_v2';
+export const ACCOUNTS_KEY = '@accounts_v2';
 const GROUPS_KEY = '@account_groups';
 
 const DEFAULT_GROUPS: AccountGroup[] = [
@@ -81,9 +82,9 @@ function withBalances(accounts: Account[]): Account[] {
 }
 
 const persistAccounts = (accounts: Account[]) =>
-  AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  writeGuarded(ACCOUNTS_KEY, JSON.stringify(accounts));
 const persistGroups = (groups: AccountGroup[]) =>
-  AsyncStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
+  writeGuarded(GROUPS_KEY, JSON.stringify(groups), ACCOUNTS_KEY);
 
 /**
  * Every account must sit in an existing group, or the Счета screen cannot show it. A group that is
@@ -129,22 +130,20 @@ export const useAccountsStore = create<AccountsState>((set, get) => ({
   groups: DEFAULT_GROUPS,
 
   load: async () => {
-    try {
+    await loadGuarded(ACCOUNTS_KEY, async () => {
       const [rawAccounts, rawGroups] = await Promise.all([
         AsyncStorage.getItem(ACCOUNTS_KEY),
         AsyncStorage.getItem(GROUPS_KEY),
       ]);
-      if (rawAccounts) {
-        const { items, changed } = stampMissing<Account>(JSON.parse(rawAccounts));
-        if (changed) persistAccounts(items);
-        set({ accounts: items });
-      }
-      if (rawGroups) {
-        const { items, changed } = stampMissing<AccountGroup>(JSON.parse(rawGroups));
-        if (changed) persistGroups(items);
-        set({ groups: items });
-      }
-    } catch {}
+      const accounts = rawAccounts ? stampMissing<Account>(JSON.parse(rawAccounts)) : null;
+      const groups = rawGroups ? stampMissing<AccountGroup>(JSON.parse(rawGroups)) : null;
+      if (accounts) set({ accounts: accounts.items });
+      if (groups) set({ groups: groups.items });
+      return () => {
+        if (accounts?.changed) persistAccounts(accounts.items);
+        if (groups?.changed) persistGroups(groups.items);
+      };
+    });
   },
 
   // Runs once both accounts and transactions are loaded. Converts the old stored running balance

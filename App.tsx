@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -15,6 +15,8 @@ import { ThemeProvider } from './src/theme/ThemeContext';
 import { AlertHost } from './src/components/AppAlert';
 import { startSync } from './src/sync/syncClient';
 import { startShared } from './src/sync/shared';
+import { StorageRecovery } from './src/components/StorageRecovery';
+import { useStorageHealth } from './src/store/safeStorage';
 import { LockScreen, lockOnStart } from './src/components/LockScreen';
 import { UndoBar } from './src/components/UndoBar';
 import { applyReminders, applySubscriptionReminders } from './src/utils/reminders';
@@ -43,17 +45,28 @@ export default function App() {
   const loadCategories = useCategoriesStore(s => s.load);
   const loadNotes = useNotesStore(s => s.load);
   const language = useSettingsStore(s => s.settings.language);
+  /** Saved data could not be read: the recovery screen instead of the app, and nothing is written. */
+  const [unread, setUnread] = useState(false);
+  const steps = useRef({ load: async () => {}, open: async () => {} });
 
   useEffect(() => {
     // First, so that input opened from a widget is known before the lock screen shows.
     const quick = startQuickActions();
-    Promise.all([
-      quick.first, loadTombstones(), loadAccounts(), loadTransactions(), loadBudgets(),
-      loadSettings(), loadCategories(), loadNotes(), useCategoryMemoryStore.getState().load(),
-    ]).then(async () => {
+    let opened = false;
+    const load = async () => {
+      await Promise.all([
+        quick.first, loadTombstones(), loadAccounts(), loadTransactions(), loadBudgets(),
+        loadSettings(), loadCategories(), loadNotes(), useCategoryMemoryStore.getState().load(),
+      ]);
+      if (useStorageHealth.getState().failed.length) setUnread(true);
+      else await open();
+    };
+    const open = async () => {
+      opened = true;
       useAccountsStore.getState().finishLoad();
       migrateBudgets();
       await lockOnStart();
+      setUnread(false);
       quickReady();
       runAutoOperations();
       runAutoBackup();
@@ -80,9 +93,11 @@ export default function App() {
       if (settings.subscriptionReminders) applySubscriptionReminders().catch(() => {});
       startBankInput();
       startSync();
-    });
+    };
+    steps.current = { load, open };
+    load();
     // Auto-operations due while the app sat in the background are recorded when it comes back.
-    const sub = AppState.addEventListener('change', s => { if (s === 'active') { runAutoOperations(); runAutoBackup(); checkForUpdate(); flushUsage(); } });
+    const sub = AppState.addEventListener('change', s => { if (s === 'active' && opened) { runAutoOperations(); runAutoBackup(); checkForUpdate(); flushUsage(); } });
     return () => { sub.remove(); quick.stop(); };
   }, []);
 
@@ -93,7 +108,9 @@ export default function App() {
         <ThemeProvider>
           <AppScale>
           {/* Changing the language redraws every screen with the new texts. */}
-          <AppNavigator key={language} />
+          {unread
+            ? <StorageRecovery onRetry={() => steps.current.load()} onRecovered={() => steps.current.open()} />
+            : <AppNavigator key={language} />}
           <UpdateBanner />
           <WhatsNewModal />
           <UsageConsentModal />

@@ -1527,4 +1527,9 @@ export const DE: Record<string, string> = {
   "На вашем телефоне": "Auf deinem Telefon",
   "Страна или название банка": "Land oder Name der Bank",
   "Не установлено": "Nicht installiert",
+  "Не удалось прочитать данные": "Daten konnten nicht gelesen werden",
+  "Записи на устройстве не изменены. Попробуйте ещё раз. Если не поможет, восстановите данные из резервной копии.": "Die Einträge auf dem Gerät wurden nicht verändert. Versuche es noch einmal. Wenn das nicht hilft, stelle die Daten aus einer Sicherung wieder her.",
+  "Продолжить без копии": "Ohne Sicherung fortfahren",
+  "Продолжить без копии?": "Ohne Sicherung fortfahren?",
+  "Данные, которые не прочитались, на этом устройстве пропадут. С компьютера и из совместных счетов они загрузятся снова, если связь настроена.": "Die nicht lesbaren Daten gehen auf diesem Gerät verloren. Vom Computer und aus gemeinsamen Konten werden sie erneut geladen, wenn die Verbindung eingerichtet ist.",
 };

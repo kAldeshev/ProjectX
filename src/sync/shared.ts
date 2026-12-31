@@ -277,7 +277,7 @@ function toLocalId(id: string | undefined, uid: string) {
 }
 
 /** Personal parts of an operation that are not shared: photos, favorites and the repeat schedule. */
-const PERSONAL = ['photoUri', 'isFavorite', 'recurring', 'recurringNext'] as const;
+const PERSONAL = ['photoUri', 'isFavorite', 'recurring', 'recurringNext', 'receivedAt'] as const;
 
 function catInfo(id: string): Category | undefined {
   const c = getCategoryById(id);
@@ -515,7 +515,7 @@ async function pull(docs: SharedDoc[], user: User) {
       accountId: toLocalId(op.accountId, user.uid) ?? '', toAccountId: toLocalId(op.toAccountId ?? undefined, user.uid),
       note: op.note ?? '', detail: op.detail ?? '', date: op.date, tags: op.tags ?? [], createdAt: op.createdAt ?? new Date().toISOString(),
       isRefund: op.isRefund ?? undefined, refundOf: op.refundOf ?? undefined, person: op.person ?? undefined,
-      autoFrom: op.autoFrom ?? undefined, authorUid: author ?? undefined, updatedAt: u,
+      autoFrom: op.autoFrom ?? undefined, authorUid: author ?? undefined, updatedAt: u, receivedAt: Date.now(),
       accountName: op.accountName ?? undefined, toAccountName: op.toAccountName ?? undefined,
       ...moneyFields(op, docById.get(sid)!),
     };
@@ -759,7 +759,9 @@ export async function startShared() {
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) P = { pushed: {}, cursor: {}, ...JSON.parse(raw) };
-  } catch {}
+  } catch {
+    return; // not read: starting from nothing would overwrite the sign-in
+  }
   // Once: fetch all operations again to learn who added the ones received earlier.
   if (!P.authorsV) { P.cursor = {}; P.authorsV = 1; save(); }
   // Once more for the currency and the delivered amount, which earlier versions dropped.

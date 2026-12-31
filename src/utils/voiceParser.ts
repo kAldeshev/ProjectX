@@ -31,6 +31,7 @@ const NUM_WORDS: Record<string, number> = {
   'девяносто': 90, 'сто': 100, 'двести': 200, 'триста': 300, 'четыреста': 400,
   'пятьсот': 500, 'шестьсот': 600, 'семьсот': 700, 'восемьсот': 800,
   'девятьсот': 900, 'тысяча': 1000, 'тысячи': 1000, 'тысяч': 1000,
+  'полтора': 1.5, 'полторы': 1.5, 'полтысячи': 500, 'полмиллиона': 500000,
   'миллион': 1000000, 'миллиона': 1000000, 'миллионов': 1000000,
 };
 
@@ -42,14 +43,17 @@ const B = `(?:^|[^${L}])`;
 // Thousand and million words of the app's languages and what they multiply by.
 const MULTIPLIER: Record<string, number> = {
   millionen: 1e6, millones: 1e6, milioni: 1e6, milione: 1e6, million: 1e6, 'millón': 1e6, milyon: 1e6, 'млн': 1e6, mln: 1e6, 'м': 1e6,
+  'миллионов': 1e6, 'миллиона': 1e6, 'миллион': 1e6,
   'тысяча': 1e3, 'тысячи': 1e3, 'тысяч': 1e3, 'тыс': 1e3, thousand: 1e3, tausend: 1e3, mila: 1e3, mil: 1e3, bin: 1e3, 'мың': 1e3,
   '千': 1e3, k: 1e3, 'к': 1e3, '万': 1e4,
 };
-const AMOUNT = new RegExp(`(\\d[\\d\\s,.]*)(?:(${Object.keys(MULTIPLIER).sort((x, y) => y.length - x.length).join('|')})(?![${L}]))?`, 'i');
+const AMOUNT = new RegExp(`(\\d{1,3}(?:\\s\\d{3})+(?!\\d)(?:[.,]\\d{1,2}(?!\\d))?|\\d+(?:[.,]\\d+)*)\\s*(?:(${Object.keys(MULTIPLIER).sort((x, y) => y.length - x.length).join('|')})(?![${L}]))?`, 'gi');
+// «2 штуки», «5 м», «1,5 кг»: how much of something, not what it cost.
+const QUANTITY = new RegExp(`^\\s*(?:шт|штук[а-я]*|кг|кило|килограмм[а-я]*|гр?|грамм[а-я]*|л|литр[а-я]*|мл|[скм]?м2?|метр[а-я]*|сантиметр[а-я]*|километр[а-я]*|пар[аыу]?|раза?|пач[а-я]*|бутыл[а-я]*|упаков[а-я]*|порци[а-я]*|чаш[а-я]*|стакан[а-я]*|билет[а-я]*|человек[а-я]*|час[а-я]*|минут[а-я]*|pcs|pieces?|kg|ml|hours?)(?![${L}])`, 'i');
 const IS_WORD = new RegExp(`^[${L}]+$`);
 const HAS_LETTER = new RegExp(`[${L}]`);
 // Short words that would start too many others («card» → «cardio», «kart» → «Kartoffeln»): whole words only.
-const WHOLE_WORD_ONLY = new Set(['card', 'kart']);
+const WHOLE_WORD_ONLY = new Set(['card', 'kart', 'метро']);
 const phrases = new Map<string, RegExp>();
 
 /** Where the text has the keyword: as a word or, for longer ones, the start of a word (an ending added);
@@ -71,19 +75,47 @@ function keywordAt(lower: string, kw: string): number {
 }
 const hasKeyword = (lower: string, kw: string) => keywordAt(lower, kw) >= 0;
 
+/** «12,50» and «12.50» are 12.5; «1,500», «1.500» and «1 500» are 1500: one separator before exactly three digits marks thousands. */
+function parseNumber(raw: string): number {
+  const s = raw.replace(/\s/g, '');
+  const last = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+  if (last < 0) return parseFloat(s);
+  const digits = (x: string) => x.replace(/[.,]/g, '');
+  const both = s.includes('.') && s.includes(',');
+  const repeated = !both && s.split(s[last]).length > 2;
+  const thousands = repeated || (!both && s.length - last - 1 === 3 && !s.startsWith('0'));
+  return thousands ? parseFloat(digits(s)) : parseFloat(`${digits(s.slice(0, last))}.${s.slice(last + 1)}`);
+}
+
 /** The amount and where it stands in the text (for the currency said next to it). */
 function findAmount(text: string): { value: number; start: number; end: number } | null {
   // A suffix only counts when no letter follows it, so "500 кофе" is not 500 000.
   // «20k», «20 тыс», «20 bin», «20 mil», «2万»: thousands and millions in the app's languages.
-  const numMatch = AMOUNT.exec(text);
-  if (numMatch) {
-    const numStr = numMatch[1].replace(/[\s,]/g, '');
-    const mult = numMatch[2]?.toLowerCase();
-    let val = parseFloat(numStr);
-    if (isNaN(val)) return null;
-    if (mult) val *= MULTIPLIER[mult] ?? 1;
-    if (val > 0) return { value: val, start: numMatch.index, end: numMatch.index + numMatch[0].length };
+  const found: { value: number; start: number; end: number; mult: number; word?: string; quantity: boolean }[] = [];
+  // matchAll works on a copy of AMOUNT, so the shared regex keeps lastIndex 0.
+  for (const m of text.matchAll(AMOUNT)) {
+    const word = m[2]?.toLowerCase();
+    const mult = word ? MULTIPLIER[word] : 1;
+    const value = parseNumber(m[1]) * mult;
+    if (!(value > 0)) continue;
+    const start = m.index!, end = start + m[0].length;
+    const quantity = !word && QUANTITY.test(text.slice(end));
+    const prev = found[found.length - 1];
+    // «5 тысяч 500», «1 млн 200 тыс»: one amount said in parts.
+    // After «5 м» only «200 тысяч» goes on with it; a number under ten rather counts something.
+    if (prev && prev.mult >= 1000 && value < prev.mult && value >= 10 && !quantity && (prev.word !== 'м' || mult >= 1000) && !text.slice(prev.end, start).trim()) {
+      prev.value += value;
+      prev.end = end;
+      prev.mult = mult;
+      prev.word = word;
+      prev.quantity = false;
+      continue;
+    }
+    // «5 м» is five million only when no other number can be the price; «к» takes no smaller part.
+    found.push({ value, start, end, mult: word === 'к' || word === 'k' ? 1 : mult, word, quantity: quantity || word === 'м' });
   }
+  const best = found.find(f => !f.quantity) ?? found[0];
+  if (best) return { value: best.value, start: best.start, end: best.end };
   let total = 0;
   let current = 0;
   let start = -1, end = -1;
@@ -137,17 +169,17 @@ function parseType(text: string): 'expense' | 'income' | 'transfer' {
   if (RECEIVE_WORDS.some(w => hasKeyword(lower, w))) return 'income';
   if (TRANSFER_WORDS.some(re => re.test(lower))) return 'transfer';
   const incomeWords = ['заработал', 'заработала', 'доход', 'зарплата', 'зарплату',
-    'пришло', 'пришел', 'пришёл', 'поступило', 'перевели', 'перевод от', 'заплатили', 'дали', 'вернули',
+    'пришло', 'пришел', 'пришёл', 'поступило', 'перевели', 'перевод от', 'заплатили', 'дали', 'выдали', 'продал', 'вернули',
     'возврат', 'кэшбэк', 'cashback', 'приход', 'прибыль', 'премия'];
-  if (incomeWords.some(w => lower.includes(w)) || INCOME_WORDS.some(w => hasKeyword(lower, w))) return 'income';
+  if (incomeWords.some(w => hasKeyword(lower, w)) || INCOME_WORDS.some(w => hasKeyword(lower, w))) return 'income';
   return 'expense';
 }
 
 const CATEGORY_KEYWORDS: Array<[string[], string]> = [
-  [['еда', 'ресторан', 'кафе', 'обед', 'ужин', 'завтрак', 'продукты', 'супермаркет',
+  [['еда', 'еду', 'еды', 'ресторан', 'кафе', 'обед', 'ужин', 'завтрак', 'продукты', 'супермаркет',
     'пиццу', 'пицца', 'суши', 'кофе', 'чай', 'ланч', 'перекус', 'фастфуд', 'доставка еды', 'wolt', 'glovo', 'yandex еда'], 'food'],
   [['транспорт', 'бензин', 'автобус', 'метро', 'такси', 'uber', 'yandex', 'яндекс', 'автомобиль',
-    'машина', 'парковка', 'заправка', 'проезд', 'маршрутка', 'bolt', 'indriver', 'газ', 'каршарыс', 'авиа'], 'transport'],
+    'машина', 'парковка', 'заправка', 'автозаправка', 'проезд', 'маршрутка', 'bolt', 'indriver', 'газ', 'каршарыс', 'авиа'], 'transport'],
   [['покупки', 'одежда', 'обувь', 'шопинг', 'маркет', 'базар', 'рынок', 'wildberries', 'ozon', 'kaspiмаг', 'алматы'], 'shopping'],
   [['развлечения', 'кино', 'кинотеатр', 'концерт', 'театр', 'игры', 'netflix', 'spotify',
     'подписка', 'боулинг', 'steam', 'playstation', 'xbox'], 'entertainment'],
@@ -181,8 +213,20 @@ const ACCOUNT_KEYWORDS: Array<[string[], string]> = [
   [['кредит', 'кредитная', 'долг', 'кредитка', 'несие', 'credit', 'kredit', 'crédito', 'credito', 'kredi', 'クレジット', '信用卡'], 'Кредит'],
 ];
 
-/** Whether the spoken text names this category, allowing for Russian word endings ("фастфуде", "продуктов"). */
+/** Whether the text names this category: a word of it, with an ending («фастфуде», «продуктов»), never the inside of another. */
 function namesCategory(text: string, name: string): boolean {
+  const n = name.toLowerCase().trim();
+  if (!n) return false;
+  if (!IS_WORD.test(n)) return keywordAt(text, n) >= 0;
+  const words = text.match(WORD) ?? [];
+  // A short name takes only a short ending: «дома» is «Дом», «домашний» is not.
+  if (n.length < 4) return words.some(w => w.startsWith(n) && w.length <= n.length + 2);
+  const stem = n.slice(0, Math.max(4, n.length - 2));
+  return words.some(w => w.startsWith(stem));
+}
+
+/** Whether the text names this account, allowing for word endings. */
+function namesAccount(text: string, name: string): boolean {
   const n = name.toLowerCase().trim();
   if (!n) return false;
   if (text.includes(n)) return true;
@@ -206,7 +250,7 @@ export function findCategoryInText(text: string, type: 'expense' | 'income'): st
   if (learned && cats.some(c => c.id === learned)) return learned;
   for (const [keywords, id] of CATEGORY_KEYWORDS) {
     const cat = cats.find(c => c.id === id);
-    if (cat && keywords.some(kw => lower.includes(kw))) return id;
+    if (cat && keywords.some(kw => hasKeyword(lower, kw))) return id;
   }
   return null;
 }
@@ -239,7 +283,7 @@ const ACCOUNT_TYPE_BY_HINT: Record<string, string> = { 'Наличные': 'cash
  */
 export function findAccountInText(text: string, accounts: { id: string; name: string; type: string }[]): string | null {
   const lower = bankNorm(text);
-  const byName = [...accounts].sort((x, y) => y.name.length - x.name.length).find(a => namesCategory(lower, bankNorm(a.name)));
+  const byName = [...accounts].sort((x, y) => y.name.length - x.name.length).find(a => namesAccount(lower, bankNorm(a.name)));
   if (byName) return byName.id;
   // Only the first word of a longer name, when it points to one account.
   const loose = accounts.filter(a => firstWordAt(lower, bankNorm(a.name)) >= 0);
@@ -342,7 +386,7 @@ function parseAccountHint(text: string, accountNames: string[] = []): string | n
 }
 
 const MONTH_NAMES: Record<string, number> = {
-  'январ': 0, 'феврал': 1, 'март': 2, 'апрел': 3, 'май': 4, 'ма': 4,
+  'январ': 0, 'феврал': 1, 'март': 2, 'апрел': 3, 'май': 4, 'мая': 4,
   'июн': 5, 'июл': 6, 'август': 7, 'сентябр': 8, 'октябр': 9, 'ноябр': 10, 'декабр': 11,
 };
 
@@ -358,19 +402,35 @@ function numericDate(text: string): { date: string; at: number; len: number } | 
   return { date: format(dt, 'yyyy-MM-dd'), at: m.index + m[0].length - m[1].length, len: m[1].length };
 }
 
+const DAYS_AGO = /(\d+)\s*дн[еяей][а-яё]*(?:\s+назад)?/;
+/** «5 декабря»: the day and the month's name with its ending («март» → «марта», but not «мартини»). */
+const monthDate = (prefix: string) => new RegExp(`(?<!\\d)(\\d{1,2})\\s*${prefix}[а-яё]{0,2}(?![а-яё])`);
+
+/** The text without the numbers of its date («3 дня назад», «5 декабря», «12.12.26»), so they are not
+ * taken for the amount; blanks keep the length and the positions. */
+function blankDate(text: string): string {
+  const num = numericDate(text);
+  if (num) return text.slice(0, num.at) + ' '.repeat(num.len) + text.slice(num.at + num.len);
+  for (const re of [DAYS_AGO, ...Object.keys(MONTH_NAMES).map(monthDate)]) {
+    const m = re.exec(text.toLowerCase());
+    if (m) return text.slice(0, m.index) + ' '.repeat(m[0].length) + text.slice(m.index + m[0].length);
+  }
+  return text;
+}
+
 function parseDate(text: string): string {
   const lower = text.toLowerCase();
   const today = new Date();
   const num = numericDate(text);
   if (num) return num.date;
   if (lower.includes('сегодня') || lower.includes('сейчас')) return format(today, 'yyyy-MM-dd');
-  if (lower.includes('вчера')) return format(subDays(today, 1), 'yyyy-MM-dd');
+  // «Позавчера» contains «вчера», so it goes first.
   if (lower.includes('позавчера')) return format(subDays(today, 2), 'yyyy-MM-dd');
-  const daysAgoMatch = lower.match(/(\d+)\s*дн[еяей]/);
+  if (lower.includes('вчера')) return format(subDays(today, 1), 'yyyy-MM-dd');
+  const daysAgoMatch = lower.match(DAYS_AGO);
   if (daysAgoMatch) return format(subDays(today, parseInt(daysAgoMatch[1])), 'yyyy-MM-dd');
   for (const [prefix, month] of Object.entries(MONTH_NAMES)) {
-    const re = new RegExp(`(\\d{1,2})\\s*${prefix}`);
-    const m = lower.match(re);
+    const m = lower.match(monthDate(prefix));
     if (m) {
       const day = parseInt(m[1]);
       const d = new Date(today.getFullYear(), month, day);
@@ -402,9 +462,8 @@ export function parseVoiceInput(
       date: format(new Date(), 'yyyy-MM-dd'), note: '', confidence: 0 };
   }
   const { main, note } = splitNote(text);
-  // A date in figures is not the amount: «5 долларов на еду 12.12.26».
-  const num = numericDate(main);
-  const forAmount = num ? main.slice(0, num.at) + ' '.repeat(num.len) + main.slice(num.at + num.len) : main;
+  // The date's numbers are not the amount: «5 долларов на еду 12.12.26», «3 дня назад такси 2000».
+  const forAmount = blankDate(main);
   const found = findAmount(forAmount);
   const amount = found ? found.value : null;
   const currency = found ? currencyNear(forAmount, found.start, found.end, options.currencies) : null;

@@ -5,12 +5,12 @@
 //     while the app is locked nothing but that input is shown (see quickCover, used by LockScreen);
 //   • «Оставаться в приложении» on: the Операции tab after it. Off: the app goes to the background.
 // The session ends when the input is closed, saved or not, whichever way of input it was.
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, Linking } from 'react-native';
 import { StackActions } from '@react-navigation/native';
 import { create } from 'zustand';
 import { navigationRef } from '../components/Tour';
 import { useSettingsStore } from '../store/useSettingsStore';
+import { transactionsSaved } from '../store/transactionStorage';
 import { hasPin, useLockState } from './appLock';
 import { canMinimize, minimizeApp } from './native';
 import { flushShared } from '../sync/shared';
@@ -141,8 +141,7 @@ async function finish() {
     return;
   }
   useQuickAction.setState(q => ({ session: q.session && { ...q.session, closing: true } }));
-  // Storage works in order: once this read is answered, the new operation is written.
-  await AsyncStorage.getItem('@settings_v2').catch(() => null);
+  await transactionsSaved();
   flushShared();
   const { refreshWidgetsNow } = require('../widgets/widgetTaskHandler');
   await Promise.race([refreshWidgetsNow(), wait(600)]);

@@ -12,7 +12,7 @@ import { useCategoriesStore } from '../store/useCategoriesStore';
 import { useNotesStore } from '../store/useNotesStore';
 import { useSettingsStore, LOCAL_SETTINGS } from '../store/useSettingsStore';
 import { tr } from '../i18n';
-import { getTombstones, stamp, SyncCollection } from '../store/syncMeta';
+import { addTombstones, getTombstones, stamp, SyncCollection } from '../store/syncMeta';
 import { sealRequest } from './secure';
 
 const SYNC_KEY = '@sync_v1';
@@ -36,6 +36,8 @@ interface Persisted {
   lastPush: number;   // local time of the last successful push
   activeUrl: string | null;
   lastSyncAt: number | null;
+  /** 1: everything was sent again once, for the partners' operations earlier versions skipped. */
+  resentV?: number;
 }
 
 export type SyncStatus = 'off' | 'syncing' | 'ok' | 'error';
@@ -45,7 +47,7 @@ interface SyncState extends Persisted {
   error: string | null;
 }
 
-const EMPTY: Persisted = { pair: null, since: 0, lastPush: 0, activeUrl: null, lastSyncAt: null };
+const EMPTY: Persisted = { pair: null, since: 0, lastPush: 0, activeUrl: null, lastSyncAt: null, resentV: 1 };
 
 export const useSyncStore = create<SyncState>(() => ({ ...EMPTY, status: 'off', error: null }));
 
@@ -57,7 +59,7 @@ function save(patch: Partial<Persisted>) {
   useSyncStore.setState(patch);
   const s = useSyncStore.getState();
   const persisted: Persisted = {
-    pair: s.pair, since: s.since, lastPush: s.lastPush, activeUrl: s.activeUrl, lastSyncAt: s.lastSyncAt,
+    pair: s.pair, since: s.since, lastPush: s.lastPush, activeUrl: s.activeUrl, lastSyncAt: s.lastSyncAt, resentV: s.resentV,
   };
   AsyncStorage.setItem(SYNC_KEY, JSON.stringify(persisted));
 }
@@ -85,7 +87,7 @@ const LIST_COLLECTIONS: Record<SyncCollection, ListCollection> = {
     get: () => useTransactionsStore.getState().transactions,
     set: items => useTransactionsStore.getState().replaceFromSync(items),
     // Photos stay on the device that took them.
-    toWire: ({ photoUri, ...rest }) => rest,
+    toWire: ({ photoUri, receivedAt, ...rest }) => rest,
     fromWire: (remote, local) => (local?.photoUri ? { ...remote, photoUri: local.photoUri } : remote),
   },
   accounts: {
@@ -125,7 +127,8 @@ function collectLocal(since: number): Changes {
     const out: WireRecord[] = [];
     for (const item of c.get()) {
       // Built-in defaults that were never edited have no updatedAt and are not sent.
-      if (item.updatedAt && item.updatedAt >= since) {
+      // A partner's operation was changed before it got here, perhaps before the last push.
+      if (item.updatedAt && Math.max(item.updatedAt, item.receivedAt ?? 0) >= since) {
         out.push({ id: item.id, updatedAt: item.updatedAt, data: c.toWire(item) });
       }
     }
@@ -161,6 +164,7 @@ function applyRemote(changes: Changes) {
       const next = [...c.get()];
       const index = new Map<string, number>(next.map((item, i) => [item.id, i]));
       const removed = new Set<string>();
+      const deadAt = new Map<number, string[]>();
       let changed = false;
       for (const r of records) {
         const i = index.get(r.id);
@@ -169,6 +173,7 @@ function applyRemote(changes: Changes) {
         if (r.deleted) {
           if (local && localAt <= r.updatedAt) {
             removed.add(r.id);
+            deadAt.set(r.updatedAt, [...(deadAt.get(r.updatedAt) ?? []), r.id]);
             changed = true;
           }
           continue;
@@ -183,6 +188,8 @@ function applyRemote(changes: Changes) {
         removed.delete(r.id);
         changed = true;
       }
+      // The shared accounts' cloud learns of deletions from these marks.
+      for (const [at, ids] of deadAt) addTombstones(name, ids, at);
       if (changed) c.set(removed.size ? next.filter(item => !removed.has(item.id)) : next);
     }
 
@@ -372,7 +379,10 @@ export async function startSync() {
   started = true;
   try {
     const raw = await AsyncStorage.getItem(SYNC_KEY);
-    if (raw) useSyncStore.setState({ ...EMPTY, ...JSON.parse(raw) });
+    if (raw) {
+      const saved = JSON.parse(raw);
+      useSyncStore.setState({ ...EMPTY, ...saved, ...(saved.resentV ? {} : { lastPush: 0 }) });
+    }
   } catch {}
   watch();
   if (useSyncStore.getState().pair || isDesktopApp) syncNow();

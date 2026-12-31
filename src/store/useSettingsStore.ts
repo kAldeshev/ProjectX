@@ -2,9 +2,10 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppSettings } from '../types';
 import { stamp } from './syncMeta';
+import { loadGuarded, writeGuarded } from './safeStorage';
 import { setLang } from '../i18n';
 
-const SETTINGS_KEY = '@settings_v2';
+export const SETTINGS_KEY = '@settings_v2';
 const SETTINGS_META_KEY = '@settings_meta_v1';
 
 // Each device keeps its own value for these.
@@ -45,7 +46,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   fieldUpdatedAt: {},
 
   load: async () => {
-    try {
+    await loadGuarded(SETTINGS_KEY, async () => {
       const [raw, rawMeta] = await Promise.all([
         AsyncStorage.getItem(SETTINGS_KEY),
         AsyncStorage.getItem(SETTINGS_META_KEY),
@@ -57,11 +58,11 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         // Settings saved before sync existed: mark them as old so real edits elsewhere win,
         // while still beating another device's untouched defaults.
         for (const key of Object.keys(saved) as (keyof AppSettings)[]) fieldUpdatedAt[key] = 1;
-        AsyncStorage.setItem(SETTINGS_META_KEY, JSON.stringify(fieldUpdatedAt));
       }
       setLang(saved.language);
       set({ settings: { ...DEFAULT_SETTINGS, ...saved }, fieldUpdatedAt });
-    } catch {}
+      if (!rawMeta) return () => writeGuarded(SETTINGS_META_KEY, JSON.stringify(fieldUpdatedAt), SETTINGS_KEY);
+    });
   },
 
   update: (data) => set(s => {
@@ -70,14 +71,14 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     const t = stamp();
     const fieldUpdatedAt = { ...s.fieldUpdatedAt };
     for (const key of Object.keys(data) as (keyof AppSettings)[]) fieldUpdatedAt[key] = t;
-    AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    AsyncStorage.setItem(SETTINGS_META_KEY, JSON.stringify(fieldUpdatedAt));
+    writeGuarded(SETTINGS_KEY, JSON.stringify(settings));
+    writeGuarded(SETTINGS_META_KEY, JSON.stringify(fieldUpdatedAt), SETTINGS_KEY);
     return { settings, fieldUpdatedAt };
   }),
 
   replaceFromSync: (settings, fieldUpdatedAt) => {
-    AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    AsyncStorage.setItem(SETTINGS_META_KEY, JSON.stringify(fieldUpdatedAt));
+    writeGuarded(SETTINGS_KEY, JSON.stringify(settings));
+    writeGuarded(SETTINGS_META_KEY, JSON.stringify(fieldUpdatedAt), SETTINGS_KEY);
     set({ settings, fieldUpdatedAt });
   },
 }));

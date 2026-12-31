@@ -2,13 +2,14 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Category } from '../types';
 import { stamp, stampMissing, addTombstones } from './syncMeta';
+import { loadGuarded, writeGuarded } from './safeStorage';
 import { ALL_CATEGORIES, softenCategoryColor } from '../data/categories';
 
 const soften = (list: Category[]) => list.map(c => ({ ...c, color: softenCategoryColor(c.color) }));
 
-const KEY = '@custom_categories_v1';
+export const CATEGORIES_KEY = '@custom_categories_v1';
 
-const persist = (categories: Category[]) => AsyncStorage.setItem(KEY, JSON.stringify(categories));
+const persist = (categories: Category[]) => writeGuarded(CATEGORIES_KEY, JSON.stringify(categories));
 
 interface CategoriesState {
   customCategories: Category[];
@@ -24,16 +25,16 @@ export const useCategoriesStore = create<CategoriesState>((set, get) => ({
   customCategories: [],
 
   load: async () => {
-    try {
-      const raw = await AsyncStorage.getItem(KEY);
+    await loadGuarded(CATEGORIES_KEY, async () => {
+      const raw = await AsyncStorage.getItem(CATEGORIES_KEY);
       if (!raw) return;
       const parsed: Category[] = JSON.parse(raw);
       const { items: stamped, changed } = stampMissing<Category>(parsed);
       const items = soften(stamped);
       const recoloured = items.some((c, i) => c.color !== stamped[i].color);
-      if (changed || recoloured) persist(items);
       set({ customCategories: items });
-    } catch {}
+      if (changed || recoloured) return () => persist(items);
+    });
   },
 
   add: (data) => {

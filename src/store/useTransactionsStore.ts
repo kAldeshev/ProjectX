@@ -1,17 +1,15 @@
 import { create } from 'zustand';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Transaction } from '../types';
 import { parseISO, isSameMonth } from '../utils/dateUtils';
 import { stamp, stampMissing, addTombstones } from './syncMeta';
+import { isReady, loadGuarded } from './safeStorage';
+import { TRANSACTIONS_KEY, moveToParts, readTransactions, saveTransactions } from './transactionStorage';
 import { useCategoryMemoryStore } from './useCategoryMemoryStore';
 import { getCategoryById, inCategory } from '../data/categories';
 import { signedAmount } from '../utils/amounts';
 import { tr } from '../i18n';
 
-const TRANSACTIONS_KEY = '@transactions_v2';
-
-const persist = (transactions: Transaction[]) =>
-  AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(transactions));
+const persist = saveTransactions;
 
 interface MonthSummary {
   income: number;
@@ -88,14 +86,17 @@ export const useTransactionsStore = create<TransactionsState>((set, get) => ({
   lastAction: null,
 
   load: async () => {
-    try {
-      const raw = await AsyncStorage.getItem(TRANSACTIONS_KEY);
-      if (!raw) return;
-      const { items: stamped, changed } = stampMissing<Transaction>(JSON.parse(raw));
+    // Loaded before (by a widget): the list in memory is the newest one.
+    if (isReady(TRANSACTIONS_KEY)) return;
+    await loadGuarded(TRANSACTIONS_KEY, async () => {
+      const saved = await readTransactions();
+      if (!saved) return;
+      const { items: stamped, changed } = stampMissing<Transaction>(saved.list);
       const { items, migrated } = migrateRefunds(stamped);
-      if (changed || migrated) persist(items);
       set({ transactions: items });
-    } catch {}
+      if (saved.old) return () => moveToParts(items);
+      if (changed || migrated) return () => persist(items);
+    });
   },
 
   add: (data) => {

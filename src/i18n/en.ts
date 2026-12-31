@@ -1527,4 +1527,9 @@ export const EN: Record<string, string> = {
   "На вашем телефоне": "On your phone",
   "Страна или название банка": "Country or bank name",
   "Не установлено": "Not installed",
+  "Не удалось прочитать данные": "Couldn't read your data",
+  "Записи на устройстве не изменены. Попробуйте ещё раз. Если не поможет, восстановите данные из резервной копии.": "The records on this device haven't been changed. Try again. If that doesn't help, restore your data from a backup.",
+  "Продолжить без копии": "Continue without a backup",
+  "Продолжить без копии?": "Continue without a backup?",
+  "Данные, которые не прочитались, на этом устройстве пропадут. С компьютера и из совместных счетов они загрузятся снова, если связь настроена.": "The data that couldn't be read will be lost on this device. It will load again from the computer and shared accounts if they are connected.",
 };
